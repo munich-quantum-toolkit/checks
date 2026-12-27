@@ -1,7 +1,44 @@
 # Upgrade Guide
 
-## Unreleased
+This document describes breaking changes and how to upgrade. For a complete list
+of changes, see the [changelog].
 
-Pin the tool and hook to the same patch release during the initial `0.0.x`
-series. Select rule codes explicitly to control when new standards apply. Review
-the [changelog](CHANGELOG.md) and preview migrations with `--diff`.
+## [Unreleased]
+
+## [0.0.1]
+
+### Adopting MQT Checks
+
+The first release checks MQT Nox dependency groups by default. If you have been
+running from a Git checkout, pin the CLI and the [Git hook] to the same patch
+release. Select individual rule codes to keep future checks opt-in. ([#5])
+([**@burgholzer**])
+
+```sh
+uvx mqt-checks@0.0.1 check --select NOX101
+```
+
+Preview the optional [arXiv link migration] with `--diff` before applying it.
+
+```sh
+uvx mqt-checks@0.0.1 check --select DOC102 --diff
+```
+
+<!-- Version links -->
+
+[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/munich-quantum-toolkit/checks/releases/tag/v0.0.1
+
+<!-- PR links (sorted by PR number in descending order) -->
+
+[#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
+
+<!-- Contributor -->
+
+[**@burgholzer**]: https://github.com/burgholzer
+
+<!-- General links -->
+
+[changelog]: CHANGELOG.md
+[Git hook]: docs/usage.md#git-hooks
+[arXiv link migration]: docs/rules/DOC102.md

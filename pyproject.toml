@@ -17,18 +17,18 @@
 
 [build-system]
 build-backend = "maturin"
-requires = [ "maturin>=1.15,<2" ]
+requires = [ "maturin>=1.17,<2" ]
 
 
 [project]
 name = "mqt-checks"
+version = "0.0.1"
 description = "Repository checks for the Munich Quantum Toolkit"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = [ "LICENSE" ]
 requires-python = ">=3.11"
 classifiers = [ "Programming Language :: Rust", "Topic :: Software Development :: Quality Assurance" ]
-dynamic = [ "version" ]
 
 [[project.authors]]
 name = "Munich Quantum Software Company GmbH"
@@ -40,16 +40,18 @@ Discussions = "https://github.com/munich-quantum-toolkit/checks/discussions"
 
 
 [dependency-groups]
-dev = [ "maturin>=1.15,<2", "pre-commit>=4.7", "prek>=0.6" ]
+dev = [ "pre-commit>=4.7", "prek>=0.6" ]
+build = [ "maturin>=1.17,<2", "ziglang==0.17.1; sys_platform=='linux'" ]
 
 
 [tool.maturin]
 bindings = "bin"
+sdist-generator = "git"
 locked = true
 
 
 [tool.uv]
-required-version = ">=0.13.4"
+required-version = ">=0.13.17"
 
 
 [tool.ruff]

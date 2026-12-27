@@ -1,4 +1,4 @@
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg?style=flat-square)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg?style=flat-square)](https://github.com/munich-quantum-toolkit/checks/blob/main/LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/munich-quantum-toolkit/checks/ci.yml?branch=main&style=flat-square&logo=github&label=ci)](https://github.com/munich-quantum-toolkit/checks/actions/workflows/ci.yml)
 
 <p align="center">
@@ -37,29 +37,32 @@ error[NOX101]: Nox requests undeclared dependency group `test-runer`
 
 ## Getting Started
 
-Until the first release, install from source with
-[uv](https://docs.astral.sh/uv/), stable Rust and a C compiler.
+Run a check with [uv](https://docs.astral.sh/uv/) from your project root.
 
 ```sh
-uv tool install git+https://github.com/munich-quantum-toolkit/checks
+uvx mqt-checks@0.0.1 check
 ```
 
-Run the following commands at the root of a project.
+For regular use, install the command or download a
+[native executable](https://github.com/munich-quantum-toolkit/checks/releases).
 
 ```sh
-mqt-checks check
+uv tool install mqt-checks==0.0.1
 mqt-checks rule --all
 mqt-checks check --select DOC102 --diff README.md
 ```
 
-The [usage guide](docs/usage.md) covers configuration, Git hooks, JSON reports
-and automatic fixes. Start with the two rule pages to see what the tool checks.
+The
+[usage guide](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/usage.md)
+covers configuration, Git hooks, JSON reports and automatic fixes. Start with
+the two rule pages to see what the tool checks.
 
-- [NOX101 · Missing dependency group](docs/rules/NOX101.md)
-- [DOC102 · arXiv abstract links](docs/rules/DOC102.md)
+- [NOX101 · Missing dependency group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX101.md)
+- [DOC102 · arXiv abstract links](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/DOC102.md)
 
-See the [contributor guide](docs/development.md) to add a rule, run its examples
-and compare changes across MQT repositories.
+See the
+[contributor guide](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/development.md)
+to add a rule, run its examples and compare changes across MQT repositories.
 
 ## Contributors
 
@@ -74,4 +77,5 @@ contributions from the community.
 
 ## License
 
-MQT Checks is licensed under the [Apache License 2.0](LICENSE).
+MQT Checks is licensed under the
+[Apache License 2.0](https://github.com/munich-quantum-toolkit/checks/blob/main/LICENSE).

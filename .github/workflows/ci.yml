@@ -1,119 +1,89 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   merge_group:
   workflow_dispatch:
-  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-ci-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions: {}
 
 jobs:
-  changes:
+  change-detection:
     name: 🔍 Change
     uses: munich-quantum-toolkit/workflows/.github/workflows/reusable-change-detection.yml@13350d1839a72acdcc87c1b12a9239faf5899b5d # v3.1.2
     permissions:
-      pull-requests: read # List changed files in the reusable workflow
+      pull-requests: read # Needed to list changed files
     with:
-      additional-filters: >-
-        {"native":["src/**","tests/**","scripts/**","Cargo.*","pyproject.toml","uv.lock",".pre-commit-hooks.yaml",".github/workflows/**"]}
+      extend-default-filters: >-
+        {"cd": [
+          "src/**", "tests/**", "scripts/**", "docs/rules/**", "Cargo.*", "build.rs",
+          "pyproject.toml", "uv.lock", "README.md", "LICENSE",
+          ".pre-commit-hooks.yaml", ".github/workflows/**"
+        ]}
 
-  lint:
-    name: 🧹 Lint
-    runs-on: ubuntu-24.04
+  python-linter:
+    name: 🐍 Lint
+    needs: change-detection
+    if: fromJSON(needs.change-detection.outputs.run-python-linter)
+    uses: munich-quantum-toolkit/workflows/.github/workflows/reusable-python-linter.yml@13350d1839a72acdcc87c1b12a9239faf5899b5d # v3.1.2
+    with:
+      use-sccache-gha: false
+    permissions:
+      contents: read
+
+  rust-linter:
+    name: 🦀 Rust
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: false
-      - run: uv run --locked --only-group dev prek run --all-files
+      - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo run --locked -- check --select DOC,NOX --strict
+      - name: Test the minimum supported Rust version
+        shell: bash
+        run: |
+          msrv=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[0].rust_version')
+          rustup toolchain install "$msrv" --profile minimal
+          cargo +"$msrv" test --locked
 
-  wheels:
-    name: 📦 ${{ matrix.os }}
-    needs: changes
-    if: github.event_name != 'pull_request' || contains(fromJSON(needs.changes.outputs.matched-additional-filters), 'native')
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          [
-            ubuntu-24.04,
-            ubuntu-24.04-arm,
-            macos-26,
-            windows-2025,
-            windows-11-arm,
-          ]
-    runs-on: ${{ matrix.os }}
+  packaging:
+    name: 🚀 CD
+    needs: change-detection
+    if: github.event_name != 'pull_request' || fromJSON(needs.change-detection.outputs.run-cd)
+    uses: $/.github/workflows/packaging.yml
+    with:
+      runners: '["ubuntu-26.04", "ubuntu-26.04-arm", "windows-2025", "windows-11-arm"]'
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: false
-      - run: rustup default stable
-      - run: cargo test --locked
-      - name: Build a portable Linux wheel
-        if: runner.os == 'Linux'
-        run: uvx --with ziglang==0.14.1 maturin@1.17.1 build --zig --locked --release --compatibility manylinux_2_28 --out dist
-      - name: Build a native wheel
-        if: runner.os != 'Linux'
-        run: uvx maturin@1.17.1 build --release --locked --out dist
-      - name: Test the installed executable
-        run: uv run --no-project --python 3.14 scripts/smoke.py dist
-      - name: Exercise both hook runners
-        if: matrix.os == 'ubuntu-24.04'
-        run: uv run --only-group dev --locked scripts/hooks.py dist
-      - name: Check out the base for comparison
-        if: matrix.os == 'ubuntu-24.04' && github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: target/base
-          persist-credentials: false
-      - name: Compare both revisions on the same MQT snapshots
-        if: matrix.os == 'ubuntu-24.04' && github.event_name == 'pull_request'
-        run: |
-          cargo build --locked --manifest-path target/base/Cargo.toml
-          python3 scripts/impact.py "$RUNNER_TEMP/corpus" --fetch
-          mkdir -p target/impact
-          GIT_NO_LAZY_FETCH=1 python3 scripts/impact.py "$RUNNER_TEMP/corpus" \
-            --binary target/debug/mqt-checks --baseline target/base/target/debug/mqt-checks \
-            > target/impact/changes.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.os == 'ubuntu-24.04' && github.event_name == 'pull_request'
-        with:
-          name: impact
-          path: target/impact
-          include-hidden-files: true
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: wheel-${{ matrix.os }}
-          path: dist/*.whl
-          if-no-files-found: error
 
+  # This job is used for branch protection.
   required-checks-pass:
     name: 🚦 Check
     if: always()
-    needs: [changes, lint, wheels]
+    needs: [change-detection, python-linter, rust-linter, packaging]
     runs-on: ubuntu-slim
     steps:
-      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+      - name: Decide whether the needed jobs succeeded or failed
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ github.event_name == 'pull_request' && !contains(fromJSON(needs.changes.outputs.matched-additional-filters || '[]'), 'native') && 'wheels' || '' }}
+          allowed-skips: >-
+            ${{
+              !fromJSON(needs.change-detection.outputs.run-python-linter)
+              && 'python-linter,' || ''
+            }}
+            ${{
+              github.event_name == 'pull_request' && !fromJSON(needs.change-detection.outputs.run-cd)
+              && 'packaging' || ''
+            }}
           jobs: ${{ toJSON(needs) }}

@@ -18,6 +18,7 @@
 """Run the shipped hook against an unpublished wheel and a partially staged file."""
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +33,11 @@ def main(directory: Path) -> None:
         .read_text(encoding="utf-8")
         .replace(" check\n", " check --select DOC102 --fix --allow-migration DOC102\n")
     )
+    # Development builds exercise the next wheel while the public hook stays on the last release.
+    (wheel,) = directory.glob("*.whl")
+    version = wheel.name.split("-")[1]
+    if ".dev" in version:
+        hook = re.sub(r"mqt-checks@\S+", f"mqt-checks@{version}", hook)
     for runner in ("prek", "pre-commit"):
         check_runner(runner, hook, directory)
 

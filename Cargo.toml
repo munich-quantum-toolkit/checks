@@ -17,13 +17,12 @@
 
 [package]
 name = "mqt-checks"
-version = "0.0.1"
 edition = "2024"
 publish = false
 license = "Apache-2.0"
 description = "Repository checks for the Munich Quantum Toolkit"
 repository = "https://github.com/munich-quantum-toolkit/checks"
-rust-version = "1.90"
+rust-version = "1.98"
 
 [dependencies]
 annotate-snippets = "0.12"
@@ -36,12 +35,15 @@ regex = "1"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-similar = "2"
+similar = "3"
 tempfile = "3"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
-tree-sitter = "0.26"
+tree-sitter = "0.27"
 tree-sitter-python = "0.25"
+
+[build-dependencies]
+toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 
 [profile.release]
 strip = true

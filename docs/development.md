@@ -4,13 +4,13 @@ MQT Checks is developed by [MQSC](https://mq.sc) with coding agents. Maintainers
 decide which conventions to adopt, review diffs and authorize publication. See
 the [AI usage guidelines](ai_usage.md).
 
-Use stable Rust, a C compiler for the Python grammar and uv. Start with a
+Use Rust 1.98 or newer, a C compiler for the Python grammar and uv. Start with a
 failing example. Cargo tests run offline once the dependencies are cached.
 
 ```sh
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
-uv run --locked --only-group dev prek run --all-files
+uv run --locked --only-dev prek run --all-files
 ```
 
 ## Add a rule
@@ -36,9 +36,9 @@ analysis. Place the corpus outside your working tree. Only fetch into an empty
 directory you control. No project code needs to run.
 
 ```sh
-python3 scripts/impact.py ../checks-corpus --fetch
+uv run scripts/impact.py ../checks-corpus --fetch
 cargo build --release --locked
-python3 scripts/impact.py ../checks-corpus
+uv run scripts/impact.py ../checks-corpus
 ```
 
 The last command checks all registered rules in isolation and writes a JSON
@@ -59,9 +59,10 @@ Use an empty output directory. Both hook runners exercise the same staged file
 with a separate unstaged edit on Linux.
 
 ```sh
-uv run --locked --only-group dev maturin build --release --locked --out dist
-uv run --no-project scripts/smoke.py dist
-uv run --locked --only-group dev scripts/hooks.py dist
+uv run --locked --only-group build maturin build --release --locked --out dist
+uv publish --dry-run --trusted-publishing never
+uv run scripts/smoke.py dist
+uv run --locked --only-dev scripts/hooks.py dist
 ```
 
 The smoke test checks the installed executable outside the checkout. The hook
@@ -70,13 +71,20 @@ cache. It leaves the repository index alone.
 
 ## Releases
 
-During the `0.0.x` series, pin an exact version in consumers. Prepare the next
-patch in `Cargo.toml`, update `Cargo.lock` and the uvx pin in
-`.pre-commit-hooks.yaml`, and document the impact of rule and migration changes.
-Use the [upgrade guide](../UPGRADING.md) for changes requiring user action.
+Set the release version with `uv version X.Y.Z`. The wheel, CLI and JSON reports
+read the version from `pyproject.toml`. Update the uvx pin in
+`.pre-commit-hooks.yaml` and the examples in the README and usage guide. Update
+the [changelog](../CHANGELOG.md) and [upgrade guide](../UPGRADING.md) with the
+release date and links.
 
-A maintainer creates a signed `vX.Y.Z` tag at the approved revision. Dispatch CD
-on that existing tag after configuring PyPI Trusted Publishing for the `pypi`
-environment. CD checks the tag against Cargo, runs CI, verifies the five wheels,
-attests them and publishes them. GitHub release archives contain the same
-executables. Pushing a commit or tag alone does not publish a release.
+Once the release changes land on `main`, dispatch CD with the version number.
+For the first release, run
+
+```sh
+gh workflow run cd.yml --ref main -f version=0.0.1
+```
+
+Review the source distribution, five wheels and native archives before approving
+the `release` deployment. The shared MQT workflow creates the GitHub release and
+tag, so leave the tag available. The `pypi` job uses Trusted Publishing. After
+publication, review the automatic development version bump PR.
