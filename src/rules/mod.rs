@@ -19,6 +19,7 @@ mod ci;
 pub use ci::Workflow;
 mod docs;
 mod nox;
+pub use nox::NoxFile;
 mod package;
 pub use package::Project;
 mod release;
@@ -34,6 +35,7 @@ pub const RULES: &[Rule] = &[
     docs::WAIVER,
     docs::RULE,
     nox::RULE,
+    nox::DEPENDENCY,
     package::MISSING,
     package::SPELLING,
     release::TARGET,
@@ -69,7 +71,32 @@ impl Finding {
     }
 }
 
-type WorkflowCheck = fn(&Workflow, &str, &crate::Sources, &mut Vec<String>) -> Result<Vec<Finding>>;
+pub struct Analysis<'a> {
+    pub files: &'a crate::Sources,
+    nox: std::cell::OnceCell<NoxFile<'a>>,
+}
+
+impl<'a> Analysis<'a> {
+    pub fn new(files: &'a crate::Sources) -> Self {
+        Self {
+            files,
+            nox: Default::default(),
+        }
+    }
+
+    pub fn nox(&self) -> Result<Option<&NoxFile<'a>>> {
+        let Some(source) = self.files.get("noxfile.py") else {
+            return Ok(None);
+        };
+        if let Some(file) = self.nox.get() {
+            return Ok(Some(file));
+        }
+        let file = NoxFile::parse(source)?;
+        Ok(Some(self.nox.get_or_init(|| file)))
+    }
+}
+
+type WorkflowCheck = fn(&Workflow, &str, &Analysis, &mut Vec<String>) -> Result<Vec<Finding>>;
 
 pub enum Check {
     Workflow {
@@ -80,7 +107,8 @@ pub enum Check {
     Markdown(fn(&str, &str) -> Vec<Finding>),
     RstPolicy(fn(&Project, &str) -> Vec<Finding>),
     Project(fn(&Project) -> Vec<Finding>),
-    Nox(fn(&str, &Project, &mut Vec<String>) -> Result<Vec<Finding>>),
+    Nox(fn(&NoxFile, &Project, &mut Vec<String>) -> Vec<Finding>),
+    Script(fn(&NoxFile) -> Result<Vec<Finding>>),
 }
 
 impl Rule {

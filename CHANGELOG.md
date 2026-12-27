@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[NOX102]** · `missing-mqt-nox-dependency` · Diagnostic only\
+  Report Nox scripts that import `mqt.nox` without declaring `mqt-nox` in their
+  inline dependencies. ([**@burgholzer**])
 - **[DOC101]** · `rst-review-waiver` · Diagnostic only\
   Warn when a project waives repo-review's `PC170` check and still has
   reStructuredText pages under `docs/` or `doc/`. ([#12]) ([**@burgholzer**])
@@ -91,6 +94,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI102]: docs/rules/CI102.md
 [CI103]: docs/rules/CI103.md
 [NOX101]: docs/rules/NOX101.md
+[NOX102]: docs/rules/NOX102.md
 [PKG101]: docs/rules/PKG101.md
 [PKG102]: docs/rules/PKG102.md
 [DOC101]: docs/rules/DOC101.md

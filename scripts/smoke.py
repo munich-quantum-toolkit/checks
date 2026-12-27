@@ -52,7 +52,7 @@ def main(directory: Path) -> None:
         rules = json.loads(run("rule", "--all", "--json"))
         fixes = {r["code"]: r["fix"] for r in rules}
         assert fixes["CI101"] == fixes["CI102"] == fixes["CI103"] == "none"
-        assert fixes["NOX101"] == fixes["REL101"] == "none"
+        assert fixes["NOX101"] == fixes["NOX102"] == fixes["REL101"] == "none"
         assert fixes["REL102"] == fixes["REL103"] == "safe"
         assert fixes["PKG101"] == "none"
         assert fixes["PKG102"] == "safe"

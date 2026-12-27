@@ -41,7 +41,7 @@ pub const SPELLING: Rule = Rule {
 
 const PATH: &str = "pyproject.toml";
 
-fn canonical(name: &str) -> String {
+pub(super) fn canonical(name: &str) -> String {
     static SEPARATORS: LazyLock<Regex> = LazyLock::new(|| Regex::new("[-_.]+").unwrap());
     SEPARATORS.replace_all(name, "-").to_ascii_lowercase()
 }

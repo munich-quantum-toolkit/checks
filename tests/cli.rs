@@ -801,3 +801,54 @@ fn doc101_warns_once_and_obeys_both_file_selections() {
     fs::write(root.join(config), source.replace("PC170", "PC160")).unwrap();
     check(root, &["--select", "DOC101", "--isolated", "--fix"], 0);
 }
+
+#[test]
+fn nox102_checks_script_metadata_and_top_level_imports_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let nox = root.join("noxfile.py");
+    fs::write(root.join("pyproject.toml"), "invalid = [").unwrap();
+    let args = [
+        "--isolated",
+        "--select",
+        "NOX102",
+        "--strict",
+        "--json",
+        "noxfile.py",
+    ];
+    let script = "# /// script\r\n# dependencies = ['mqt-nox-extra'] # mqt-nox\r\n# ///\r\n";
+    for import in [
+        "import os, mqt.nox as nx",
+        "from mqt . nox . utils import helper",
+        "from mqt import (nox as nx,)",
+    ] {
+        let source = format!("{script}{import}\nimport mqt.nox\n");
+        fs::write(&nox, &source).unwrap();
+        let result = check(root, &args, 1);
+        let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(report["inputs"], serde_json::json!(["noxfile.py"]));
+        let findings = report["diagnostics"].as_array().unwrap();
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0]["primary"]["line"], 4);
+        assert_eq!(findings[0]["related"]["line"], 1);
+        fs::write(&nox, source.replace("mqt-nox-extra", "MqT._Nox[test]~=1.1")).unwrap();
+        check(root, &args, 0);
+    }
+    for source in [
+        "import mqt.nox".to_owned(),
+        format!("{script}if TYPE_CHECKING:\n    import mqt.nox"),
+        format!("{script}import mqt.noxious\nfrom other import nox"),
+        format!("'''\n{script}'''\nimport mqt.nox"),
+        "# /// script\n# dependencies = []\nimport mqt.nox".to_owned(),
+    ] {
+        fs::write(&nox, source).unwrap();
+        check(root, &args, 0);
+    }
+    fs::write(&nox, format!("{script}\n{script}import mqt.nox")).unwrap();
+    check(root, &args, 2);
+    check(
+        root,
+        &["--isolated", "--select", "NOX102", "pyproject.toml"],
+        0,
+    );
+}

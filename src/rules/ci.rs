@@ -15,9 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule};
+use super::{Analysis, Check, Fix, Rule};
 use crate::{
-    HOOK_CONFIGS, Sources,
+    HOOK_CONFIGS,
     diagnostic::{Finding, Span},
 };
 use anyhow::{Context, Result};
@@ -171,9 +171,10 @@ impl Workflow {
 fn check_ty(
     workflow: &Workflow,
     path: &str,
-    files: &Sources,
+    inputs: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Finding>> {
+    let files = inputs.files;
     let source = &files[path];
     let calls = workflow.lint_jobs(path, &TY_HOOK, skipped);
     if calls.is_empty() {
@@ -248,10 +249,10 @@ fn version(revision: &str, uses: &Spanned<String>, source: &str) -> Option<(u32,
 fn check_version(
     workflow: &Workflow,
     path: &str,
-    files: &Sources,
+    inputs: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Finding>> {
-    let source = &files[path];
+    let source = &inputs.files[path];
     let mut findings = Vec::new();
     for (job, call) in &workflow.jobs {
         let Some(uses) = &call.uses else { continue };
@@ -292,15 +293,15 @@ fn check_version(
 fn check_stubs(
     workflow: &Workflow,
     path: &str,
-    files: &Sources,
+    inputs: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Finding>> {
     let calls = workflow.lint_jobs(path, &STUBS, skipped);
     if calls.is_empty() {
         return Ok(vec![]);
     }
-    if let Some(nox) = files.get("noxfile.py") {
-        match super::nox::has_session(nox, "stubs")? {
+    if let Some(nox) = inputs.nox()? {
+        match super::nox::has_session(nox, "stubs") {
             Some(true) => return Ok(vec![]),
             None => {
                 skipped.push(format!("CI103 dynamic Nox session registration for {path}"));
@@ -314,7 +315,7 @@ fn check_stubs(
         findings.push(Finding {
             code: STUBS.code,
             severity: Default::default(),
-            primary: location(path, &files[path], uses)?,
+            primary: location(path, &inputs.files[path], uses)?,
             related: None,
             message: format!("Job `{job}` requests stub checks but Nox has no `stubs` session"),
             help: "Register a `stubs` session in noxfile.py or disable `check-stubs` for this job"
