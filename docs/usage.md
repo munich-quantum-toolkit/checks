@@ -20,25 +20,31 @@ and environment directories.
 
 ## Configuration
 
-Use `mqt-checks.toml` or the `[tool.mqt-checks]` table in `pyproject.toml`. Use
-only one. The following example is a standalone file.
+For MQT and Munich Quantum Software projects, start with `ALL` and list the
+exceptions. New rules then take effect when you upgrade. For example, a project
+with its own Nox conventions and archived citations could use this
+`pyproject.toml` configuration.
 
 ```toml
-select = ["NOX101", "DOC102"]
+[tool.mqt-checks]
+select = ["ALL"]
+ignore = ["NOX101"]
 exclude = ["generated/**"]
 
-[severity]
+[tool.mqt-checks.severity]
 DOC102 = "warning"
 
-[per-file-ignores]
+[tool.mqt-checks.per-file-ignores]
 "docs/archive/**" = ["DOC102"]
 ```
 
-`--select` replaces the configured selection. A family such as `DOC` enables all
-its members, including future additions. Use exact codes to adopt new checks
-individually. `ignore` and `per-file-ignores` take precedence. Set severity per
-code to `warning` or `error`. Use `--isolated` to ignore project configuration.
-Use `--strict` to fail on reported analysis skips.
+Alternatively, use `mqt-checks.toml` with the same keys at the top level.
+Configure the tool in one file only. `--select ALL` enables the entire catalog
+for one run. `--select` replaces the configured selection. A family such as
+`DOC` enables all its members, including future additions. Use exact codes to
+adopt new checks individually. `ignore` and `per-file-ignores` take precedence.
+Set severity per code to `warning` or `error`. Use `--isolated` to ignore
+project configuration. Use `--strict` to fail on reported analysis skips.
 
 ## Reviewing changes
 

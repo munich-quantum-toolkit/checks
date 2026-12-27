@@ -98,3 +98,7 @@ separate_root_table = "\n\n"
 [tool.ty.terminal]
 # Error if ty emits any warning-level diagnostics.
 error-on-warning = true
+
+
+[tool.mqt-checks]
+select = [ "ALL" ]

@@ -231,3 +231,34 @@ fn strict_skips_prevent_writes() {
     );
     assert_eq!(fs::read_to_string(root.join("note.md")).unwrap(), note);
 }
+
+#[test]
+fn all_selects_the_catalog_and_respects_exceptions() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let all: serde_json::Value =
+        serde_json::from_str(&check(root, &["--select", "ALL", "--show-plan"], 0)).unwrap();
+    let codes: Vec<_> = mqt_checks::rules::RULES.iter().map(|r| r.code).collect();
+    assert_eq!(all["selected"], serde_json::json!(codes));
+
+    fs::write(
+        root.join("pyproject.toml"),
+        r#"
+[tool.mqt-checks]
+select = ["ALL"]
+ignore = ["NOX"]
+
+[tool.mqt-checks.per-file-ignores]
+"skip.md" = ["DOC102"]
+"#,
+    )
+    .unwrap();
+    fs::write(root.join("noxfile.py"), "mqt.nox.tests(").unwrap();
+    for file in ["note.md", "skip.md"] {
+        fs::write(root.join(file), "[a](https://arxiv.org/pdf/2311.03454)").unwrap();
+    }
+    let report: serde_json::Value = serde_json::from_str(&check(root, &["--json"], 1)).unwrap();
+    assert_eq!(report["inputs"], serde_json::json!(["note.md"]));
+    assert_eq!(report["diagnostics"][0]["code"], "DOC102");
+    check(root, &["--select", "NOX"], 0);
+}

@@ -10,6 +10,11 @@ a release and select individual rule codes to control adoption.
 
 ## [Unreleased]
 
+### Added
+
+- ✨ Select every rule with `select = ["ALL"]` or `--select ALL`. Repository and
+  per-file ignores still apply.
+
 ## [0.0.1]
 
 _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._

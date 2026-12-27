@@ -49,6 +49,8 @@ pub enum Check {
 
 impl Rule {
     pub fn matches(&self, selector: &str) -> bool {
-        self.code == selector || self.code.trim_end_matches(char::is_numeric) == selector
+        selector.eq_ignore_ascii_case("ALL")
+            || self.code == selector
+            || self.code.trim_end_matches(char::is_numeric) == selector
     }
 }
