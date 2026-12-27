@@ -67,9 +67,7 @@ incomplete analysis in strict mode. Diagnostics go to stderr in text mode.
 
 ## Git hooks
 
-Once the matching wheel and tag are published, both prek and pre-commit can use
-the same hook. It requires uv on the PATH. The pin below illustrates the first
-release.
+Both prek and pre-commit can use the same hook. It requires uv on the PATH.
 
 ```yaml
 repos:

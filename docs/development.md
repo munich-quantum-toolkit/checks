@@ -76,8 +76,17 @@ patch in `Cargo.toml`, update `Cargo.lock` and the uvx pin in
 `.pre-commit-hooks.yaml`, and document the impact of rule and migration changes.
 Use the [upgrade guide](../UPGRADING.md) for changes requiring user action.
 
-A maintainer creates a signed `vX.Y.Z` tag at the approved revision. Dispatch CD
-on that existing tag after configuring PyPI Trusted Publishing for the `pypi`
-environment. CD checks the tag against Cargo, runs CI, verifies the five wheels,
-attests them and publishes them. GitHub release archives contain the same
-executables. Pushing a commit or tag alone does not publish a release.
+After the release changes land, sign the tag on the approved `main` commit. For
+example, to release `0.0.1` from an up-to-date checkout of `main`, run
+
+```sh
+git tag -s v0.0.1 -m "MQT Checks 0.0.1"
+git verify-tag v0.0.1
+git push origin refs/tags/v0.0.1
+gh workflow run cd.yml --ref main -f version=0.0.1
+```
+
+CD checks the Cargo version and runs CI. Review the five wheel artifacts before
+approving the `release` deployment. GitHub must verify the tag signature and the
+tag must point to the tested commit. The `pypi` job attests and uploads the
+wheels via Trusted Publishing. The GitHub release contains the same executables.
