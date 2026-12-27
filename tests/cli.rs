@@ -258,7 +258,10 @@ ignore = ["NOX"]
         fs::write(root.join(file), "[a](https://arxiv.org/pdf/2311.03454)").unwrap();
     }
     let report: serde_json::Value = serde_json::from_str(&check(root, &["--json"], 1)).unwrap();
-    assert_eq!(report["inputs"], serde_json::json!(["note.md"]));
+    assert_eq!(
+        report["inputs"],
+        serde_json::json!(["note.md", "pyproject.toml"])
+    );
     assert_eq!(report["diagnostics"][0]["code"], "DOC102");
     check(root, &["--select", "NOX"], 0);
 }
@@ -567,4 +570,87 @@ fn release_links_support_other_projects_and_plain_logins() {
         fs::read_to_string(path).unwrap(),
         format!("{header}{p2}\n{p1}{section}{ada}\n{zed}")
     );
+}
+
+#[test]
+fn package_groups_resolve_across_includes_defaults_and_wheel_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("pyproject.toml");
+    let source = r#"# π
+[dependency-groups]
+"Test-Base" = ["TEST.BASE"]
+dev = [{ include-group = 'test__base' }]
+[tool.uv]
+default-groups = ["DEV"]
+[tool.cibuildwheel]
+test-groups = ["dev", "TEST.BASE"] # TEST.BASE
+[tool.cibuildwheel.windows]
+test-groups = "test-base  missing"
+[[tool.cibuildwheel.overrides]]
+select = "*-manylinux_*"
+test-groups = ["TEST_base"]
+[[tool.cibuildwheel.overrides]]
+select = "*-win_arm64"
+test-groups = []
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let before = check(root, &["--select", "PKG", "--json"], 1);
+    let report: serde_json::Value = serde_json::from_str(&before).unwrap();
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 6);
+    assert_eq!(report["diagnostics"][0]["related"]["line"], 3);
+    let expected = source
+        .replace("test__base", "Test-Base")
+        .replace("\"DEV\"", "\"dev\"")
+        .replace("\"dev\", \"TEST.BASE\"", "\"dev\", \"Test-Base\"")
+        .replace("test-base  ", "Test-Base  ")
+        .replace("TEST_base", "Test-Base");
+    let after = check(
+        root,
+        &["--select", "ALL", "--fix", "--json", "pyproject.toml"],
+        1,
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    let report: serde_json::Value = serde_json::from_str(&after).unwrap();
+    let missing = &report["diagnostics"][0];
+    assert_eq!(missing["code"], "PKG101");
+    assert_eq!(
+        missing["primary"]["bytes"]["start"],
+        expected.find("missing").unwrap()
+    );
+    assert_eq!(missing["related"]["line"], 2);
+    assert!(missing["replacement"].is_null());
+    assert!(check(root, &["--select", "PKG102", "--diff"], 0).is_empty());
+}
+
+#[test]
+fn package_groups_require_a_unique_plain_reference() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = r#"
+[dependency-groups]
+base-group = []
+base_group = []
+test = []
+[tool.uv]
+default-groups = "all"
+[tool.cibuildwheel]
+test-groups = ["BASE.GROUP", "T\u0045ST", """TEST"""]
+overrides = [{select = "*", test-groups = ["unlisted"]}]
+[tool.other]
+test-groups = ["unrelated"]
+"#;
+    fs::write(&path, source).unwrap();
+    let result = check(dir.path(), &["--select", "PKG", "--fix", "--json"], 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+    assert!(result.contains("unlisted"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    fs::write(
+        dir.path().join("mqt-checks.toml"),
+        "[per-file-ignores]\n'pyproject.toml' = ['PKG']",
+    )
+    .unwrap();
+    check(dir.path(), &["--select", "ALL"], 0);
 }

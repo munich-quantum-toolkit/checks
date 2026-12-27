@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use mqt_checks::rules::{Check, Fix, RULES};
+use mqt_checks::rules::{Check, Fix, Project, RULES};
 use std::collections::BTreeSet;
 
 fn example<'a>(page: &'a str, language: &str) -> &'a str {
@@ -41,6 +41,7 @@ fn rule_pages_match_the_executable() {
             Check::Workflow(_) | Check::WorkflowWithHooks(_) => "yaml",
             Check::Markdown(_) | Check::Release(_) => "markdown",
             Check::Nox(_) => "python",
+            Check::Project(_) => "toml",
         };
         let check = |input: &str| match rule.check {
             Check::Workflow(run) => {
@@ -63,9 +64,15 @@ fn rule_pages_match_the_executable() {
                 pulldown_cmark::Parser::new(input).reference_definitions(),
             ),
             Check::Markdown(run) => run("example.md", input),
+            Check::Project(run) => run(&Project::parse(input).unwrap()),
             Check::Nox(run) => {
                 let mut skipped = vec![];
-                let result = run(input, example(before, "toml"), &mut skipped).unwrap();
+                let result = run(
+                    input,
+                    &Project::parse(example(before, "toml")).unwrap(),
+                    &mut skipped,
+                )
+                .unwrap();
                 assert!(skipped.is_empty());
                 result
             }
