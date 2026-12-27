@@ -17,7 +17,7 @@
 
 use super::{Check, Fix, Project, Rule};
 use crate::diagnostic::{Finding, Span};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use std::ops::Range;
 use tree_sitter::Node;
 
@@ -81,14 +81,21 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
     Some(groups)
 }
 
-fn parse(source: &str) -> Result<tree_sitter::Tree> {
-    let mut parser = tree_sitter::Parser::new();
-    parser.set_language(&tree_sitter_python::LANGUAGE.into())?;
-    let tree = parser
-        .parse(source, None)
-        .ok_or_else(|| anyhow::anyhow!("Python parser interrupted"))?;
-    ensure!(!tree.root_node().has_error(), "Cannot parse noxfile.py");
-    Ok(tree)
+pub struct NoxFile<'a> {
+    source: &'a str,
+    tree: tree_sitter::Tree,
+}
+
+impl<'a> NoxFile<'a> {
+    pub fn parse(source: &'a str) -> Result<Self> {
+        let mut parser = tree_sitter::Parser::new();
+        parser.set_language(&tree_sitter_python::LANGUAGE.into())?;
+        let tree = parser
+            .parse(source, None)
+            .ok_or_else(|| anyhow::anyhow!("Python parser interrupted"))?;
+        ensure!(!tree.root_node().has_error(), "Cannot parse noxfile.py");
+        Ok(Self { source, tree })
+    }
 }
 
 fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = Node<'_>> {
@@ -111,9 +118,10 @@ fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = Node<'_>> {
     })
 }
 
-fn check(source: &str, project: &Project, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
+fn check(file: &NoxFile, project: &Project, skipped: &mut Vec<String>) -> Vec<Finding> {
+    let source = file.source;
     let mut findings = Vec::new();
-    for call in nodes(&parse(source)?) {
+    for call in nodes(&file.tree) {
         if call.kind() == "call"
             && call
                 .child_by_field_name("function")
@@ -143,16 +151,16 @@ fn check(source: &str, project: &Project, skipped: &mut Vec<String>) -> Result<V
             }
         }
     }
-    Ok(findings)
+    findings
 }
 
 /// Unknown registrations must not turn a generated session into a false positive.
-pub(super) fn has_session(source: &str, wanted: &str) -> Result<Option<bool>> {
-    let tree = parse(source)?;
+pub(super) fn has_session(file: &NoxFile, wanted: &str) -> Option<bool> {
+    let source = file.source;
     let text = |node: Node| &source[node.byte_range()];
     let mut decorators = vec!["nox.session".to_owned()];
     let mut unknown = false;
-    for node in nodes(&tree) {
+    for node in nodes(&file.tree) {
         if node.kind() == "wildcard_import" {
             unknown = true;
         }
@@ -181,12 +189,12 @@ pub(super) fn has_session(source: &str, wanted: &str) -> Result<Option<bool>> {
             continue;
         }
         match session_name(node, expr, source) {
-            Some(name) if name == wanted => return Ok(Some(true)),
+            Some(name) if name == wanted => return Some(true),
             Some(_) => (),
             None => unknown = true,
         }
     }
-    Ok((!unknown).then_some(false))
+    (!unknown).then_some(false)
 }
 
 fn session_name<'a>(node: Node, expr: Node, source: &'a str) -> Option<&'a str> {
@@ -222,4 +230,99 @@ fn session_name<'a>(node: Node, expr: Node, source: &'a str) -> Option<&'a str> 
         }
     }
     Some(default)
+}
+
+pub const DEPENDENCY: Rule = Rule {
+    code: "NOX102",
+    name: "missing-mqt-nox-dependency",
+    explanation: include_str!("../../docs/rules/NOX102.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Script(check_dependency),
+};
+
+fn imports_mqt_nox(node: Node, source: &str) -> bool {
+    if !matches!(node.kind(), "import_statement" | "import_from_statement") {
+        return false;
+    }
+    let text = |item: Node| &source[item.byte_range()];
+    let is_nox = |name: &str| {
+        let mut parts = name.split('.').map(str::trim);
+        parts.next() == Some("mqt") && parts.next() == Some("nox")
+    };
+    let from = node.child_by_field_name("module_name").map(text);
+    from.is_some_and(is_nox)
+        || node
+            .children_by_field_name("name", &mut node.walk())
+            .any(|item| {
+                let name = text(item.child_by_field_name("name").unwrap_or(item));
+                match from {
+                    Some("mqt") => name == "nox",
+                    None => is_nox(name),
+                    _ => false,
+                }
+            })
+}
+
+fn check_dependency(file: &NoxFile) -> Result<Vec<Finding>> {
+    #[derive(serde::Deserialize)]
+    struct Script {
+        #[serde(default)]
+        dependencies: Vec<String>,
+    }
+    let source = file.source;
+    let root = file.tree.root_node();
+    let mut block = None;
+    let mut import = None;
+    for node in root.named_children(&mut root.walk()) {
+        if import.is_none() && imports_mqt_nox(node, source) {
+            import = Some(node.byte_range());
+        }
+        if node.kind() != "comment"
+            || node.start_position().column != 0
+            || source[node.byte_range()].trim_end_matches('\r') != "# /// script"
+        {
+            continue;
+        }
+        // PEP 723 uses the last closing marker in an uninterrupted comment block.
+        let lines: Vec<_> = source[node.start_byte()..]
+            .lines()
+            .skip(1)
+            .map_while(|line| {
+                if line == "#" {
+                    Some("")
+                } else {
+                    line.strip_prefix("# ")
+                }
+            })
+            .collect();
+        if let Some(end) = lines.iter().rposition(|line| *line == "///") {
+            ensure!(block.is_none(), "Multiple script blocks in noxfile.py");
+            block = Some((node.byte_range(), lines[..end].join("\n")));
+        }
+    }
+    let (Some(range), Some((header, metadata))) = (import, block) else {
+        return Ok(vec![]);
+    };
+    let script: Script =
+        toml::from_str(&metadata).context("Invalid script metadata in noxfile.py")?;
+    for requirement in script.dependencies {
+        let name = requirement
+            .trim_start()
+            .split(|c: char| !c.is_ascii_alphanumeric() && !"-_.".contains(c))
+            .next()
+            .unwrap();
+        if super::package::canonical(name) == "mqt-nox" {
+            return Ok(vec![]);
+        }
+    }
+    Ok(vec![Finding {
+        code: DEPENDENCY.code,
+        severity: Default::default(),
+        message: "Nox imports mqt.nox without declaring mqt-nox in script dependencies".into(),
+        primary: Span::new("noxfile.py", source, range),
+        related: Some(Span::new("noxfile.py", source, header)),
+        help: "Add a compatible mqt-nox requirement to the inline dependencies".into(),
+        replacement: None,
+    }])
 }

@@ -23,7 +23,7 @@ pub mod rules;
 use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::Report;
-use rules::{Check, Project, Rule, Workflow};
+use rules::{Analysis, Check, Project, Rule, Workflow};
 use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -201,17 +201,22 @@ impl Plan {
                     }
                     continue;
                 }
-                Check::Project(_) | Check::Nox(_) => {
+                Check::Project(_) | Check::Nox(_) | Check::Script(_) => {
                     let path = match rule.check {
                         Check::Project(_) if project => "pyproject.toml",
-                        Check::Nox(_) if project || requested.contains("noxfile.py") => {
+                        Check::Nox(_) if project => "noxfile.py",
+                        Check::Nox(_) | Check::Script(_)
+                            if root || requested.contains("noxfile.py") =>
+                        {
                             "noxfile.py"
                         }
                         _ => continue,
                     };
                     if settings.allows(rule, path) && Path::new(path).try_exists()? {
                         inputs.insert(path.into());
-                        inputs.insert("pyproject.toml".into());
+                        if matches!(rule.check, Check::Nox(_)) {
+                            inputs.insert("pyproject.toml".into());
+                        }
                         tasks.push((rule, path.into()));
                     }
                     continue;
@@ -287,6 +292,7 @@ impl Plan {
             })
             .then(|| Project::parse(&files["pyproject.toml"]))
             .transpose()?;
+        let inputs = Analysis::new(files);
         let mut parsed = BTreeMap::new();
         let mut workflows = BTreeMap::new();
         for (rule, path) in &self.tasks {
@@ -299,7 +305,7 @@ impl Plan {
                         }
                         Entry::Occupied(slot) => slot.into_mut(),
                     };
-                    run(workflow, path, files, &mut report.skipped)?
+                    run(workflow, path, &inputs, &mut report.skipped)?
                 }
                 Check::Markdown(check) => check(path, source),
                 Check::Release(check) => {
@@ -313,7 +319,12 @@ impl Plan {
                     check(project.as_ref().unwrap(), example)
                 }
                 Check::Project(check) => check(project.as_ref().unwrap()),
-                Check::Nox(check) => check(source, project.as_ref().unwrap(), &mut report.skipped)?,
+                Check::Nox(check) => check(
+                    inputs.nox()?.unwrap(),
+                    project.as_ref().unwrap(),
+                    &mut report.skipped,
+                ),
+                Check::Script(check) => check(inputs.nox()?.unwrap())?,
             };
             for finding in &mut found {
                 ensure!(
