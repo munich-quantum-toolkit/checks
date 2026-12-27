@@ -15,6 +15,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+
 """Verify the installed wheel independently of the source tree."""
 
 import json
@@ -33,7 +38,7 @@ def main(directory: Path) -> None:
 
         def run(*args: str, status: int = 0) -> str:
             result = subprocess.run(
-                ["uvx", "--offline", "--from", str(wheel), "mqt-checks", *args],
+                ["uvx", "--isolated", "--offline", "--from", str(wheel), "mqt-checks", *args],
                 cwd=work,
                 check=False,
                 capture_output=True,

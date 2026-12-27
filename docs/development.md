@@ -10,7 +10,7 @@ failing example. Cargo tests run offline once the dependencies are cached.
 ```sh
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
-uv run --locked --only-group dev prek run --all-files
+uv run --locked --only-dev prek run --all-files
 ```
 
 ## Add a rule
@@ -36,9 +36,9 @@ analysis. Place the corpus outside your working tree. Only fetch into an empty
 directory you control. No project code needs to run.
 
 ```sh
-python3 scripts/impact.py ../checks-corpus --fetch
+uv run scripts/impact.py ../checks-corpus --fetch
 cargo build --release --locked
-python3 scripts/impact.py ../checks-corpus
+uv run scripts/impact.py ../checks-corpus
 ```
 
 The last command checks all registered rules in isolation and writes a JSON
@@ -60,8 +60,9 @@ with a separate unstaged edit on Linux.
 
 ```sh
 uv run --locked --only-group build maturin build --release --locked --out dist
-uv run --no-project scripts/smoke.py dist
-uv run --locked --only-group dev scripts/hooks.py dist
+uv publish --dry-run --trusted-publishing never
+uv run scripts/smoke.py dist
+uv run --locked --only-dev scripts/hooks.py dist
 ```
 
 The smoke test checks the installed executable outside the checkout. The hook
