@@ -62,6 +62,8 @@ page includes a failing example and a correction.
 - [CI103 · Missing stubs session](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI103.md)
 - [CMAKE101 · Fetch below the minimum](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CMAKE101.md)
 - [CMAKE102 · Stale fetch version](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CMAKE102.md)
+- [CORE101 · Incompatible Core requirements](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CORE101.md)
+- [CORE102 · Stale Core library exclusion](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CORE102.md)
 - [CPP101 · Unscoped clang-tidy suppression](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP101.md)
 - [CPP102 · Whitespace before a clang-tidy check list](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP102.md)
 - [CPP103 · Suppression in a documentation comment](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP103.md)

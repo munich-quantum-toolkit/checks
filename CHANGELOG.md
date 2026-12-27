@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CORE101]** · `incompatible-core-requirements` · Diagnostic only\
+  Report conflicting MQT Core release lines in native build and runtime
+  requirements or the build group. ([**@burgholzer**])
+- **[CORE102]** · `stale-core-exclusion` · Opt-in migration\
+  Align versioned auditwheel exclusions with the Core 3.x libraries supplied at
+  runtime. ([**@burgholzer**])
 - **[MLIR101]** · `redundant-parse-verification` · Opt-in migration\
   Remove immediate repeat verification of successfully parsed MLIR modules in
   C++ tests. ([#17]) ([**@burgholzer**])
@@ -126,6 +132,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI103]: docs/rules/CI103.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
+[CORE101]: docs/rules/CORE101.md
+[CORE102]: docs/rules/CORE102.md
 [CPP101]: docs/rules/CPP101.md
 [CPP102]: docs/rules/CPP102.md
 [CPP103]: docs/rules/CPP103.md
