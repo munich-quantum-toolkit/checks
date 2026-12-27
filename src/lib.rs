@@ -103,6 +103,15 @@ fn rst_source(path: &str) -> bool {
         && !path.split('/').any(|part| SKIP.contains(&part))
 }
 
+fn first_config(configs: &[&'static str]) -> Result<Option<&'static str>> {
+    for &path in configs {
+        if Path::new(path).try_exists()? {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
 pub struct Plan {
     // Supporting inputs have no primary checks of their own.
     tasks: BTreeMap<String, Vec<&'static Rule>>,
@@ -150,10 +159,10 @@ impl Plan {
                     }
                 }
             }
-            if !name.contains('/') || matches!(name.as_str(), WORKFLOWS | DEPENDENCIES) {
-                requested.insert(name.clone());
-            } else if workflow(Path::new(&name)) {
+            if workflow(Path::new(&name)) {
                 workflows.insert(name.clone());
+            } else {
+                requested.insert(name.clone());
             }
             if wants_rst && rst_source(&name) && path.is_file() && !path.is_symlink() {
                 rst.insert(name);
@@ -220,6 +229,28 @@ impl Plan {
                     }
                     continue;
                 }
+                Check::Review { configs, .. } => {
+                    let path = "pyproject.toml";
+                    let changed = configs.iter().any(|&file| {
+                        requested.contains(file)
+                            || file
+                                .split_once('/')
+                                .is_some_and(|(dir, _)| requested.contains(dir))
+                    });
+                    if (project || changed)
+                        && settings.allows(rule, path)
+                        && Path::new(path).try_exists()?
+                    {
+                        if let Some(config) = first_config(configs)? {
+                            if !settings.allows(rule, config) {
+                                continue;
+                            }
+                            tasks.entry(config.into()).or_default();
+                        }
+                        tasks.entry(path.into()).or_default().push(rule);
+                    }
+                    continue;
+                }
                 Check::NoxProject(_) => {
                     let path = "pyproject.toml";
                     if (project || requested.contains("noxfile.py"))
@@ -267,13 +298,11 @@ impl Plan {
                     active = true;
                 }
             }
-            if active && let Check::Workflow { configs, .. } = rule.check {
-                for &config in configs {
-                    if Path::new(config).try_exists()? {
-                        tasks.entry(config.into()).or_default();
-                        break;
-                    }
-                }
+            if active
+                && let Check::Workflow { configs, .. } = rule.check
+                && let Some(config) = first_config(configs)?
+            {
+                tasks.entry(config.into()).or_default();
             }
         }
         Ok(Self { tasks })
@@ -321,7 +350,11 @@ impl Plan {
             .any(|rule| {
                 matches!(
                     rule.check,
-                    Check::Project(_) | Check::RstPolicy(_) | Check::Nox(_) | Check::NoxProject(_)
+                    Check::Project(_)
+                        | Check::RstPolicy(_)
+                        | Check::Nox(_)
+                        | Check::NoxProject(_)
+                        | Check::Review { .. }
                 )
             })
             .then(|| Project::parse(&files["pyproject.toml"]))
@@ -369,6 +402,7 @@ impl Plan {
                         let example = files.keys().find(|name| rst_source(name)).unwrap();
                         check(project.as_ref().unwrap(), example)
                     }
+                    Check::Review { run, .. } => run(project.as_ref().unwrap(), &inputs)?,
                     Check::Project(check) => check(project.as_ref().unwrap()),
                     Check::NoxProject(check) => {
                         check(project.as_ref().unwrap(), inputs.nox()?.unwrap())

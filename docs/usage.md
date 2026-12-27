@@ -43,6 +43,10 @@ generated or third-party trees using `exclude`.
 default MLIR parser's work in C++ tests. Use `--select MLIR101 --diff` to review
 the proposed removals before opting into the migration.
 
+[REV101](rules/REV101.md) and [REV102](rules/REV102.md) check repo-review
+waivers that name Renovate or typos. Both warn by default. Projects with central
+configuration can ignore these checks.
+
 [DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
 pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
 [CI101](rules/CI101.md) checks that the MQT Python lint workflow can select a

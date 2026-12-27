@@ -60,6 +60,11 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         "/.pre-commit-config.yaml",
         "/.pre-commit-config.yml",
         "/prek.toml",
+        "/renovate.json*",
+        "/.github/renovate.json*",
+        "/.gitlab/renovate.json*",
+        "/.renovaterc*",
+        "/package.json",
     )
     git("checkout", "--quiet", "--detach", revision)
 

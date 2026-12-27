@@ -31,15 +31,7 @@ pub const WAIVER: Rule = Rule {
 };
 
 fn waiver(project: &Project, example: &str) -> Vec<Finding> {
-    let Some(range) = project
-        .doc
-        .get("tool")
-        .and_then(|t| t.get("repo-review"))
-        .and_then(|r| r.get("ignore"))
-        .and_then(|i| i.as_table_like())
-        .and_then(|t| t.key("PC170"))
-        .and_then(|k| k.span())
-    else {
+    let Some((range, _)) = project.waiver("PC170") else {
         return vec![];
     };
     vec![Finding {
