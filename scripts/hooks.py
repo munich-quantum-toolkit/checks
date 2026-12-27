@@ -64,14 +64,19 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         run("git", "init", "-q")
         config = root / ".pre-commit-config.yaml"
         config.write_text("repos:\n  - repo: local\n    hooks:\n" + indent(hook, "      "), encoding="utf-8")
-        note = root / "note.md"
-        staged = "[paper](https://arxiv.org/pdf/2311.03454)\n" + "line\n" * 10
+        note = root / "CHANGELOG.md"
+        header = "[paper](https://arxiv.org/pdf/2311.03454)\n\n<!-- Contributor -->\n\n"
+        first = "[**@Ada**]: https://github.com/Ada\n"
+        last = "[**@Zoe**]: https://github.com/Zoe\n"
+        tail = "\n" + "line\n" * 10
+        staged = header + last + first + tail
         note.write_text(staged, encoding="utf-8")
         run("git", "add", "--", config.name, note.name)
         note.write_text(staged + "unrelated edit\n", encoding="utf-8")
         run(runner, "run", "mqt-checks", status=1)
-        assert run("git", "show", ":note.md") == staged
-        assert note.read_text(encoding="utf-8") == staged.replace("/pdf/", "/abs/") + "unrelated edit\n"
+        assert run("git", "show", f":{note.name}") == staged
+        expected = header.replace("/pdf/", "/abs/") + first + last + tail
+        assert note.read_text(encoding="utf-8") == expected + "unrelated edit\n"
         run("git", "add", "--", note.name)
         run(runner, "run", "mqt-checks")
 

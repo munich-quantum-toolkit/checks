@@ -82,7 +82,7 @@ fn discover(path: &Path, files: &mut BTreeSet<String>) -> Result<()> {
 }
 
 pub struct Plan {
-    pub report: Report,
+    inputs: Vec<String>,
     tasks: Vec<(&'static Rule, String)>,
 }
 
@@ -91,6 +91,7 @@ impl Plan {
         let mut tasks = Vec::new();
         let mut inputs = BTreeSet::new();
         let mut markdown = BTreeSet::new();
+        let mut releases = BTreeSet::new();
         let mut workflows = BTreeSet::new();
         let mut all_workflows = false;
         let mut hooks_changed = false;
@@ -98,9 +99,20 @@ impl Plan {
             .rules
             .iter()
             .any(|r| matches!(r.check, Check::Markdown(_)));
+        let wants_releases = settings
+            .rules
+            .iter()
+            .any(|r| matches!(r.check, Check::Release(_)));
         let mut project = false;
         for path in paths {
             let name = relative(path)?;
+            if wants_releases {
+                for file in ["CHANGELOG.md", "UPGRADING.md"] {
+                    if (name.is_empty() || name == file) && Path::new(file).try_exists()? {
+                        releases.insert(file.to_owned());
+                    }
+                }
+            }
             all_workflows |= matches!(
                 name.as_str(),
                 "" | ".github" | WORKFLOWS | "mqt-checks.toml"
@@ -142,6 +154,7 @@ impl Plan {
                 Check::Workflow(_) => explicit.as_ref().unwrap_or(&workflows),
                 Check::WorkflowWithHooks(_) => &workflows,
                 Check::Markdown(_) => &markdown,
+                Check::Release(_) => &releases,
                 Check::Nox(_) => {
                     if project
                         && settings.allows(rule, "noxfile.py")
@@ -171,23 +184,27 @@ impl Plan {
             }
         }
         Ok(Self {
-            report: Report {
-                schema_version: 1,
-                version: env!("MQT_CHECKS_VERSION"),
-                selected: settings.rules.iter().map(|r| r.code).collect(),
-                inputs: inputs.into_iter().collect(),
-                diagnostics: vec![],
-                skipped: vec![],
-                changed: vec![],
-            },
+            inputs: inputs.into_iter().collect(),
             tasks,
         })
     }
 
-    pub fn run(mut self, settings: &Settings) -> Result<(Report, Sources)> {
+    pub fn report(&self, settings: &Settings) -> Report {
+        Report {
+            schema_version: 1,
+            version: env!("MQT_CHECKS_VERSION"),
+            selected: settings.rules.iter().map(|r| r.code).collect(),
+            inputs: self.inputs.clone(),
+            diagnostics: vec![],
+            skipped: vec![],
+            changed: vec![],
+        }
+    }
+
+    pub fn run(&self, settings: &Settings) -> Result<(Report, Sources)> {
         let mut files = Sources::new();
         let root = std::env::current_dir()?.canonicalize()?;
-        for path in &self.report.inputs {
+        for path in &self.inputs {
             if path == "pyproject.toml" && !Path::new(path).try_exists()? {
                 files.insert(path.clone(), String::new());
                 continue;
@@ -202,24 +219,34 @@ impl Plan {
                 fs::read_to_string(path).with_context(|| path.clone())?,
             );
         }
-        for (rule, path) in self.tasks {
-            let source = &files[&path];
+        Ok((self.analyze(settings, &files)?, files))
+    }
+
+    fn analyze(&self, settings: &Settings, files: &Sources) -> Result<Report> {
+        let mut report = self.report(settings);
+        let mut parsed = BTreeMap::new();
+        for (rule, path) in &self.tasks {
+            let source = &files[path];
             let mut found = match rule.check {
-                Check::Workflow(check) => check(&path, source, &mut self.report.skipped)?,
-                Check::WorkflowWithHooks(check) => check(&path, &files, &mut self.report.skipped)?,
-                Check::Markdown(check) => check(&path, source),
-                Check::Nox(check) => {
-                    check(source, &files["pyproject.toml"], &mut self.report.skipped)?
+                Check::Workflow(check) => check(path, source, &mut report.skipped)?,
+                Check::WorkflowWithHooks(check) => check(path, files, &mut report.skipped)?,
+                Check::Markdown(check) => check(path, source),
+                Check::Release(check) => {
+                    let parser = parsed
+                        .entry(path)
+                        .or_insert_with(|| pulldown_cmark::Parser::new(source));
+                    check(path, source, parser.reference_definitions())
                 }
+                Check::Nox(check) => check(source, &files["pyproject.toml"], &mut report.skipped)?,
             };
             for finding in &mut found {
                 ensure!(
-                    finding.code == rule.code && finding.primary.path == path,
+                    finding.code == rule.code && finding.primary.path == *path,
                     "Invalid finding from {}",
                     rule.code
                 );
                 ensure!(
-                    finding.replacement.is_none() || rule.fix == rules::Fix::Migration,
+                    finding.replacement.is_none() || rule.fix != rules::Fix::None,
                     "Undeclared edit from {}",
                     rule.code
                 );
@@ -229,15 +256,15 @@ impl Plan {
                     .copied()
                     .unwrap_or_default();
             }
-            self.report.diagnostics.extend(found);
+            report.diagnostics.extend(found);
         }
-        self.report.diagnostics.sort_by(|a, b| {
+        report.diagnostics.sort_by(|a, b| {
             (&a.primary.path, a.primary.bytes.start, a.code).cmp(&(
                 &b.primary.path,
                 b.primary.bytes.start,
                 b.code,
             ))
         });
-        Ok((self.report, files))
+        Ok(report)
     }
 }

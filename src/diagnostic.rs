@@ -58,7 +58,7 @@ pub struct Finding {
     pub primary: Span,
     pub related: Option<Span>,
     pub help: String,
-    /// A migration replaces exactly the primary span.
+    /// An edit replaces exactly the primary span.
     pub replacement: Option<String>,
 }
 

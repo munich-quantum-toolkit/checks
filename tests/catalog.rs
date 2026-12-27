@@ -39,7 +39,7 @@ fn rule_pages_match_the_executable() {
         let (before, after) = rule.explanation.split_once("\n## Correction\n").unwrap();
         let language = match rule.check {
             Check::Workflow(_) | Check::WorkflowWithHooks(_) => "yaml",
-            Check::Markdown(_) => "markdown",
+            Check::Markdown(_) | Check::Release(_) => "markdown",
             Check::Nox(_) => "python",
         };
         let check = |input: &str| match rule.check {
@@ -57,6 +57,11 @@ fn rule_pages_match_the_executable() {
                 assert!(skipped.is_empty());
                 result
             }
+            Check::Release(run) => run(
+                "CHANGELOG.md",
+                input,
+                pulldown_cmark::Parser::new(input).reference_definitions(),
+            ),
             Check::Markdown(run) => run("example.md", input),
             Check::Nox(run) => {
                 let mut skipped = vec![];
@@ -73,7 +78,7 @@ fn rule_pages_match_the_executable() {
         assert!(check(expected).is_empty(), "{}", rule.code);
         match rule.fix {
             Fix::None => assert!(found[0].replacement.is_none()),
-            Fix::Migration => {
+            Fix::Safe | Fix::Migration => {
                 let mut fixed = input.to_owned();
                 fixed.replace_range(
                     found[0].primary.bytes.clone(),
@@ -91,6 +96,7 @@ fn each_rule_has_one_attributed_changelog_entry() {
     for rule in RULES {
         let policy = match rule.fix {
             Fix::None => "Diagnostic only",
+            Fix::Safe => "Safe fix",
             Fix::Migration => "Opt-in migration",
         };
         let prefix = format!("**[{}]** · `{}` · {policy}", rule.code, rule.name);

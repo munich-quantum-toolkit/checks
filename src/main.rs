@@ -119,7 +119,9 @@ fn render(report: &Report, files: &Sources, diff: bool) {
                     ),
             );
         }
-        if let Some(text) = &f.replacement {
+        if f.fix() == Fix::Safe {
+            group = group.element(Level::HELP.message("Apply automatically with --fix"));
+        } else if let Some(text) = &f.replacement {
             group = group.element(Level::HELP.message(format!(
                 "Replace with {text} (--fix --allow-migration {})",
                 f.code
@@ -155,15 +157,16 @@ fn check(args: Check, json: bool) -> Result<u8> {
     }
     let plan = Plan::new(&settings, &args.paths)?;
     if args.show_plan {
-        println!("{}", serde_json::to_string_pretty(&plan.report)?);
+        println!("{}", serde_json::to_string_pretty(&plan.report(&settings))?);
         return Ok(0);
     }
-    let (mut report, files) = plan.run(&settings)?;
+    let (mut report, mut files) = plan.run(&settings)?;
     let incomplete = args.strict && !report.skipped.is_empty();
     if (args.fix || args.diff) && !incomplete {
         let patch = edit::apply(
+            &plan,
             &mut report,
-            &files,
+            &mut files,
             &settings,
             args.diff,
             &args.allow_migration,

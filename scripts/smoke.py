@@ -50,7 +50,10 @@ def main(directory: Path) -> None:
 
         assert run("--version").strip() == f"mqt-checks {version}"
         rules = json.loads(run("rule", "--all", "--json"))
-        assert {"CI101", "CI102", "DOC102", "NOX101"} <= {r["code"] for r in rules}
+        fixes = {r["code"]: r["fix"] for r in rules}
+        assert fixes["CI101"] == fixes["CI102"] == fixes["NOX101"] == fixes["REL101"] == "none"
+        assert fixes["REL102"] == fixes["REL103"] == "safe"
+        assert fixes["DOC102"] == "migration"
         run("check", "--select", "INVALID", status=2)
         note = Path(work) / "note.md"
         note.write_bytes(b"[a](https://arxiv.org/pdf/2311.03454v2.pdf)\r\n")
