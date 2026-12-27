@@ -14,10 +14,10 @@ a release and select individual rule codes to control adoption.
 
 - **[CMAKE101]** · `fetch-below-minimum` · Diagnostic only\
   Report a CMake dependency whose default fetch falls below its declared
-  minimum. ([**@burgholzer**])
+  minimum. ([#15]) ([**@burgholzer**])
 - **[CMAKE102]** · `stale-fetch-version` · Opt-in migration\
   Align a separate version declaration with the fetched release after review.
-  ([**@burgholzer**])
+  ([#15]) ([**@burgholzer**])
 - **[NOX103]** · `nox-group-spelling` · Safe fix\
   Align literal Nox group names with their unique declarations in
   `pyproject.toml`. ([#14]) ([**@burgholzer**])
@@ -89,6 +89,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#15]: https://github.com/munich-quantum-toolkit/checks/pull/15
 [#14]: https://github.com/munich-quantum-toolkit/checks/pull/14
 [#13]: https://github.com/munich-quantum-toolkit/checks/pull/13
 [#12]: https://github.com/munich-quantum-toolkit/checks/pull/12
