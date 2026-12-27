@@ -28,7 +28,7 @@ use mqt_checks::{
 use std::{path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
-#[command(version, about)]
+#[command(version = env!("MQT_CHECKS_VERSION"), about)]
 struct Cli {
     #[command(subcommand)]
     command: Command,

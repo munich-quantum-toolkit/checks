@@ -33,7 +33,7 @@ from tempfile import TemporaryDirectory
 def main(directory: Path) -> None:
     """Check packaging, diagnostics, opt-in fixes and configuration errors."""
     (wheel,) = directory.resolve().glob("*.whl")
-    version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+    version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     with TemporaryDirectory() as work:
 
         def run(*args: str, status: int = 0) -> str:
@@ -55,6 +55,7 @@ def main(directory: Path) -> None:
         note = Path(work) / "note.md"
         note.write_bytes(b"[a](https://arxiv.org/pdf/2311.03454v2.pdf)\r\n")
         report = json.loads(run("check", "--select", "DOC", "--json", status=1))
+        assert report["version"] == version
         assert report["diagnostics"][0]["primary"]["column"] == 5
         run("check", "--select", "DOC102", "--fix", "--allow-migration", "DOC102")
         assert note.read_bytes() == b"[a](https://arxiv.org/abs/2311.03454v2)\r\n"

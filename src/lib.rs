@@ -119,7 +119,7 @@ impl Plan {
         Ok(Self {
             report: Report {
                 schema_version: 1,
-                version: env!("CARGO_PKG_VERSION"),
+                version: env!("MQT_CHECKS_VERSION"),
                 selected: settings.rules.iter().map(|r| r.code).collect(),
                 inputs: inputs.into_iter().collect(),
                 diagnostics: vec![],
