@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[NOX102]** · `missing-mqt-nox-dependency` · Diagnostic only\
   Report Nox scripts that import `mqt.nox` without declaring `mqt-nox` in their
-  inline dependencies. ([**@burgholzer**])
+  inline dependencies. ([#13]) ([**@burgholzer**])
 - **[DOC101]** · `rst-review-waiver` · Diagnostic only\
   Warn when a project waives repo-review's `PC170` check and still has
   reStructuredText pages under `docs/` or `doc/`. ([#12]) ([**@burgholzer**])
@@ -75,6 +75,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#13]: https://github.com/munich-quantum-toolkit/checks/pull/13
 [#12]: https://github.com/munich-quantum-toolkit/checks/pull/12
 [#11]: https://github.com/munich-quantum-toolkit/checks/pull/11
 [#10]: https://github.com/munich-quantum-toolkit/checks/pull/10
