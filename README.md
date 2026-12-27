@@ -62,6 +62,7 @@ page includes a failing example and a correction.
 - [CI103 · Missing stubs session](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI103.md)
 - [NOX101 · Missing dependency group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX101.md)
 - [NOX102 · Missing mqt-nox dependency](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX102.md)
+- [NOX103 · Nox group spelling](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX103.md)
 - [PKG101 · Unknown package group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/PKG101.md)
 - [PKG102 · Group reference spelling](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/PKG102.md)
 - [DOC101 · reStructuredText review waiver](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/DOC101.md)

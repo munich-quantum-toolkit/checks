@@ -36,6 +36,7 @@ pub const RULES: &[Rule] = &[
     docs::RULE,
     nox::RULE,
     nox::DEPENDENCY,
+    nox::SPELLING,
     package::MISSING,
     package::SPELLING,
     release::TARGET,

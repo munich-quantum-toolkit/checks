@@ -27,12 +27,29 @@ pub const RULE: Rule = Rule {
     explanation: include_str!("../../docs/rules/NOX101.md"),
     default: true,
     fix: Fix::None,
-    check: Check::Nox(check),
+    check: Check::Nox(|file, project, skipped| check(file, project, skipped, &RULE)),
+};
+
+pub const SPELLING: Rule = Rule {
+    code: "NOX103",
+    name: "nox-group-spelling",
+    explanation: include_str!("../../docs/rules/NOX103.md"),
+    default: false,
+    fix: Fix::Safe,
+    check: Check::Nox(|file, project, skipped| check(file, project, skipped, &SPELLING)),
 };
 
 fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usize>)>> {
+    let function = call.child_by_field_name("function")?.byte_range();
+    let helper = &source[function.clone()];
+    let mut groups = match helper {
+        "mqt.nox.tests" | "mqt.nox.minimums" | "mqt.nox.qiskit" => vec![("test", function)],
+        "mqt.nox.docs" => vec![("docs", function)],
+        "mqt.nox.stubs" => return Some(vec![("build", function)]),
+        "mqt.nox.utils.install" => vec![],
+        _ => return Some(vec![]),
+    };
     let args = call.child_by_field_name("arguments")?;
-    let mut groups = vec![("test", call.child_by_field_name("function")?.byte_range())];
     let mut build = None;
     for arg in args.named_children(&mut args.walk()) {
         if arg.kind() == "dictionary_splat" {
@@ -49,7 +66,9 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
                 _ => return None,
             },
             "groups" => {
-                if !matches!(value.kind(), "tuple" | "list") {
+                if !matches!(helper, "mqt.nox.tests" | "mqt.nox.utils.install")
+                    || !matches!(value.kind(), "tuple" | "list")
+                {
                     return None;
                 }
                 groups.clear();
@@ -118,36 +137,46 @@ fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = Node<'_>> {
     })
 }
 
-fn check(file: &NoxFile, project: &Project, skipped: &mut Vec<String>) -> Vec<Finding> {
+fn check(
+    file: &NoxFile,
+    project: &Project,
+    skipped: &mut Vec<String>,
+    rule: &Rule,
+) -> Vec<Finding> {
     let source = file.source;
     let mut findings = Vec::new();
-    for call in nodes(&file.tree) {
-        if call.kind() == "call"
-            && call
-                .child_by_field_name("function")
-                .is_some_and(|f| &source[f.byte_range()] == "mqt.nox.tests")
-        {
-            if let Some(groups) = requested(call, source) {
-                for (name, range) in groups {
-                    if !project.has_group(name) {
-                        findings.push(Finding {
-                            code: RULE.code,
-                            severity: Default::default(),
-                            help: "Correct the request or declare the group in pyproject.toml"
-                                .into(),
-                            primary: Span::new("noxfile.py", source, range),
-                            related: project.group_table(),
-                            message: format!("Nox requests undeclared dependency group `{name}`"),
-                            replacement: None,
-                        });
-                    }
-                }
-            } else {
+    if rule.code == SPELLING.code && !source.contains("groups") {
+        return findings;
+    }
+    for call in nodes(&file.tree).filter(|n| n.kind() == "call") {
+        let Some(groups) = requested(call, source) else {
+            if rule.code == RULE.code {
                 skipped.push(format!(
                     "{} dynamic call at noxfile.py:{}",
                     RULE.code,
                     call.start_position().row + 1
                 ));
+            }
+            continue;
+        };
+        for (name, range) in groups {
+            if rule.code == SPELLING.code {
+                // Implicit groups point at a helper or a boolean, never a group literal.
+                if &source[range.clone()] == name && super::package::valid_name(name) {
+                    findings.extend(
+                        project.spelling(rule, name, || Span::new("noxfile.py", source, range)),
+                    );
+                }
+            } else if !project.has_group(name) {
+                findings.push(Finding {
+                    code: RULE.code,
+                    severity: Default::default(),
+                    help: "Correct the request or declare the group in pyproject.toml".into(),
+                    primary: Span::new("noxfile.py", source, range),
+                    related: project.group_table(),
+                    message: format!("Nox requests undeclared dependency group `{name}`"),
+                    replacement: None,
+                });
             }
         }
     }

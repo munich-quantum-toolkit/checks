@@ -55,7 +55,7 @@ def main(directory: Path) -> None:
         assert fixes["NOX101"] == fixes["NOX102"] == fixes["REL101"] == "none"
         assert fixes["REL102"] == fixes["REL103"] == "safe"
         assert fixes["PKG101"] == "none"
-        assert fixes["PKG102"] == "safe"
+        assert fixes["PKG102"] == fixes["NOX103"] == "safe"
         assert fixes["DOC101"] == "none"
         assert fixes["DOC102"] == "migration"
         run("check", "--select", "INVALID", status=2)

@@ -41,6 +41,12 @@ pub const SPELLING: Rule = Rule {
 
 const PATH: &str = "pyproject.toml";
 
+pub(super) fn valid_name(name: &str) -> bool {
+    static VALID: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$").unwrap());
+    VALID.is_match(name)
+}
+
 pub(super) fn canonical(name: &str) -> String {
     static SEPARATORS: LazyLock<Regex> = LazyLock::new(|| Regex::new("[-_.]+").unwrap());
     SEPARATORS.replace_all(name, "-").to_ascii_lowercase()
@@ -144,8 +150,6 @@ impl<'a> Project<'a> {
 
     fn reference(&self, value: &Value, field: &str, rule: &Rule, findings: &mut Vec<Finding>) {
         static NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\S+").unwrap());
-        static VALID: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$").unwrap());
         let (Some(raw), Some(span)) = (value.as_str(), value.span()) else {
             return;
         };
@@ -156,37 +160,51 @@ impl<'a> Project<'a> {
         }
         for part in NAME.find_iter(raw) {
             let name = part.as_str();
-            if (field != "test-groups" && name != raw) || !VALID.is_match(name) {
+            if (field != "test-groups" && name != raw) || !valid_name(name) {
                 continue;
             }
             let start = span.start + 1 + part.start();
-            let (message, help, replacement, related) = match self.names.get(&canonical(name)) {
-                None if rule.code == MISSING.code => (
-                    format!("`{field}` requests undeclared dependency group `{name}`"),
-                    "Correct the reference or declare the group in [dependency-groups]",
-                    None,
-                    self.group_table(),
-                ),
-                Some(Some(key)) if rule.code == SPELLING.code && key.get() != name => (
-                    format!(
-                        "Use `{}` to match the declared spelling of `{name}`",
-                        key.get()
-                    ),
-                    "Only case and separator spelling differ",
-                    Some(key.get().into()),
-                    key.span().map(|range| Span::new(PATH, source, range)),
-                ),
-                _ => continue,
-            };
-            findings.push(Finding {
-                code: rule.code,
-                severity: Default::default(),
-                primary: Span::new(PATH, source, start..start + name.len()),
-                related,
-                message,
-                help: help.into(),
-                replacement,
-            });
+            let primary = || Span::new(PATH, source, start..start + name.len());
+            if rule.code == SPELLING.code {
+                findings.extend(self.spelling(rule, name, primary));
+            } else if !self.has_group(name) {
+                findings.push(Finding {
+                    code: rule.code,
+                    severity: Default::default(),
+                    primary: primary(),
+                    related: self.group_table(),
+                    message: format!("`{field}` requests undeclared dependency group `{name}`"),
+                    help: "Correct the reference or declare the group in [dependency-groups]"
+                        .into(),
+                    replacement: None,
+                });
+            }
         }
+    }
+
+    pub(super) fn spelling(
+        &self,
+        rule: &Rule,
+        name: &str,
+        primary: impl FnOnce() -> Span,
+    ) -> Option<Finding> {
+        let key = self.names.get(&canonical(name))?.as_ref()?;
+        if key.get() == name {
+            return None;
+        }
+        Some(Finding {
+            code: rule.code,
+            severity: Default::default(),
+            primary: primary(),
+            related: key
+                .span()
+                .map(|range| Span::new(PATH, self.doc.raw(), range)),
+            message: format!(
+                "Use `{}` to match the declared spelling of `{name}`",
+                key.get()
+            ),
+            help: "Only case and separator spelling differ".into(),
+            replacement: Some(key.get().into()),
+        })
     }
 }

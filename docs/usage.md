@@ -12,10 +12,11 @@ mqt-checks check --select DOC102 --diff README.md
 mqt-checks check --select DOC102 --fix --allow-migration DOC102 README.md
 ```
 
-[NOX101](rules/NOX101.md) checks literal MQT Nox test groups by default. Passing
+[NOX101](rules/NOX101.md) checks MQT Nox dependency groups by default. Passing
 either `noxfile.py` or `pyproject.toml` checks both files.
-[NOX102](rules/NOX102.md) checks inline dependencies in `noxfile.py`. Python is
-parsed without executing it.
+[NOX102](rules/NOX102.md) checks inline dependencies in `noxfile.py`.
+[NOX103](rules/NOX103.md) fixes the spelling of explicit group references.
+Python is parsed without executing it.
 
 [DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
 pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
