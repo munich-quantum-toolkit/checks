@@ -14,10 +14,10 @@ a release and select individual rule codes to control adoption.
 
 - **[CORE101]** · `incompatible-core-requirements` · Diagnostic only\
   Report conflicting MQT Core release lines in native build and runtime
-  requirements or the build group. ([**@burgholzer**])
+  requirements or the build group. ([#18]) ([**@burgholzer**])
 - **[CORE102]** · `stale-core-exclusion` · Opt-in migration\
   Align versioned auditwheel exclusions with the Core 3.x libraries supplied at
-  runtime. ([**@burgholzer**])
+  runtime. ([#18]) ([**@burgholzer**])
 - **[MLIR101]** · `redundant-parse-verification` · Opt-in migration\
   Remove immediate repeat verification of successfully parsed MLIR modules in
   C++ tests. ([#17]) ([**@burgholzer**])
@@ -107,6 +107,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#18]: https://github.com/munich-quantum-toolkit/checks/pull/18
 [#17]: https://github.com/munich-quantum-toolkit/checks/pull/17
 [#16]: https://github.com/munich-quantum-toolkit/checks/pull/16
 [#15]: https://github.com/munich-quantum-toolkit/checks/pull/15
