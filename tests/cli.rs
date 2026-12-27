@@ -414,3 +414,157 @@ fn ci102_checks_reusable_workflows_independently_of_the_ty_hook() {
     let report: serde_json::Value = serde_json::from_str(&result).unwrap();
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 3);
 }
+
+#[test]
+fn rel101_leaves_ambiguous_pr_targets_for_review_after_other_edits() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("CHANGELOG.md");
+    let source = concat!(
+        "[Paper](https://arxiv.org/pdf/2311.03454.pdf)\n\n",
+        "See [#665].\n\n",
+        "[#665]: https://github.com/munich-quantum-toolkit/qcec/pull/663\n",
+        "[#12]: https://github.com/elsewhere/example/issues/21\n",
+        "\n```markdown\n[#1]: https://github.com/munich-quantum-toolkit/qcec/pull/2\n```\n",
+    );
+    fs::write(&path, source).unwrap();
+    fs::write(root.join("README.md"), source).unwrap();
+    let report: serde_json::Value =
+        serde_json::from_str(&check(root, &["--select", "REL101", "--json"], 1)).unwrap();
+    assert_eq!(report["inputs"], serde_json::json!(["CHANGELOG.md"]));
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+    let result = check(
+        root,
+        &[
+            "--select",
+            "ALL",
+            "--fix",
+            "--allow-migration",
+            "DOC102",
+            "--json",
+            "CHANGELOG.md",
+        ],
+        1,
+    );
+    let fixed = source.replace("pdf/2311.03454.pdf", "abs/2311.03454");
+    assert_eq!(fs::read_to_string(path).unwrap(), fixed);
+    let after: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let remaining = &after["diagnostics"][0];
+    assert_eq!(remaining["code"], "REL101");
+    assert!(remaining["replacement"].is_null());
+    assert_eq!(
+        remaining["primary"]["bytes"]["start"],
+        fixed.find("663").unwrap()
+    );
+}
+
+#[test]
+fn release_link_fixes_preserve_rendered_text_and_defer_migrations() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("UPGRADING.md");
+    let header = "π [#2] by [**@zed**] and [#12] by [**@Ada**].\r\n\r\n[Paper](https://arxiv.org/pdf/2311.03454)\r\n\r\n<!-- PR links -->\r\n\r\n";
+    let p2 = "[#2]: https://github.com/munich-quantum-software/ibm-qdmi-device/pull/2";
+    let p12 = "[#12]: https://github.com/munich-quantum-software/ibm-qdmi-device/pull/12";
+    let section = "\r\n\r\n<!-- Contributor -->\r\n\r\n";
+    let zed = "[**@zed**]: https://github.com/zed";
+    let ada = "[**@Ada**]: https://github.com/Ada/";
+    let original = format!("{header}{p2}\r\n{p12}{section}{zed}\r\n{ada}");
+    let expected = format!("{header}{p12}\r\n{p2}{section}{ada}\r\n{zed}");
+    fs::write(&path, &original).unwrap();
+    let patch = check(root, &["--select", "REL", "--diff"], 1);
+    assert!(patch.contains(&format!("+{p12}")) || patch.contains(&format!("+{p2}")));
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    let output = check(root, &["--select", "ALL", "--fix", "--json"], 1);
+    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(report["changed"], serde_json::json!(["UPGRADING.md"]));
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(report["diagnostics"][0]["code"], "DOC102");
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    assert!(pulldown_cmark::Parser::new(&original).eq(pulldown_cmark::Parser::new(&expected)));
+    assert!(check(root, &["--select", "REL", "--diff"], 0).is_empty());
+    check(
+        root,
+        &["--select", "ALL", "--fix", "--allow-migration", "DOC102"],
+        0,
+    );
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        expected.replace("/pdf/", "/abs/")
+    );
+}
+
+#[test]
+fn rel102_limits_the_edit_to_the_out_of_order_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("CHANGELOG.md");
+    let header = "<!-- PR links (sorted by PR number in descending order) -->\n\n";
+    let tail =
+        "[**@abc123**]: https://github.com/munich-quantum-toolkit/core/pull/42/commits/abc123\n";
+    let line = |n| format!("[#{n}]: https://github.com/munich-quantum-toolkit/core/pull/{n}\n");
+    let lines = |ids: [u32; 4]| ids.map(line).concat();
+    let original = format!("{header}{}{tail}", lines([30, 9, 10, 1]));
+    fs::write(&path, original).unwrap();
+    let output = check(dir.path(), &["--select", "REL102", "--json"], 1);
+    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(
+        report["diagnostics"][0]["replacement"],
+        format!("{}{}", line(10), line(9)).trim_end()
+    );
+    check(dir.path(), &["--select", "REL", "--fix"], 0);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        format!("{header}{}{tail}", lines([30, 10, 9, 1]))
+    );
+}
+
+#[test]
+fn release_link_fixes_skip_ambiguous_or_literal_sections() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("CHANGELOG.md");
+    let block = concat!(
+        "<!-- PR links -->\n\n",
+        "[#1]: https://github.com/munich-quantum-toolkit/core/pull/1\n",
+        "[#2]: https://github.com/munich-quantum-toolkit/core/pull/2\n",
+    );
+    let mismatch = concat!(
+        "<!-- Contributors -->\n\n",
+        "[**@zed**]: https://github.com/other\n",
+        "[**@abc**]: https://github.com/abc\n"
+    );
+    for source in [
+        format!("```markdown\n{block}```\n"),
+        format!("{block}[#1]: https://github.com/munich-quantum-toolkit/core/pull/1\n"),
+        block.replacen("/core/", "/nox/", 1),
+        block.replace("<!-- PR links -->", "<!-- Historical PR links -->"),
+        block.replace("pull/2", "pull/2#discussion"),
+        block.replace("pull/1", "pull/1 \"title\""),
+        block.replace("pull/2", "pull/2\n  \"multi-line title\""),
+        mismatch.into(),
+        block.replace("PR links", "PR links (ascending)"),
+        block.replace("<!-- PR links -->", ""),
+        block.replace("1\n[#2", "1\r\n[#2"),
+    ] {
+        fs::write(&path, &source).unwrap();
+        check(dir.path(), &["--select", "REL", "--fix"], 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    }
+}
+
+#[test]
+fn release_links_support_other_projects_and_plain_logins() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("CHANGELOG.md");
+    let header = "<!-- pull request links -->\n\n";
+    let p1 = "[#1]:  https://github.com/elsewhere/my-project/pull/1";
+    let p2 = "[#2]: https://github.com/elsewhere/my-project/pull/2/";
+    let section = "\n\n<!-- Contributor links -->\n\n";
+    let zed = "[@Zed]: https://github.com/zed";
+    let ada = "[@ada]: https://github.com/Ada";
+    fs::write(&path, format!("{header}{p1}\n{p2}{section}{zed}\n{ada}")).unwrap();
+    check(dir.path(), &["--select", "REL", "--fix"], 0);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        format!("{header}{p2}\n{p1}{section}{ada}\n{zed}")
+    );
+}

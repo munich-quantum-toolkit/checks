@@ -12,6 +12,14 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[REL101]** · `mismatched-pr-link` · Diagnostic only\
+  Flag PR labels that disagree with the linked GitHub pull request.
+  ([**@burgholzer**])
+- **[REL102]** · `pr-link-order` · Safe fix\
+  Sort PR link definitions by descending number. ([**@burgholzer**])
+- **[REL103]** · `contributor-link-order` · Safe fix\
+  Sort contributor definitions by GitHub login without changing visible credits.
+  ([**@burgholzer**])
 - **[CI102]** · `outdated-mqt-workflows` · Diagnostic only\
   Report calls to reusable MQT workflows older than v3.1.0, the first release
   that enables `ty` by default. ([#7]) ([**@burgholzer**])
@@ -67,3 +75,6 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI102]: docs/rules/CI102.md
 [NOX101]: docs/rules/NOX101.md
 [DOC102]: docs/rules/DOC102.md
+[REL101]: docs/rules/REL101.md
+[REL102]: docs/rules/REL102.md
+[REL103]: docs/rules/REL103.md

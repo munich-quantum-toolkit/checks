@@ -18,12 +18,21 @@
 mod ci;
 mod docs;
 mod nox;
+mod release;
 
 use crate::diagnostic::Finding;
 use anyhow::Result;
 use serde::Serialize;
 
-pub const RULES: &[Rule] = &[ci::TY_HOOK, ci::VERSION, docs::RULE, nox::RULE];
+pub const RULES: &[Rule] = &[
+    ci::TY_HOOK,
+    ci::VERSION,
+    docs::RULE,
+    nox::RULE,
+    release::TARGET,
+    release::PULL_REQUESTS,
+    release::CONTRIBUTORS,
+];
 
 #[derive(Serialize)]
 pub struct Rule {
@@ -40,12 +49,23 @@ pub struct Rule {
 #[serde(rename_all = "lowercase")]
 pub enum Fix {
     None,
+    Safe,
     Migration,
+}
+
+impl Finding {
+    pub fn fix(&self) -> Fix {
+        if self.replacement.is_none() {
+            return Fix::None;
+        }
+        RULES.iter().find(|r| r.code == self.code).unwrap().fix
+    }
 }
 
 pub enum Check {
     Workflow(fn(&str, &str, &mut Vec<String>) -> Result<Vec<Finding>>),
     WorkflowWithHooks(fn(&str, &crate::Sources, &mut Vec<String>) -> Result<Vec<Finding>>),
+    Release(fn(&str, &str, &pulldown_cmark::RefDefs) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
     Nox(fn(&str, &str, &mut Vec<String>) -> Result<Vec<Finding>>),
 }

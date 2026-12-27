@@ -16,10 +16,10 @@
 // limitations under the License.
 
 use crate::{
-    Sources,
+    Plan, Sources,
     config::Settings,
     diagnostic::{Finding, Report},
-    rules::Check,
+    rules::Fix,
 };
 use anyhow::{Result, ensure};
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
@@ -46,69 +46,88 @@ fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
     Ok(next)
 }
 
+fn identity(f: &Finding) -> (&str, &str, &str, Option<&str>) {
+    (
+        &f.primary.path,
+        f.code,
+        &f.message,
+        f.replacement.as_deref(),
+    )
+}
+
 /// Validate the entire batch before performing the first per-file replacement.
 pub fn apply(
+    plan: &Plan,
     report: &mut Report,
-    files: &Sources,
+    files: &mut Sources,
     settings: &Settings,
     preview: bool,
     allowed: &[String],
 ) -> Result<String> {
+    let eligible = |f: &Finding| match f.fix() {
+        Fix::None => false,
+        Fix::Safe => true,
+        Fix::Migration => preview || allowed.iter().any(|s| s == f.code),
+    };
     let mut groups = BTreeMap::new();
     for f in &report.diagnostics {
-        if f.replacement.is_some() && (preview || allowed.iter().any(|s| s == f.code)) {
+        if eligible(f) {
             groups
                 .entry(&f.primary.path)
                 .or_insert_with(Vec::new)
                 .push(f);
         }
     }
-    let mut changes = Vec::new();
-    let mut patch = String::new();
+    if groups.is_empty() {
+        return Ok(String::new());
+    }
+    let mut originals = BTreeMap::new();
     for (path, edits) in groups {
-        let source = &files[path];
+        let source = files.get_mut(path).unwrap();
         let next = updated(source, &edits)?;
-        for rule in &settings.rules {
-            if let Check::Markdown(check) = rule.check
-                && settings.allows(rule, path)
-            {
-                let after = check(path, &next);
-                ensure!(
-                    after.is_empty(),
-                    "Recheck failed for {} in {path}",
-                    rule.code
-                );
-            }
-        }
+        originals.insert(path.clone(), std::mem::replace(source, next));
+    }
+
+    // Edits can shift the spans of both unfixable findings and deferred migrations.
+    let mut after = plan.analyze(settings, files)?;
+    let remaining = report
+        .diagnostics
+        .iter()
+        .filter(|f| !eligible(f))
+        .map(identity);
+    ensure!(
+        report.skipped == after.skipped && remaining.eq(after.diagnostics.iter().map(identity)),
+        "Recheck failed: edits changed unrelated findings or left fixes outstanding"
+    );
+
+    let mut patch = String::new();
+    for (path, original) in originals {
+        let next = files.get_mut(&path).unwrap();
         if preview {
             patch.push_str(
-                &similar::TextDiff::from_lines(source, &next)
+                &similar::TextDiff::from_lines(&original, next.as_str())
                     .unified_diff()
                     .header(&format!("a/{path}"), &format!("b/{path}"))
                     .to_string(),
             );
-        } else {
-            changes.push((path.clone(), next));
+            *next = original;
+            continue;
         }
-    }
-    for (path, next) in changes {
         let p = Path::new(&path);
         let mut temp = tempfile::NamedTempFile::new_in(p.parent().unwrap())?;
         temp.write_all(next.as_bytes())?;
         let meta = p.symlink_metadata()?;
         ensure!(
-            meta.is_file()
-                && !meta.permissions().readonly()
-                && fs::read_to_string(p)? == files[&path],
+            meta.is_file() && !meta.permissions().readonly() && fs::read_to_string(p)? == original,
             "Cannot safely update {path}"
         );
         temp.as_file().set_permissions(meta.permissions())?;
         temp.persist(p)?;
-        report.changed.push(path);
+        after.changed.push(path);
     }
-    report
-        .diagnostics
-        .retain(|f| !report.changed.contains(&f.primary.path));
+    if !preview {
+        *report = after;
+    }
     Ok(patch)
 }
 

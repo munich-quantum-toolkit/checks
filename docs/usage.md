@@ -52,10 +52,22 @@ project configuration. Use `--strict` to fail on reported analysis skips.
 
 ## Reviewing changes
 
-`--diff` prints a unified diff without writing files. `--fix` alone never
-applies a policy migration. Authorize a specific migration by code. The checker
-validates the candidate edits before replacing files individually. Review the
-diff in Git. MQT Checks never stages files.
+Preview release note edits before applying them.
+
+```sh
+mqt-checks check --select REL --diff
+mqt-checks check --select REL --fix
+```
+
+[REL102](rules/REL102.md) sorts PR definitions by descending number and
+[REL103](rules/REL103.md) sorts contributor definitions by login. The visible
+credits stay in place. If [REL101](rules/REL101.md) finds a PR number mismatch,
+the command reports it for review even after fixing other issues in that file.
+
+`--diff` previews all proposed edits, including migrations. `--fix` applies safe
+edits. Add `--allow-migration DOC102` to apply the arXiv migration too. The
+checker rechecks edits in memory before replacing files individually. It never
+stages files.
 
 ## Automation
 

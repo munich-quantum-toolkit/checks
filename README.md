@@ -61,6 +61,9 @@ page includes a failing example and a correction.
 - [CI102 · Outdated MQT Workflows](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI102.md)
 - [NOX101 · Missing dependency group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX101.md)
 - [DOC102 · arXiv abstract links](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/DOC102.md)
+- [REL101 · Mismatched PR links](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL101.md)
+- [REL102 · PR link order](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL102.md)
+- [REL103 · Contributor link order](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL103.md)
 
 See the
 [contributor guide](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/development.md)
