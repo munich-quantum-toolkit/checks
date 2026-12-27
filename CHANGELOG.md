@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[CI103]** · `missing-stubs-session` · Diagnostic only\
   Report Python lint jobs that request stub regeneration without a matching Nox
-  session. ([**@burgholzer**])
+  session. ([#11]) ([**@burgholzer**])
 - **[PKG101]** · `unknown-package-group` · Diagnostic only\
   Report undeclared dependency groups in package includes, uv defaults and
   cibuildwheel test configurations. ([#10]) ([**@burgholzer**])
@@ -69,6 +69,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#11]: https://github.com/munich-quantum-toolkit/checks/pull/11
 [#10]: https://github.com/munich-quantum-toolkit/checks/pull/10
 [#9]: https://github.com/munich-quantum-toolkit/checks/pull/9
 [#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
