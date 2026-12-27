@@ -59,6 +59,7 @@ page includes a failing example and a correction.
 
 - [CI101 · Missing ty hook](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI101.md)
 - [CI102 · Outdated MQT Workflows](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI102.md)
+- [CI103 · Missing stubs session](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI103.md)
 - [NOX101 · Missing dependency group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX101.md)
 - [PKG101 · Unknown package group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/PKG101.md)
 - [PKG102 · Group reference spelling](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/PKG102.md)

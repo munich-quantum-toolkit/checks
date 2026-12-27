@@ -654,3 +654,91 @@ test-groups = ["unrelated"]
     .unwrap();
     check(dir.path(), &["--select", "ALL"], 0);
 }
+
+#[test]
+fn ci103_tracks_stubs_session_declarations_without_running_python() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let workflow = ".github/workflows/stubs.yaml";
+    let nox = root.join("noxfile.py");
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let uses =
+        "munich-quantum-toolkit/workflows/.github/workflows/reusable-python-linter.yml@v3.1.2";
+    fs::write(
+        root.join(workflow),
+        format!(
+            "jobs:
+  lint:
+    uses: {uses}
+    with: {{check-stubs: true}}
+  off: {{uses: {uses}, with: {{check-stubs: false}}}}
+  default: {{uses: {uses}}}
+  other: {{uses: other/repo/.github/workflows/lint.yml@main, with: {{check-stubs: true}}}}
+"
+        ),
+    )
+    .unwrap();
+    let result = check(root, &["--select", "CI103", "--json", "noxfile.py"], 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(report["diagnostics"][0]["primary"]["line"], 3);
+    for (source, status) in [
+        ("import nox\n@nox.session\ndef stubs(s): pass", 0),
+        (
+            "import nox\n@nox.session(default=False, python=['3.13','3.14'])\ndef stubs(s): pass",
+            0,
+        ),
+        ("from nox import *\n@session()\ndef stubs(s): pass", 2),
+        (
+            "import nox as nx\n@nx.session(name='stubs')\ndef generate(s): pass",
+            0,
+        ),
+        (
+            "from nox import session as task\n@task()\ndef stubs(s): pass",
+            0,
+        ),
+        (
+            "from nox import session\n@session(name='other')\ndef stubs(s): pass",
+            1,
+        ),
+        ("# @nox.session\ndef stubs(s): pass", 1),
+        ("@other.session\ndef stubs(s): pass", 1),
+        (
+            "import nox\n@nox.session(name=name)\ndef generate(s): pass",
+            2,
+        ),
+        ("import nox\n@nox.session(**kw)\ndef generate(s): pass", 2),
+        (
+            "import nox\nif enabled:\n @nox.session\n def stubs(s): pass",
+            2,
+        ),
+        ("import nox\nnox.session(name='stubs')(generate)", 2),
+    ] {
+        fs::write(
+            &nox,
+            format!("raise RuntimeError('never execute')\n{source}\n"),
+        )
+        .unwrap();
+        let by_nox = check(
+            root,
+            &["--select", "CI103", "--json", "--strict", "./noxfile.py"],
+            status,
+        );
+        let by_job = check(
+            root,
+            &["--select", "CI103", "--json", "--strict", workflow],
+            status,
+        );
+        assert_eq!(by_nox, by_job);
+    }
+    fs::write(nox, "bad(").unwrap();
+    let dynamic = "${{ inputs.generate }}";
+    fs::write(
+        root.join(workflow),
+        format!("jobs:\n  lint:\n    uses: {uses}\n    with:\n      check-stubs: {dynamic}\n"),
+    )
+    .unwrap();
+    let result = check(root, &["--select", "CI103", "--strict", "--json"], 2);
+    assert!(result.contains("dynamic check-stubs"));
+    check(root, &["--select", "CI102", "--strict"], 0);
+}
