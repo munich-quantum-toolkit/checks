@@ -38,10 +38,19 @@ fn rule_pages_match_the_executable() {
         );
         let (before, after) = rule.explanation.split_once("\n## Correction\n").unwrap();
         let language = match rule.check {
+            Check::Workflow(_) => "yaml",
             Check::Markdown(_) => "markdown",
             Check::Nox(_) => "python",
         };
         let check = |input: &str| match rule.check {
+            Check::Workflow(run) => {
+                let path = ".github/workflows/ci.yml";
+                let files = [(path.to_string(), input.to_string())].into();
+                let mut skipped = vec![];
+                let result = run(path, &files, &mut skipped).unwrap();
+                assert!(skipped.is_empty());
+                result
+            }
             Check::Markdown(run) => run("example.md", input),
             Check::Nox(run) => {
                 let mut skipped = vec![];

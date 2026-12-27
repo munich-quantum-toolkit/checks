@@ -15,15 +15,18 @@ mqt-checks check --select DOC102 --fix --allow-migration DOC102 README.md
 [NOX101](rules/NOX101.md) checks literal MQT Nox test groups by default. Passing
 either `noxfile.py` or `pyproject.toml` checks both files. Python is parsed
 without executing it. [DOC102](rules/DOC102.md) checks arXiv citations when
-selected. Directory scans respect Git ignore files and skip common build, vendor
-and environment directories.
+selected. [CI101](rules/CI101.md) checks that the MQT Python lint workflow can
+select a root `ty` hook. Passing the hook configuration checks all workflows.
+Directory scans respect Git ignore files and skip common build, vendor and
+environment directories.
 
 ## Configuration
 
 For MQT and Munich Quantum Software projects, start with `ALL` and list the
-exceptions. New rules then take effect when you upgrade. For example, a project
-with its own Nox conventions and archived citations could use this
-`pyproject.toml` configuration.
+exceptions. This requires a
+[newer build than 0.0.1](../UPGRADING.md#unreleased). New rules then take effect
+when you upgrade. For example, a project with its own Nox conventions and
+archived citations could use this `pyproject.toml` configuration.
 
 ```toml
 [tool.mqt-checks]

@@ -31,9 +31,9 @@ uv run --locked --only-dev prek run --all-files
 
 ## Compare real repositories
 
-The pinned corpus contains public MQT projects. Fetching is separate from
-analysis. Place the corpus outside your working tree. Only fetch into an empty
-directory you control. No project code needs to run.
+The pinned corpus contains public MQT and Munich Quantum Software projects.
+Fetching is separate from analysis. Place the corpus outside your working tree.
+Only fetch into an empty directory you control. No project code needs to run.
 
 ```sh
 uv run scripts/impact.py ../checks-corpus --fetch
@@ -44,8 +44,9 @@ uv run scripts/impact.py ../checks-corpus
 The last command checks all registered rules in isolation and writes a JSON
 report and a patch for each project in `target/impact`. Add
 `--baseline /path/to/previous/mqt-checks` to compare diagnostics and proposed
-edits with another executable. The pinned inputs cover Markdown and root Nox and
-TOML files. Extend the sparse checkout when adding a new input type.
+edits with another executable. The pinned inputs cover Markdown, root Nox and
+TOML files, GitHub workflows and hook configurations. When adding an input type,
+extend the sparse checkout and fetch into a fresh directory.
 
 Pull requests that trigger the native matrix include an `impact` artifact. Open
 `changes.txt` to compare the candidate against the PR base.

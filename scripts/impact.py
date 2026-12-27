@@ -33,16 +33,30 @@ PINS = Path(__file__).with_name("corpus.tsv")
 
 
 def fetch(root: Path, repo: str, revision: str) -> None:
-    """Materialize only the inputs consumed by the two initial rule families."""
+    """Materialize only the inputs consumed by the registered checks."""
     root.mkdir(parents=True, exist_ok=False)
 
     def git(*args: str) -> bytes:
         return subprocess.check_output(["git", *args], cwd=root)
 
     git("init", "-q")
-    git("remote", "add", "origin", f"https://github.com/munich-quantum-toolkit/{repo}.git")
+    git("remote", "add", "origin", f"https://github.com/{repo}.git")
     git("fetch", "--quiet", "--depth=1", "--filter=blob:none", "origin", revision)
-    git("sparse-checkout", "set", "--no-cone", ".gitignore", ".gitattributes", "*.md", "/noxfile.py", "/pyproject.toml")
+    git(
+        "sparse-checkout",
+        "set",
+        "--no-cone",
+        ".gitignore",
+        ".gitattributes",
+        "*.md",
+        "/noxfile.py",
+        "/pyproject.toml",
+        "/.github/workflows/*.yml",
+        "/.github/workflows/*.yaml",
+        "/.pre-commit-config.yaml",
+        "/.pre-commit-config.yml",
+        "/prek.toml",
+    )
     git("checkout", "--quiet", "--detach", revision)
 
 
@@ -93,17 +107,20 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("target/impact"))
     args = parser.parse_args()
     for line in PINS.read_text(encoding="utf-8").splitlines()[1:]:
-        repo, revision = line.split()
+        slug, revision = line.split()
+        owner, _, repo = slug.rpartition("/")
+        owner = owner or "munich-quantum-toolkit"
         root = args.corpus / repo
         if (
-            not repo.replace("-", "").replace(".", "").isalnum()
+            owner not in {"munich-quantum-toolkit", "munich-quantum-software"}
+            or not repo.replace("-", "").replace(".", "").isalnum()
             or len(revision) != 40
             or not all(c in "0123456789abcdef" for c in revision)
         ):
             parser.error("Malformed corpus entry")
         if args.fetch:
             if not root.exists():
-                fetch(root, repo, revision)
+                fetch(root, f"{owner}/{repo}", revision)
             continue
         if not (root / ".git").is_dir():
             parser.error(f"Fetch the pinned corpus first. Missing checkout at {root}")

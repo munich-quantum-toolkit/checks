@@ -31,7 +31,7 @@ def main(directory: Path) -> None:
     hook = (
         Path(".pre-commit-hooks.yaml")
         .read_text(encoding="utf-8")
-        .replace(" check\n", " check --select DOC102 --fix --allow-migration DOC102\n")
+        .replace(" check\n", " check --select ALL --fix --allow-migration DOC102\n")
     )
     # Development builds exercise the next wheel while the public hook stays on the last release.
     (wheel,) = directory.glob("*.whl")
@@ -74,6 +74,15 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         assert note.read_text(encoding="utf-8") == staged.replace("/pdf/", "/abs/") + "unrelated edit\n"
         run("git", "add", "--", note.name)
         run(runner, "run", "mqt-checks")
+
+        # The consumer has only mqt-checks, while the workflow also requests ty.
+        workflow = Path(".github/workflows/ci.yml")
+        (root / workflow.parent).mkdir(parents=True)
+        (root / workflow).write_bytes(workflow.read_bytes())
+        run("git", "add", "--", workflow.as_posix())
+        for path in (workflow.as_posix(), config.name):
+            output = run(runner, "run", "mqt-checks", "--files", path, status=1)
+            assert "CI101" in output, output
 
 
 if __name__ == "__main__":

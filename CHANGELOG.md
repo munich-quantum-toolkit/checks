@@ -14,6 +14,9 @@ a release and select individual rule codes to control adoption.
 
 - ✨ Select every rule with `select = ["ALL"]` or `--select ALL`. Repository and
   per-file ignores still apply.
+- ✨ Report MQT Python lint jobs that request a missing `ty` hook with [CI101].
+  Changes to either the workflow or the root hook configuration trigger the
+  check.
 
 ## [0.0.1]
 
@@ -47,5 +50,6 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Common Changelog]: https://common-changelog.org
+[CI101]: docs/rules/CI101.md
 [NOX101]: docs/rules/NOX101.md
 [DOC102]: docs/rules/DOC102.md
