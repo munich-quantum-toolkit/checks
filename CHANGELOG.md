@@ -14,10 +14,10 @@ a release and select individual rule codes to control adoption.
 
 - **[BIND101]** · `missing-nanobind` · Opt-in migration\
   Supply the stub generator through the build group using the declared nanobind
-  requirement. ([**@burgholzer**])
+  requirement. ([#19]) ([**@burgholzer**])
 - **[BIND102]** · `stubs-module-list` · Safe fix\
   Report missing module names and wrap a bare import name in a list for
-  `mqt.nox.stubs`. ([**@burgholzer**])
+  `mqt.nox.stubs`. ([#19]) ([**@burgholzer**])
 - **[CORE101]** · `incompatible-core-requirements` · Diagnostic only\
   Report conflicting MQT Core release lines in native build and runtime
   requirements or the build group. ([#18]) ([**@burgholzer**])
@@ -113,6 +113,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#19]: https://github.com/munich-quantum-toolkit/checks/pull/19
 [#18]: https://github.com/munich-quantum-toolkit/checks/pull/18
 [#17]: https://github.com/munich-quantum-toolkit/checks/pull/17
 [#16]: https://github.com/munich-quantum-toolkit/checks/pull/16

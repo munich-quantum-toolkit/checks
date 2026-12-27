@@ -8,7 +8,7 @@ of changes, see the [changelog].
 `BIND` checks `noxfile.py` even if you ignore `NOX`. With `ALL` or `BIND`,
 `--fix` wraps a literal module name in a list when calling `mqt.nox.stubs`.
 Ignore `BIND102` to opt out. The separate `BIND101` build dependency change
-requires explicit migration and a refreshed lockfile.
+requires explicit migration and a refreshed lockfile. ([#19])
 ([**@burgholzer**])
 
 With `ALL` or `CPP`, `--fix` now corrects spacing in clang-tidy suppressions and
@@ -67,6 +67,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#19]: https://github.com/munich-quantum-toolkit/checks/pull/19
 [#16]: https://github.com/munich-quantum-toolkit/checks/pull/16
 [#14]: https://github.com/munich-quantum-toolkit/checks/pull/14
 [#10]: https://github.com/munich-quantum-toolkit/checks/pull/10
