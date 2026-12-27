@@ -23,7 +23,7 @@ use crate::diagnostic::Finding;
 use anyhow::Result;
 use serde::Serialize;
 
-pub const RULES: &[Rule] = &[ci::RULE, docs::RULE, nox::RULE];
+pub const RULES: &[Rule] = &[ci::TY_HOOK, ci::VERSION, docs::RULE, nox::RULE];
 
 #[derive(Serialize)]
 pub struct Rule {
@@ -44,7 +44,8 @@ pub enum Fix {
 }
 
 pub enum Check {
-    Workflow(fn(&str, &crate::Sources, &mut Vec<String>) -> Result<Vec<Finding>>),
+    Workflow(fn(&str, &str, &mut Vec<String>) -> Result<Vec<Finding>>),
+    WorkflowWithHooks(fn(&str, &crate::Sources, &mut Vec<String>) -> Result<Vec<Finding>>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
     Nox(fn(&str, &str, &mut Vec<String>) -> Result<Vec<Finding>>),
 }

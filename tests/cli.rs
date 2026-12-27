@@ -285,7 +285,7 @@ jobs:
     let missing = "ci: {skip: [ty]}\nrepos: [{repo: local, hooks: [{id: typos}]}]\n";
     fs::write(root.join(hooks), missing).unwrap();
     check(root, &[], 0);
-    let from_hooks = check(root, &["--select", "CI", "--json", hooks], 1);
+    let from_hooks = check(root, &["--select", "CI101", "--json", hooks], 1);
     let from_job = check(root, &["--select", "CI101", "--json", path, path], 1);
     assert_eq!(from_hooks, from_job);
     let report: serde_json::Value = serde_json::from_str(&from_job).unwrap();
@@ -305,7 +305,7 @@ jobs:
         missing.replace("id: typos", "id: types, alias: ty"),
     )
     .unwrap();
-    check(root, &["--select", "CI", "--strict"], 0);
+    check(root, &["--select", "CI101", "--strict"], 0);
     fs::write(root.join("prek.toml"), "repos = []").unwrap();
     check(root, &["--select", "CI101", "prek.toml"], 1);
     fs::remove_file(root.join("prek.toml")).unwrap();
@@ -336,7 +336,10 @@ jobs:
     with:
       enable-ty: ${{{{ inputs.check-types }}}}
   unknown:
-    uses: {uses}@unverified
+    uses: {uses}@unverified # v3.1.2
+  bare:
+    uses: {uses}@13350d1839a72acdcc87c1b12a9239faf5899b5d
+    # v3.1.2
   disabled:
     uses: {uses}@v3.1.2
     with:
@@ -355,7 +358,7 @@ jobs:
     .unwrap();
     let result = check(root, &["--select", "ALL", "--strict", "--json"], 2);
     let report: serde_json::Value = serde_json::from_str(&result).unwrap();
-    assert_eq!(report["skipped"].as_array().unwrap().len(), 2);
+    assert_eq!(report["skipped"].as_array().unwrap().len(), 3);
     assert_eq!(report["diagnostics"], serde_json::json!([]));
     fs::write(
         root.join("mqt-checks.toml"),
@@ -368,4 +371,46 @@ select = ["ALL"]
     .unwrap();
     fs::write(root.join(".pre-commit-config.yml"), "invalid: [").unwrap();
     check(root, &["--strict", ".pre-commit-config.yml"], 0);
+}
+
+#[test]
+fn ci102_checks_reusable_workflows_independently_of_the_ty_hook() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let path = ".github/workflows/lint.yml";
+    let prefix = "munich-quantum-toolkit/workflows/.github/workflows";
+    let source = format!(
+        "jobs:
+  lint:
+    uses: {prefix}/reusable-python-linter.yml@v3.0.0
+  docs:
+    uses: '{prefix}/reusable-docs.yml@ffe0f2765a034310f50e3e17715e744daf9789b1' # v3.0.0
+  latest:
+    uses: {prefix}/reusable-docs.yml@v3.10.0
+  minimum:
+    uses: {prefix}/reusable-docs.yml@v3.1.0
+  fork:
+    uses: elsewhere/workflows/.github/workflows/reusable-docs.yml@v2.0.0
+  local:
+    steps:
+      - run: echo {prefix}/reusable-docs.yml@v3.0.0
+"
+    )
+    .replace('\n', "\r\n");
+    fs::write(root.join(path), source).unwrap();
+    fs::write(root.join("prek.toml"), "repos = []").unwrap();
+    let result = check(root, &["--select", "CI102", "--strict", "--json"], 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(report["inputs"], serde_json::json!([path]));
+    let findings = report["diagnostics"].as_array().unwrap();
+    assert_eq!(findings.len(), 2);
+    assert_eq!(findings[0]["primary"]["line"], 3);
+    assert_eq!(findings[1]["primary"]["line"], 5);
+    assert!(findings.iter().all(|d| d["replacement"].is_null()));
+    check(root, &["--select", "CI102", "prek.toml"], 0);
+    check(root, &["--select", "CI101", "prek.toml"], 1);
+    let result = check(root, &["--select", "CI", "--json", "prek.toml", path], 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 3);
 }

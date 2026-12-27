@@ -25,27 +25,27 @@ use serde::Deserialize;
 use serde_saphyr::Spanned;
 use std::collections::BTreeMap;
 
-pub const RULE: Rule = Rule {
+pub const TY_HOOK: Rule = Rule {
     code: "CI101",
     name: "missing-ty-hook",
     explanation: include_str!("../../docs/rules/CI101.md"),
     default: false,
     fix: Fix::None,
-    check: Check::Workflow(check),
+    check: Check::WorkflowWithHooks(check_ty),
 };
 
-const LINTER: &str =
-    "munich-quantum-toolkit/workflows/.github/workflows/reusable-python-linter.yml@";
+pub const VERSION: Rule = Rule {
+    code: "CI102",
+    name: "outdated-mqt-workflows",
+    explanation: include_str!("../../docs/rules/CI102.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Workflow(check_version),
+};
 
-// These releases default enable-ty to true and run `uvx prek run -a ty`.
-const REFS: &[&str] = &[
-    "v3.1.0",
-    "2e4d97630cc3499f7532fba756e8f13b6d2dae6d",
-    "v3.1.1",
-    "e83939ee416074b48eccb2022767de812c701465",
-    "v3.1.2",
-    "13350d1839a72acdcc87c1b12a9239faf5899b5d",
-];
+const WORKFLOWS: &str = "munich-quantum-toolkit/workflows/.github/workflows/";
+const LINTER: &str = "reusable-python-linter.yml@";
+const MINIMUM: (u32, u32, u32) = (3, 1, 0);
 
 #[derive(Deserialize)]
 struct Workflow {
@@ -101,7 +101,7 @@ fn has_ty(path: &str, source: &str) -> Result<bool> {
         .any(|hook| hook.id == "ty" || hook.alias.as_deref() == Some("ty")))
 }
 
-fn check(path: &str, files: &Sources, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
+fn check_ty(path: &str, files: &Sources, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
     let source = &files[path];
     if !source.contains(LINTER) {
         return Ok(vec![]);
@@ -110,14 +110,15 @@ fn check(path: &str, files: &Sources, skipped: &mut Vec<String>) -> Result<Vec<F
     let mut calls = Vec::new();
     for (job, call) in workflow.jobs {
         let Some(uses) = call.uses else { continue };
-        let Some(revision) = uses.value.strip_prefix(LINTER) else {
+        if !uses
+            .value
+            .strip_prefix(WORKFLOWS)
+            .is_some_and(|s| s.starts_with(LINTER))
+        {
             continue;
-        };
+        }
         match call.with.enable_ty.as_deref() {
             Some("false") => (),
-            _ if !REFS.contains(&revision) => skipped.push(format!(
-                "CI101 unknown linter revision `{revision}` at {path} (job {job})"
-            )),
             None | Some("true") => calls.push((job, uses)),
             _ => skipped.push(format!("CI101 dynamic enable-ty at {path} (job {job})")),
         }
@@ -136,18 +137,10 @@ fn check(path: &str, files: &Sources, skipped: &mut Vec<String>) -> Result<Vec<F
     let name = config.unwrap_or(".pre-commit-config.yaml");
     let mut findings = Vec::new();
     for (job, uses) in calls {
-        let span = uses.referenced.span();
-        let start = span.byte_offset().context("missing YAML byte offset")? as usize;
-        let end = start + span.byte_len().context("missing YAML byte length")? as usize;
-        let range = source
-            .get(start..end)
-            .context("invalid YAML span")?
-            .find(&uses.value)
-            .map_or(start..end, |i| start + i..start + i + uses.value.len());
         findings.push(Finding {
-            code: RULE.code,
+            code: TY_HOOK.code,
             severity: Default::default(),
-            primary: Span::new(path, source, range),
+            primary: location(path, source, &uses)?,
             related: None,
             message: format!("Job `{job}` requests `ty` but no root hook has that ID or alias"),
             help: format!(
@@ -155,6 +148,88 @@ fn check(path: &str, files: &Sources, skipped: &mut Vec<String>) -> Result<Vec<F
             ),
             replacement: None,
         });
+    }
+    Ok(findings)
+}
+
+fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
+    let span = uses.referenced.span();
+    let start = span.byte_offset().context("missing YAML byte offset")? as usize;
+    let end = start + span.byte_len().context("missing YAML byte length")? as usize;
+    let range = source
+        .get(start..end)
+        .context("invalid YAML span")?
+        .find(&uses.value)
+        .map_or(start..end, |i| start + i..start + i + uses.value.len());
+    Ok(Span::new(path, source, range))
+}
+
+fn version(revision: &str, uses: &Spanned<String>, source: &str) -> Option<(u32, u32, u32)> {
+    let tag = if revision.len() == 40 && revision.bytes().all(|b| b.is_ascii_hexdigit()) {
+        // Renovate records the release beside a full commit pin.
+        let span = uses.defined.span();
+        let end = usize::try_from(span.byte_offset()? + span.byte_len()?).ok()?;
+        source
+            .get(end..)?
+            .lines()
+            .next()?
+            .trim()
+            .strip_prefix('#')?
+            .trim()
+    } else {
+        revision
+    };
+    let tag = tag.strip_prefix('v')?;
+    if !tag.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+        return None;
+    }
+    let (major, rest) = tag.split_once('.')?;
+    let (minor, patch) = rest.split_once('.')?;
+    Some((
+        major.parse().ok()?,
+        minor.parse().ok()?,
+        patch.parse().ok()?,
+    ))
+}
+
+fn check_version(path: &str, source: &str, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
+    if !source.contains(WORKFLOWS) {
+        return Ok(vec![]);
+    }
+    let workflow: Workflow = serde_saphyr::from_str(source).with_context(|| path.to_owned())?;
+    let mut findings = Vec::new();
+    for (job, call) in workflow.jobs {
+        let Some(uses) = call.uses else { continue };
+        let Some((_, revision)) = uses
+            .value
+            .strip_prefix(WORKFLOWS)
+            .and_then(|s| s.split_once('@'))
+        else {
+            continue;
+        };
+        let Some(current) = version(revision, &uses, source) else {
+            skipped.push(format!(
+                "CI102 unknown MQT Workflows revision `{revision}` at {path} (job {job})"
+            ));
+            continue;
+        };
+        if current < MINIMUM {
+            let (major, minor, patch) = current;
+            let (min_major, min_minor, min_patch) = MINIMUM;
+            findings.push(Finding {
+                code: VERSION.code,
+                severity: Default::default(),
+                primary: location(path, source, &uses)?,
+                related: None,
+                message: format!(
+                    "Job `{job}` uses MQT Workflows v{major}.{minor}.{patch}, expected v{min_major}.{min_minor}.{min_patch} or newer"
+                ),
+                help:
+                    "Upgrade the workflow with Renovate and review any changed inputs or defaults"
+                        .into(),
+                replacement: None,
+            });
+        }
     }
     Ok(findings)
 }

@@ -17,6 +17,7 @@ either `noxfile.py` or `pyproject.toml` checks both files. Python is parsed
 without executing it. [DOC102](rules/DOC102.md) checks arXiv citations when
 selected. [CI101](rules/CI101.md) checks that the MQT Python lint workflow can
 select a root `ty` hook. Passing the hook configuration checks all workflows.
+[CI102](rules/CI102.md) checks the minimum version of reusable MQT workflows.
 Directory scans respect Git ignore files and skip common build, vendor and
 environment directories.
 

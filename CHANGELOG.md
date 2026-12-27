@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CI102]** · `outdated-mqt-workflows` · Diagnostic only\
+  Report calls to reusable MQT workflows older than v3.1.0, the first release
+  that enables `ty` by default. ([#7]) ([**@burgholzer**])
 - **[CI101]** · `missing-ty-hook` · Diagnostic only\
   Report MQT Python lint jobs that request a missing `ty` hook. Changes to
   either the workflow or the root hook configuration trigger the check. ([#7])
@@ -61,5 +64,6 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Common Changelog]: https://common-changelog.org
 [CI101]: docs/rules/CI101.md
+[CI102]: docs/rules/CI102.md
 [NOX101]: docs/rules/NOX101.md
 [DOC102]: docs/rules/DOC102.md

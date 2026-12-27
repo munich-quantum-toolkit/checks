@@ -93,6 +93,7 @@ impl Plan {
         let mut markdown = BTreeSet::new();
         let mut workflows = BTreeSet::new();
         let mut all_workflows = false;
+        let mut hooks_changed = false;
         let wants_docs = settings
             .rules
             .iter()
@@ -103,7 +104,8 @@ impl Plan {
             all_workflows |= matches!(
                 name.as_str(),
                 "" | ".github" | WORKFLOWS | "mqt-checks.toml"
-            ) || HOOK_CONFIGS.contains(&name.as_str());
+            );
+            hooks_changed |= HOOK_CONFIGS.contains(&name.as_str());
             if workflow(Path::new(&name)) {
                 workflows.insert(name.clone());
             }
@@ -119,11 +121,12 @@ impl Plan {
                 }
             }
         }
-        if all_workflows
-            && settings
-                .rules
-                .iter()
-                .any(|r| matches!(r.check, Check::Workflow(_)))
+        let explicit = (!all_workflows && hooks_changed).then(|| workflows.clone());
+        if (all_workflows || hooks_changed)
+            && settings.rules.iter().any(|r| {
+                matches!(r.check, Check::WorkflowWithHooks(_))
+                    || (all_workflows && matches!(r.check, Check::Workflow(_)))
+            })
             && Path::new(WORKFLOWS).try_exists()?
         {
             for entry in fs::read_dir(WORKFLOWS)? {
@@ -136,7 +139,8 @@ impl Plan {
         let mut needs_hooks = false;
         for &rule in &settings.rules {
             let paths = match rule.check {
-                Check::Workflow(_) => &workflows,
+                Check::Workflow(_) => explicit.as_ref().unwrap_or(&workflows),
+                Check::WorkflowWithHooks(_) => &workflows,
                 Check::Markdown(_) => &markdown,
                 Check::Nox(_) => {
                     if project
@@ -152,7 +156,7 @@ impl Plan {
             };
             for path in paths {
                 if settings.allows(rule, path) {
-                    needs_hooks |= matches!(rule.check, Check::Workflow(_));
+                    needs_hooks |= matches!(rule.check, Check::WorkflowWithHooks(_));
                     inputs.insert(path.clone());
                     tasks.push((rule, path.clone()));
                 }
@@ -201,7 +205,8 @@ impl Plan {
         for (rule, path) in self.tasks {
             let source = &files[&path];
             let mut found = match rule.check {
-                Check::Workflow(check) => check(&path, &files, &mut self.report.skipped)?,
+                Check::Workflow(check) => check(&path, source, &mut self.report.skipped)?,
+                Check::WorkflowWithHooks(check) => check(&path, &files, &mut self.report.skipped)?,
                 Check::Markdown(check) => check(&path, source),
                 Check::Nox(check) => {
                     check(source, &files["pyproject.toml"], &mut self.report.skipped)?
