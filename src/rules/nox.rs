@@ -81,17 +81,39 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
     Some(groups)
 }
 
-fn check(source: &str, project: &Project, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
+fn parse(source: &str) -> Result<tree_sitter::Tree> {
     let mut parser = tree_sitter::Parser::new();
     parser.set_language(&tree_sitter_python::LANGUAGE.into())?;
     let tree = parser
         .parse(source, None)
         .ok_or_else(|| anyhow::anyhow!("Python parser interrupted"))?;
     ensure!(!tree.root_node().has_error(), "Cannot parse noxfile.py");
-    let mut findings = Vec::new();
+    Ok(tree)
+}
+
+fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = Node<'_>> {
     let mut cursor = tree.walk();
-    loop {
-        let call = cursor.node();
+    let mut done = false;
+    std::iter::from_fn(move || {
+        if done {
+            return None;
+        }
+        let current = cursor.node();
+        if !cursor.goto_first_child() {
+            while !cursor.goto_next_sibling() {
+                if !cursor.goto_parent() {
+                    done = true;
+                    break;
+                }
+            }
+        }
+        Some(current)
+    })
+}
+
+fn check(source: &str, project: &Project, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
+    let mut findings = Vec::new();
+    for call in nodes(&parse(source)?) {
         if call.kind() == "call"
             && call
                 .child_by_field_name("function")
@@ -120,13 +142,84 @@ fn check(source: &str, project: &Project, skipped: &mut Vec<String>) -> Result<V
                 ));
             }
         }
-        if cursor.goto_first_child() {
+    }
+    Ok(findings)
+}
+
+/// Unknown registrations must not turn a generated session into a false positive.
+pub(super) fn has_session(source: &str, wanted: &str) -> Result<Option<bool>> {
+    let tree = parse(source)?;
+    let text = |node: Node| &source[node.byte_range()];
+    let mut decorators = vec!["nox.session".to_owned()];
+    let mut unknown = false;
+    for node in nodes(&tree) {
+        if node.kind() == "wildcard_import" {
+            unknown = true;
+        }
+        if matches!(node.kind(), "import_statement" | "import_from_statement") {
+            let from = node.child_by_field_name("module_name").map(text);
+            for item in node.children_by_field_name("name", &mut node.walk()) {
+                let name = text(item.child_by_field_name("name").unwrap_or(item));
+                let alias = item.child_by_field_name("alias").map(text).unwrap_or(name);
+                match (from, name) {
+                    (None, "nox") => decorators.push(format!("{alias}.session")),
+                    (Some("nox"), "session") => decorators.push(alias.to_owned()),
+                    _ if alias == wanted => unknown = true,
+                    _ => (),
+                }
+            }
             continue;
         }
-        while !cursor.goto_next_sibling() {
-            if !cursor.goto_parent() {
-                return Ok(findings);
-            }
+        let expr = match node.kind() {
+            "decorator" => node.named_child(0),
+            "call" if node.parent().is_some_and(|p| p.kind() != "decorator") => Some(node),
+            _ => continue,
+        };
+        let Some(expr) = expr else { continue };
+        let func = text(expr.child_by_field_name("function").unwrap_or(expr));
+        if !decorators.iter().any(|d| d == func) {
+            continue;
+        }
+        match session_name(node, expr, source) {
+            Some(name) if name == wanted => return Ok(Some(true)),
+            Some(_) => (),
+            None => unknown = true,
         }
     }
+    Ok((!unknown).then_some(false))
+}
+
+fn session_name<'a>(node: Node, expr: Node, source: &'a str) -> Option<&'a str> {
+    let decorated = node.parent()?;
+    if node.kind() != "decorator" || decorated.parent()?.kind() != "module" {
+        return None;
+    }
+    let definition = decorated.child_by_field_name("definition")?;
+    let default = &source[definition.child_by_field_name("name")?.byte_range()];
+    if let Some(args) = expr.child_by_field_name("arguments") {
+        for arg in args.named_children(&mut args.walk()) {
+            if arg.kind() == "dictionary_splat" {
+                return None;
+            }
+            if arg.kind() != "keyword_argument"
+                || &source[arg.child_by_field_name("name")?.byte_range()] != "name"
+            {
+                continue;
+            }
+            let value = arg.child_by_field_name("value")?;
+            if value.kind() == "none" {
+                return Some(default);
+            }
+            let raw = &source[value.byte_range()];
+            if value.kind() != "string" || !raw.starts_with(['\'', '"']) {
+                return None;
+            }
+            let name = &raw[1..raw.len() - 1];
+            if name.contains(['\\', '\'', '"']) {
+                return None;
+            }
+            return Some(if name.is_empty() { default } else { name });
+        }
+    }
+    Some(default)
 }

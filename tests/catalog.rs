@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use mqt_checks::rules::{Check, Fix, Project, RULES};
+use mqt_checks::rules::{Check, Fix, Project, RULES, Workflow};
 use std::collections::BTreeSet;
 
 fn example<'a>(page: &'a str, language: &str) -> &'a str {
@@ -38,23 +38,18 @@ fn rule_pages_match_the_executable() {
         );
         let (before, after) = rule.explanation.split_once("\n## Correction\n").unwrap();
         let language = match rule.check {
-            Check::Workflow(_) | Check::WorkflowWithHooks(_) => "yaml",
+            Check::Workflow { .. } => "yaml",
             Check::Markdown(_) | Check::Release(_) => "markdown",
             Check::Nox(_) => "python",
             Check::Project(_) => "toml",
         };
         let check = |input: &str| match rule.check {
-            Check::Workflow(run) => {
-                let mut skipped = vec![];
-                let result = run(".github/workflows/ci.yml", input, &mut skipped).unwrap();
-                assert!(skipped.is_empty());
-                result
-            }
-            Check::WorkflowWithHooks(run) => {
+            Check::Workflow { run, .. } => {
                 let path = ".github/workflows/ci.yml";
                 let files = [(path.to_string(), input.to_string())].into();
                 let mut skipped = vec![];
-                let result = run(path, &files, &mut skipped).unwrap();
+                let result =
+                    run(&Workflow::parse(input).unwrap(), path, &files, &mut skipped).unwrap();
                 assert!(skipped.is_empty());
                 result
             }

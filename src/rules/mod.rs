@@ -16,6 +16,7 @@
 // limitations under the License.
 
 mod ci;
+pub use ci::Workflow;
 mod docs;
 mod nox;
 mod package;
@@ -29,6 +30,7 @@ use serde::Serialize;
 pub const RULES: &[Rule] = &[
     ci::TY_HOOK,
     ci::VERSION,
+    ci::STUBS,
     docs::RULE,
     nox::RULE,
     package::MISSING,
@@ -66,9 +68,13 @@ impl Finding {
     }
 }
 
+type WorkflowCheck = fn(&Workflow, &str, &crate::Sources, &mut Vec<String>) -> Result<Vec<Finding>>;
+
 pub enum Check {
-    Workflow(fn(&str, &str, &mut Vec<String>) -> Result<Vec<Finding>>),
-    WorkflowWithHooks(fn(&str, &crate::Sources, &mut Vec<String>) -> Result<Vec<Finding>>),
+    Workflow {
+        configs: &'static [&'static str],
+        run: WorkflowCheck,
+    },
     Release(fn(&str, &str, &pulldown_cmark::RefDefs) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
     Project(fn(&Project) -> Vec<Finding>),

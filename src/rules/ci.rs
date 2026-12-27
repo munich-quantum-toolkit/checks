@@ -31,7 +31,10 @@ pub const TY_HOOK: Rule = Rule {
     explanation: include_str!("../../docs/rules/CI101.md"),
     default: false,
     fix: Fix::None,
-    check: Check::WorkflowWithHooks(check_ty),
+    check: Check::Workflow {
+        configs: &HOOK_CONFIGS,
+        run: check_ty,
+    },
 };
 
 pub const VERSION: Rule = Rule {
@@ -40,15 +43,30 @@ pub const VERSION: Rule = Rule {
     explanation: include_str!("../../docs/rules/CI102.md"),
     default: false,
     fix: Fix::None,
-    check: Check::Workflow(check_version),
+    check: Check::Workflow {
+        configs: &[],
+        run: check_version,
+    },
+};
+
+pub const STUBS: Rule = Rule {
+    code: "CI103",
+    name: "missing-stubs-session",
+    explanation: include_str!("../../docs/rules/CI103.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Workflow {
+        configs: &["noxfile.py"],
+        run: check_stubs,
+    },
 };
 
 const WORKFLOWS: &str = "munich-quantum-toolkit/workflows/.github/workflows/";
 const LINTER: &str = "reusable-python-linter.yml@";
 const MINIMUM: (u32, u32, u32) = (3, 1, 0);
 
-#[derive(Deserialize)]
-struct Workflow {
+#[derive(Default, Deserialize)]
+pub struct Workflow {
     #[serde(default)]
     jobs: BTreeMap<String, Job>,
 }
@@ -64,6 +82,7 @@ struct Job {
 #[serde(rename_all = "kebab-case")]
 struct Inputs {
     enable_ty: Option<String>,
+    check_stubs: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -101,28 +120,62 @@ fn has_ty(path: &str, source: &str) -> Result<bool> {
         .any(|hook| hook.id == "ty" || hook.alias.as_deref() == Some("ty")))
 }
 
-fn check_ty(path: &str, files: &Sources, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
+impl Workflow {
+    pub fn parse(source: &str) -> Result<Self> {
+        if !source.contains(WORKFLOWS) {
+            return Ok(Self::default());
+        }
+        Ok(serde_saphyr::from_str(source)?)
+    }
+
+    fn lint_jobs<'a>(
+        &'a self,
+        path: &str,
+        rule: &Rule,
+        skipped: &mut Vec<String>,
+    ) -> Vec<(&'a str, &'a Spanned<String>)> {
+        let mut calls = Vec::new();
+        for (job, call) in &self.jobs {
+            let Some(uses) = &call.uses else { continue };
+            if !uses
+                .value
+                .strip_prefix(WORKFLOWS)
+                .is_some_and(|s| s.starts_with(LINTER))
+            {
+                continue;
+            }
+            let (field, enabled) = if rule.code == TY_HOOK.code {
+                (
+                    "enable-ty",
+                    call.with.enable_ty.as_deref().unwrap_or("true"),
+                )
+            } else {
+                (
+                    "check-stubs",
+                    call.with.check_stubs.as_deref().unwrap_or("false"),
+                )
+            };
+            match enabled {
+                "false" => (),
+                "true" => calls.push((job.as_str(), uses)),
+                _ => skipped.push(format!(
+                    "{} dynamic {field} at {path} (job {job})",
+                    rule.code
+                )),
+            }
+        }
+        calls
+    }
+}
+
+fn check_ty(
+    workflow: &Workflow,
+    path: &str,
+    files: &Sources,
+    skipped: &mut Vec<String>,
+) -> Result<Vec<Finding>> {
     let source = &files[path];
-    if !source.contains(LINTER) {
-        return Ok(vec![]);
-    }
-    let workflow: Workflow = serde_saphyr::from_str(source).with_context(|| path.to_owned())?;
-    let mut calls = Vec::new();
-    for (job, call) in workflow.jobs {
-        let Some(uses) = call.uses else { continue };
-        if !uses
-            .value
-            .strip_prefix(WORKFLOWS)
-            .is_some_and(|s| s.starts_with(LINTER))
-        {
-            continue;
-        }
-        match call.with.enable_ty.as_deref() {
-            Some("false") => (),
-            None | Some("true") => calls.push((job, uses)),
-            _ => skipped.push(format!("CI101 dynamic enable-ty at {path} (job {job})")),
-        }
-    }
+    let calls = workflow.lint_jobs(path, &TY_HOOK, skipped);
     if calls.is_empty() {
         return Ok(vec![]);
     }
@@ -140,7 +193,7 @@ fn check_ty(path: &str, files: &Sources, skipped: &mut Vec<String>) -> Result<Ve
         findings.push(Finding {
             code: TY_HOOK.code,
             severity: Default::default(),
-            primary: location(path, source, &uses)?,
+            primary: location(path, source, uses)?,
             related: None,
             message: format!("Job `{job}` requests `ty` but no root hook has that ID or alias"),
             help: format!(
@@ -192,14 +245,16 @@ fn version(revision: &str, uses: &Spanned<String>, source: &str) -> Option<(u32,
     ))
 }
 
-fn check_version(path: &str, source: &str, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
-    if !source.contains(WORKFLOWS) {
-        return Ok(vec![]);
-    }
-    let workflow: Workflow = serde_saphyr::from_str(source).with_context(|| path.to_owned())?;
+fn check_version(
+    workflow: &Workflow,
+    path: &str,
+    files: &Sources,
+    skipped: &mut Vec<String>,
+) -> Result<Vec<Finding>> {
+    let source = &files[path];
     let mut findings = Vec::new();
-    for (job, call) in workflow.jobs {
-        let Some(uses) = call.uses else { continue };
+    for (job, call) in &workflow.jobs {
+        let Some(uses) = &call.uses else { continue };
         let Some((_, revision)) = uses
             .value
             .strip_prefix(WORKFLOWS)
@@ -207,7 +262,7 @@ fn check_version(path: &str, source: &str, skipped: &mut Vec<String>) -> Result<
         else {
             continue;
         };
-        let Some(current) = version(revision, &uses, source) else {
+        let Some(current) = version(revision, uses, source) else {
             skipped.push(format!(
                 "CI102 unknown MQT Workflows revision `{revision}` at {path} (job {job})"
             ));
@@ -219,7 +274,7 @@ fn check_version(path: &str, source: &str, skipped: &mut Vec<String>) -> Result<
             findings.push(Finding {
                 code: VERSION.code,
                 severity: Default::default(),
-                primary: location(path, source, &uses)?,
+                primary: location(path, source, uses)?,
                 related: None,
                 message: format!(
                     "Job `{job}` uses MQT Workflows v{major}.{minor}.{patch}, expected v{min_major}.{min_minor}.{min_patch} or newer"
@@ -230,6 +285,42 @@ fn check_version(path: &str, source: &str, skipped: &mut Vec<String>) -> Result<
                 replacement: None,
             });
         }
+    }
+    Ok(findings)
+}
+
+fn check_stubs(
+    workflow: &Workflow,
+    path: &str,
+    files: &Sources,
+    skipped: &mut Vec<String>,
+) -> Result<Vec<Finding>> {
+    let calls = workflow.lint_jobs(path, &STUBS, skipped);
+    if calls.is_empty() {
+        return Ok(vec![]);
+    }
+    if let Some(nox) = files.get("noxfile.py") {
+        match super::nox::has_session(nox, "stubs")? {
+            Some(true) => return Ok(vec![]),
+            None => {
+                skipped.push(format!("CI103 dynamic Nox session registration for {path}"));
+                return Ok(vec![]);
+            }
+            Some(false) => (),
+        }
+    }
+    let mut findings = Vec::new();
+    for (job, uses) in calls {
+        findings.push(Finding {
+            code: STUBS.code,
+            severity: Default::default(),
+            primary: location(path, &files[path], uses)?,
+            related: None,
+            message: format!("Job `{job}` requests stub checks but Nox has no `stubs` session"),
+            help: "Register a `stubs` session in noxfile.py or disable `check-stubs` for this job"
+                .into(),
+            replacement: None,
+        });
     }
     Ok(findings)
 }
