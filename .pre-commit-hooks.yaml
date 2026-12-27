@@ -1,0 +1,6 @@
+- id: mqt-checks
+  name: MQT Checks
+  entry: uvx mqt-checks@0.0.1 check
+  language: system
+  files: '(\.md$|^noxfile\.py$|^pyproject\.toml$|^mqt-checks\.toml$)'
+  require_serial: true

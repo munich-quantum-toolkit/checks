@@ -1,0 +1,233 @@
+// Copyright (c) 2026 Munich Quantum Software Company GmbH
+// All rights reserved.
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use std::{fs, path::Path, process::Command};
+
+fn check(root: &Path, args: &[&str], status: i32) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_mqt-checks"))
+        .current_dir(root)
+        .arg("check")
+        .args(args)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(status), "{output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn doc102_edits_are_local_previewable_and_idempotent() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.md");
+    let source = concat!(
+        "π [a](https://arxiv.org/pdf/2311.03454v2.pdf) and [b](https://arxiv.org/html/quant-ph/0208043)\r\n",
+        "[figure](https://arxiv.org/html/1905.06903v3#S0.F3)\r\n",
+        "[download PDF](https://arxiv.org/pdf/1905.06903)\r\n",
+        "[label](https://arxiv.org/pdf/1905.06903?x=3)\r\n",
+        "`[sample](https://arxiv.org/pdf/1905.06903)`\r\n",
+        "```\r\n[example](https://arxiv.org/pdf/1905.06903)\r\n```\r\n",
+    );
+    fs::write(&path, source).unwrap();
+    let before = check(
+        dir.path(),
+        &["--select", "DOC102", "--json", "a.md", "a.md"],
+        1,
+    );
+    let report: serde_json::Value = serde_json::from_str(&before).unwrap();
+    let json = &report["diagnostics"];
+    assert_eq!(json.as_array().unwrap().len(), 2);
+    assert_eq!(json[0]["primary"]["column"], 7);
+    assert_eq!(json[0]["primary"]["bytes"]["start"], 7);
+    let diff = check(dir.path(), &["--select", "DOC102", "--diff", "a.md"], 1);
+    assert!(diff.contains("arxiv.org/abs/2311.03454v2"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(dir.path(), &["--select", "DOC", "--fix", "a.md"], 1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    let expected = source
+        .replace("pdf/2311.03454v2.pdf", "abs/2311.03454v2")
+        .replace("html/quant-ph", "abs/quant-ph");
+    for _ in 0..2 {
+        check(
+            dir.path(),
+            &[
+                "--select",
+                "DOC102",
+                "--fix",
+                "--allow-migration",
+                "DOC102",
+                "a.md",
+            ],
+            0,
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    }
+}
+
+#[test]
+fn nox101_related_spans_without_executing_or_rewriting_python() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("noxfile.py");
+    let source = concat!(
+        "raise RuntimeError('do not run me')\n",
+        "# mqt.nox.tests(session)\n",
+        "mqt.nox.tests(session, groups=['test_runner'])\n",
+        "mqt.nox.tests(session, groups=dynamic)\n",
+        "mqt.nox.tests(session, build_isolation=False)\n",
+    );
+    fs::write(&path, source).unwrap();
+    fs::write(
+        dir.path().join("pyproject.toml"),
+        "[dependency-groups]\ntest-runner=[]\n",
+    )
+    .unwrap();
+    let result = check(
+        dir.path(),
+        &["--select", "NOX101", "--json", "pyproject.toml"],
+        1,
+    );
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(report["skipped"].as_array().unwrap().len(), 1);
+    let data = &report["diagnostics"];
+    assert_eq!(data.as_array().unwrap().len(), 2);
+    assert_eq!(data[0]["related"]["path"], "pyproject.toml");
+    assert_eq!(data[0]["primary"]["line"], 5);
+    assert!(data[0]["message"].as_str().unwrap().contains("`test`"));
+    assert!(data[1]["message"].as_str().unwrap().contains("`build`"));
+    check(
+        dir.path(),
+        &["--select", "NOX101", "--fix", "noxfile.py"],
+        1,
+    );
+    assert_eq!(fs::read_to_string(path).unwrap(), source);
+}
+
+#[test]
+fn selection_precedes_input_reads() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("note.md"), "No citations.").unwrap();
+    fs::write(dir.path().join("noxfile.py"), "mqt.nox.tests(").unwrap();
+    fs::write(dir.path().join("pyproject.toml"), "bad toml").unwrap();
+    check(
+        dir.path(),
+        &[
+            "--select",
+            "DOC102",
+            "--isolated",
+            "note.md",
+            "noxfile.py",
+            "missing.txt",
+        ],
+        0,
+    );
+    check(dir.path(), &["--select", "NOX101", "noxfile.py"], 2);
+    check(dir.path(), &["--select", "DOCC102", "note.md"], 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn refuses_symlink_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = "[a](https://arxiv.org/pdf/2311.03454)";
+    let path = dir.path().join("target");
+    fs::write(&path, source).unwrap();
+    std::os::unix::fs::symlink(&path, dir.path().join("link.md")).unwrap();
+    check(
+        dir.path(),
+        &[
+            "--select",
+            "DOC102",
+            "--fix",
+            "--allow-migration",
+            "DOC102",
+            "link.md",
+        ],
+        2,
+    );
+    assert_eq!(fs::read_to_string(path).unwrap(), source);
+}
+
+#[test]
+fn config_and_selection_apply_to_discovery_and_explicit_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let config = r#"
+select=["DOC"]
+exclude=["ignored/**"]
+[severity]
+DOC102="warning"
+[per-file-ignores]
+"skip.md"=["DOC102"]
+"#;
+    fs::create_dir(root.join("ignored")).unwrap();
+    for file in ["note.md", "skip.md", "ignored/b.md"] {
+        fs::write(root.join(file), "[a](https://arxiv.org/pdf/2311.03454)").unwrap();
+    }
+    fs::write(root.join("mqt-checks.toml"), config).unwrap();
+    let all = check(root, &["--json"], 0);
+    let explicit = check(
+        root,
+        &[
+            "--output-format",
+            "json",
+            "ignored/b.md",
+            "note.md",
+            "skip.md",
+        ],
+        0,
+    );
+    assert_eq!(all, explicit);
+    let report: serde_json::Value = serde_json::from_str(&all).unwrap();
+    assert_eq!(report["inputs"], serde_json::json!(["note.md"]));
+    assert_eq!(report["diagnostics"][0]["severity"], "warning");
+    fs::write(
+        root.join("pyproject.toml"),
+        format!(
+            "[tool.mqt-checks]\n{}",
+            config.replace("\n[", "\n[tool.mqt-checks.")
+        ),
+    )
+    .unwrap();
+    check(root, &[], 2);
+    fs::remove_file(root.join("mqt-checks.toml")).unwrap();
+    let pyproject = check(root, &["--json"], 0);
+    assert_eq!(all, pyproject);
+}
+
+#[test]
+fn strict_skips_prevent_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let note = "[a](https://arxiv.org/pdf/2311.03454)";
+    fs::write(root.join("note.md"), note).unwrap();
+    fs::write(
+        root.join("noxfile.py"),
+        "mqt.nox.tests(session, groups=names)",
+    )
+    .unwrap();
+    check(
+        root,
+        &[
+            "--strict",
+            "--select",
+            "DOC,NOX",
+            "--fix",
+            "--allow-migration",
+            "DOC102",
+        ],
+        2,
+    );
+    assert_eq!(fs::read_to_string(root.join("note.md")).unwrap(), note);
+}

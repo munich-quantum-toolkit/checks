@@ -1,0 +1,71 @@
+// Copyright (c) 2026 Munich Quantum Software Company GmbH
+// All rights reserved.
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use mqt_checks::rules::{Check, Fix, RULES};
+use std::collections::BTreeSet;
+
+fn example<'a>(page: &'a str, language: &str) -> &'a str {
+    let (_, body) = page
+        .split_once(&format!("```{language}\n"))
+        .expect("missing example");
+    body.split_once("```").expect("unclosed example").0
+}
+
+/// Every published example is both a positive fixture and a counterexample.
+#[test]
+fn rule_pages_match_the_executable() {
+    let mut codes = BTreeSet::new();
+    let mut names = BTreeSet::new();
+    for rule in RULES {
+        assert!(codes.insert(rule.code) && names.insert(rule.name));
+        assert!(
+            rule.explanation
+                .starts_with(&format!("# {} · {}\n", rule.code, rule.name))
+        );
+        let (before, after) = rule.explanation.split_once("\n## Correction\n").unwrap();
+        let language = match rule.check {
+            Check::Markdown(_) => "markdown",
+            Check::Nox(_) => "python",
+        };
+        let check = |input: &str| match rule.check {
+            Check::Markdown(run) => run("example.md", input),
+            Check::Nox(run) => {
+                let mut skipped = vec![];
+                let result = run(input, example(before, "toml"), &mut skipped).unwrap();
+                assert!(skipped.is_empty());
+                result
+            }
+        };
+        let input = example(before, language);
+        let expected = example(after, language);
+        let found = check(input);
+        assert_eq!(found.len(), 1, "{}", rule.code);
+        assert_eq!(found[0].code, rule.code);
+        assert!(check(expected).is_empty(), "{}", rule.code);
+        match rule.fix {
+            Fix::None => assert!(found[0].replacement.is_none()),
+            Fix::Migration => {
+                let mut fixed = input.to_owned();
+                fixed.replace_range(
+                    found[0].primary.bytes.clone(),
+                    found[0].replacement.as_ref().unwrap(),
+                );
+                assert_eq!(fixed, expected);
+            }
+        }
+    }
+}

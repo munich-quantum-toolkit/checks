@@ -1,0 +1,43 @@
+name: Templating
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - ".github/workflows/templating.yml"
+  workflow_dispatch: # Allow manual triggering
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  render-template:
+    name: Render template
+    runs-on: ubuntu-slim
+    permissions:
+      contents: read
+    steps:
+      - id: create-token
+        if: github.ref == 'refs/heads/main'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write # Needed to push the templating branch
+          permission-pull-requests: write # Needed to open the templating pull request
+      - uses: munich-quantum-toolkit/templates@13449c1b349bd940ae04b28c84c5774e2b385446 # v1.8.1
+        with:
+          token: ${{ steps.create-token.outputs.token || github.token }}
+          name: Checks
+          organization: ${{ github.repository_owner }}
+          project-type: other
+          repository: ${{ github.event.repository.name }}
+          synchronize-agents-md: false
+          synchronize-gitignore: false
+          synchronize-contribution-guide: false
+          synchronize-documentation-utilities: false
+          synchronize-installation-guide: false

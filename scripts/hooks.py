@@ -1,0 +1,74 @@
+# Copyright (c) 2026 Munich Quantum Software Company GmbH
+# All rights reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Run the shipped hook against an unpublished wheel and a partially staged file."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from textwrap import indent
+
+
+def main(directory: Path) -> None:
+    """Use a private uv cache so the test cannot accidentally select a released package."""
+    hook = (
+        Path(".pre-commit-hooks.yaml")
+        .read_text(encoding="utf-8")
+        .replace(" check\n", " check --select DOC102 --fix --allow-migration DOC102\n")
+    )
+    for runner in ("prek", "pre-commit"):
+        check_runner(runner, hook, directory)
+
+
+def check_runner(runner: str, hook: str, directory: Path) -> None:
+    """Prove that edits stay out of the index and preserve unstaged work."""
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        env = {
+            **os.environ,
+            "UV_NO_INDEX": "1",
+            "UV_FIND_LINKS": directory.resolve().as_uri(),
+            "UV_CACHE_DIR": str(root / ".cache"),
+            "UV_TOOL_DIR": str(root / ".tools"),
+        }
+
+        def run(*args: str, status: int = 0) -> str:
+            proc = subprocess.run(
+                args, check=False, cwd=root, env=env, capture_output=True, text=True, encoding="utf-8"
+            )
+            assert proc.returncode == status, (runner, args, proc.stdout, proc.stderr)
+            return proc.stdout
+
+        run("git", "init", "-q")
+        config = root / ".pre-commit-config.yaml"
+        config.write_text("repos:\n  - repo: local\n    hooks:\n" + indent(hook, "      "), encoding="utf-8")
+        note = root / "note.md"
+        staged = "[paper](https://arxiv.org/pdf/2311.03454)\n" + "line\n" * 10
+        note.write_text(staged, encoding="utf-8")
+        run("git", "add", "--", config.name, note.name)
+        note.write_text(staged + "unrelated edit\n", encoding="utf-8")
+        run(runner, "run", "mqt-checks", status=1)
+        assert run("git", "show", ":note.md") == staged
+        assert note.read_text(encoding="utf-8") == staged.replace("/pdf/", "/abs/") + "unrelated edit\n"
+        run("git", "add", "--", note.name)
+        run(runner, "run", "mqt-checks")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))
