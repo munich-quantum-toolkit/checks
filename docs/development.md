@@ -26,14 +26,16 @@ uv run --locked --only-dev prek run --all-files
 4. Exercise edge cases with `cargo test --test cli`. Test unrelated content,
    already-correct inputs and repeated fixes. Use a diagnostic alone whenever
    the intended repair is ambiguous.
-5. Inspect the impact report and summarize meaningful behavior changes in
-   [the changelog](../CHANGELOG.md). Preserve rule codes across releases.
+5. Inspect the impact report. Add an entry under **New rules** in
+   [the changelog](../CHANGELOG.md) using the existing format. Include the
+   author and add the PR reference once assigned. Preserve rule codes across
+   releases.
 
 ## Compare real repositories
 
-The pinned corpus contains public MQT projects. Fetching is separate from
-analysis. Place the corpus outside your working tree. Only fetch into an empty
-directory you control. No project code needs to run.
+The pinned corpus contains public MQT and MQSC projects. Fetching is separate
+from analysis. Place the corpus outside your working tree. Only fetch into an
+empty directory you control. No project code needs to run.
 
 ```sh
 uv run scripts/impact.py ../checks-corpus --fetch
@@ -44,8 +46,9 @@ uv run scripts/impact.py ../checks-corpus
 The last command checks all registered rules in isolation and writes a JSON
 report and a patch for each project in `target/impact`. Add
 `--baseline /path/to/previous/mqt-checks` to compare diagnostics and proposed
-edits with another executable. The pinned inputs cover Markdown and root Nox and
-TOML files. Extend the sparse checkout when adding a new input type.
+edits with another executable. The pinned inputs cover Markdown, root Nox and
+TOML files, GitHub workflows and hook configurations. When adding an input type,
+extend the sparse checkout and fetch into a fresh directory.
 
 Pull requests that trigger the native matrix include an `impact` artifact. Open
 `changes.txt` to compare the candidate against the PR base.

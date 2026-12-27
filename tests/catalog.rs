@@ -38,10 +38,25 @@ fn rule_pages_match_the_executable() {
         );
         let (before, after) = rule.explanation.split_once("\n## Correction\n").unwrap();
         let language = match rule.check {
+            Check::Workflow(_) | Check::WorkflowWithHooks(_) => "yaml",
             Check::Markdown(_) => "markdown",
             Check::Nox(_) => "python",
         };
         let check = |input: &str| match rule.check {
+            Check::Workflow(run) => {
+                let mut skipped = vec![];
+                let result = run(".github/workflows/ci.yml", input, &mut skipped).unwrap();
+                assert!(skipped.is_empty());
+                result
+            }
+            Check::WorkflowWithHooks(run) => {
+                let path = ".github/workflows/ci.yml";
+                let files = [(path.to_string(), input.to_string())].into();
+                let mut skipped = vec![];
+                let result = run(path, &files, &mut skipped).unwrap();
+                assert!(skipped.is_empty());
+                result
+            }
             Check::Markdown(run) => run("example.md", input),
             Check::Nox(run) => {
                 let mut skipped = vec![];
@@ -67,5 +82,30 @@ fn rule_pages_match_the_executable() {
                 assert_eq!(fixed, expected);
             }
         }
+    }
+}
+
+#[test]
+fn each_rule_has_one_attributed_changelog_entry() {
+    let changelog = include_str!("../CHANGELOG.md");
+    for rule in RULES {
+        let policy = match rule.fix {
+            Fix::None => "Diagnostic only",
+            Fix::Migration => "Opt-in migration",
+        };
+        let prefix = format!("**[{}]** · `{}` · {policy}", rule.code, rule.name);
+        let entries = changelog
+            .split("\n### New rules\n")
+            .skip(1)
+            .flat_map(|section| section.split("\n#").next().unwrap().split("\n- "))
+            .filter(|entry| entry.starts_with(&prefix))
+            .collect::<Vec<_>>();
+        assert_eq!(entries.len(), 1, "{prefix}");
+        assert!(
+            entries[0].contains("([**@"),
+            "Missing author for {}",
+            rule.code
+        );
+        assert!(changelog.contains(&format!("[{0}]: docs/rules/{0}.md", rule.code)));
     }
 }

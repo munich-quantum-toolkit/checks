@@ -10,17 +10,37 @@ a release and select individual rule codes to control adoption.
 
 ## [Unreleased]
 
+### New rules
+
+- **[CI102]** · `outdated-mqt-workflows` · Diagnostic only\
+  Report calls to reusable MQT workflows older than v3.1.0, the first release
+  that enables `ty` by default. ([#7]) ([**@burgholzer**])
+- **[CI101]** · `missing-ty-hook` · Diagnostic only\
+  Report MQT Python lint jobs that request a missing `ty` hook. Changes to
+  either the workflow or the root hook configuration trigger the check. ([#7])
+  ([**@burgholzer**])
+
+### Added
+
+- ✨ Select every rule with `select = ["ALL"]` or `--select ALL`. Repository and
+  per-file ignores still apply. ([#7]) ([**@burgholzer**])
+
 ## [0.0.1]
 
 _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
+### New rules
+
+- **[NOX101]** · `missing-dependency-group` · Diagnostic only\
+  Report missing dependency groups in MQT Nox test sessions. The diagnostic
+  points to both the request and the project's group declarations. ([#5])
+  ([**@burgholzer**])
+- **[DOC102]** · `arxiv-abstract` · Opt-in migration\
+  Preview and apply the migration from arXiv PDF links to abstract pages. ([#5])
+  ([**@burgholzer**])
+
 ### Added
 
-- ✨ Report missing dependency groups in MQT Nox test sessions with [NOX101].
-  The diagnostic points to both the request and the project's dependency groups.
-  ([#5]) ([**@burgholzer**])
-- ✨ Preview and apply the optional [DOC102] migration from arXiv PDF links to
-  abstract pages. ([#5]) ([**@burgholzer**])
 - 📦 Run MQT Checks with uvx, prek, pre-commit or a native executable on Linux
   and Windows (x86-64 and ARM64) and macOS (Apple silicon). ([#5])
   ([**@burgholzer**])
@@ -32,6 +52,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
 [#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
 
 <!-- Contributor -->
@@ -42,5 +63,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Common Changelog]: https://common-changelog.org
+[CI101]: docs/rules/CI101.md
+[CI102]: docs/rules/CI102.md
 [NOX101]: docs/rules/NOX101.md
 [DOC102]: docs/rules/DOC102.md

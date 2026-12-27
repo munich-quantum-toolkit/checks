@@ -15,6 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+mod ci;
 mod docs;
 mod nox;
 
@@ -22,7 +23,7 @@ use crate::diagnostic::Finding;
 use anyhow::Result;
 use serde::Serialize;
 
-pub const RULES: &[Rule] = &[docs::RULE, nox::RULE];
+pub const RULES: &[Rule] = &[ci::TY_HOOK, ci::VERSION, docs::RULE, nox::RULE];
 
 #[derive(Serialize)]
 pub struct Rule {
@@ -43,12 +44,16 @@ pub enum Fix {
 }
 
 pub enum Check {
+    Workflow(fn(&str, &str, &mut Vec<String>) -> Result<Vec<Finding>>),
+    WorkflowWithHooks(fn(&str, &crate::Sources, &mut Vec<String>) -> Result<Vec<Finding>>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
     Nox(fn(&str, &str, &mut Vec<String>) -> Result<Vec<Finding>>),
 }
 
 impl Rule {
     pub fn matches(&self, selector: &str) -> bool {
-        self.code == selector || self.code.trim_end_matches(char::is_numeric) == selector
+        selector.eq_ignore_ascii_case("ALL")
+            || self.code == selector
+            || self.code.trim_end_matches(char::is_numeric) == selector
     }
 }

@@ -68,7 +68,7 @@ enum Schema {
 
 #[derive(clap::Args)]
 struct Check {
-    /// Comma-separated rule codes or families. Replaces configured selection.
+    /// ALL or comma-separated rule codes or families. Replaces configured selection.
     #[arg(long, value_delimiter = ',')]
     select: Vec<String>,
     /// Ignore project configuration.

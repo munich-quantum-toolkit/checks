@@ -5,6 +5,13 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+Upgrade the executable and the hook together before enabling `ALL`, `CI101` or
+`CI102`. Version 0.0.1 rejects these selectors. The default selection remains
+`NOX101`. To pick up new rules on each upgrade, set `select = ["ALL"]` and list
+exceptions in `ignore` or `per-file-ignores`. Upgrade MQT Workflows to v3.1.0 or
+later. `CI101` assumes type checking is enabled unless explicitly disabled.
+([#7]) ([**@burgholzer**])
+
 ## [0.0.1]
 
 ### Adopting MQT Checks
@@ -31,6 +38,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
 [#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
 
 <!-- Contributor -->
