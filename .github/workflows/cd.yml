@@ -11,7 +11,7 @@ concurrency:
 jobs:
   validate:
     name: 🔍 Check release tag
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -33,7 +33,7 @@ jobs:
   publish:
     name: 🚀 Publish to PyPI
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment:
       name: pypi
       url: https://pypi.org/p/mqt-checks
@@ -60,7 +60,7 @@ jobs:
   github-release:
     name: 📦 Publish native binaries
     needs: publish
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write # Attach native binaries to a release on the existing tag
     steps:
