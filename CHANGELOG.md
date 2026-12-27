@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[NOX103]** · `nox-group-spelling` · Safe fix\
   Align literal Nox group names with their unique declarations in
-  `pyproject.toml`. ([**@burgholzer**])
+  `pyproject.toml`. ([#14]) ([**@burgholzer**])
 - **[NOX102]** · `missing-mqt-nox-dependency` · Diagnostic only\
   Report Nox scripts that import `mqt.nox` without declaring `mqt-nox` in their
   inline dependencies. ([#13]) ([**@burgholzer**])
@@ -54,7 +54,7 @@ a release and select individual rule codes to control adoption.
 ### Changed
 
 - ✨ Extend [NOX101] to the minimums, Qiskit, docs and stubs sessions and
-  `mqt.nox.utils.install`. ([**@burgholzer**])
+  `mqt.nox.utils.install`. ([#14]) ([**@burgholzer**])
 
 ## [0.0.1]
 
@@ -83,6 +83,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#14]: https://github.com/munich-quantum-toolkit/checks/pull/14
 [#13]: https://github.com/munich-quantum-toolkit/checks/pull/13
 [#12]: https://github.com/munich-quantum-toolkit/checks/pull/12
 [#11]: https://github.com/munich-quantum-toolkit/checks/pull/11
