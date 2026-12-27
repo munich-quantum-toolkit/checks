@@ -101,6 +101,12 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         output = run(runner, "run", "mqt-checks", "--files", "cmake/ExternalDependencies.cmake", status=1)
         assert "CMAKE101" in output, output
 
+        header_file = root / "example.hpp"
+        header_file.write_text("/// NOLINTNEXTLINE (misc-include-cleaner)\n", encoding="utf-8")
+        run("git", "add", "--", header_file.name)
+        run(runner, "run", "mqt-checks", "--files", header_file.name, status=1)
+        assert header_file.read_text(encoding="utf-8") == "// NOLINTNEXTLINE(misc-include-cleaner)\n"
+
         # The consumer has only mqt-checks, while the workflow also requests ty.
         workflow = Path(".github/workflows/ci.yml")
         (root / workflow.parent).mkdir(parents=True)

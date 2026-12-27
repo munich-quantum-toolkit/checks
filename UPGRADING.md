@@ -5,6 +5,11 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `CPP`, `--fix` now corrects spacing in clang-tidy suppressions and
+changes leading suppression comments from `///` to `//`. Run clang-tidy again to
+review warnings that a spaced list previously hid. Ignore `CPP102` or `CPP103`
+to opt out of either change. ([**@burgholzer**])
+
 With `ALL` or `NOX`, `--fix` now aligns explicit group names in `noxfile.py`
 with their declarations. Ignore `NOX103` to allow alternative spellings. ([#14])
 ([**@burgholzer**])

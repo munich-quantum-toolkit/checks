@@ -23,6 +23,12 @@ Python is parsed without executing it.
 [CMAKE102](rules/CMAKE102.md) detects a stale version declaration. After
 verifying the pin, opt in with `--fix --allow-migration CMAKE102`.
 
+[CPP101](rules/CPP101.md) flags blanket clang-tidy suppressions.
+[CPP102](rules/CPP102.md) fixes whitespace before a named list and
+[CPP103](rules/CPP103.md) keeps suppressions out of Doxygen. These checks parse
+C and C++ source comments without a compilation database. Exclude additional
+generated or third-party trees using `exclude`.
+
 [DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
 pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
 [CI101](rules/CI101.md) checks that the MQT Python lint workflow can select a
