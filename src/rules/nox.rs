@@ -27,7 +27,16 @@ pub const RULE: Rule = Rule {
     explanation: include_str!("../../docs/rules/NOX101.md"),
     default: true,
     fix: Fix::None,
-    check: Check::Nox(check),
+    check: Check::Nox(|file, project, skipped| check(file, project, skipped, &RULE)),
+};
+
+pub const SPELLING: Rule = Rule {
+    code: "NOX103",
+    name: "nox-group-spelling",
+    explanation: include_str!("../../docs/rules/NOX103.md"),
+    default: false,
+    fix: Fix::Safe,
+    check: Check::Nox(|file, project, skipped| check(file, project, skipped, &SPELLING)),
 };
 
 fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usize>)>> {
@@ -128,20 +137,37 @@ fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = Node<'_>> {
     })
 }
 
-fn check(file: &NoxFile, project: &Project, skipped: &mut Vec<String>) -> Vec<Finding> {
+fn check(
+    file: &NoxFile,
+    project: &Project,
+    skipped: &mut Vec<String>,
+    rule: &Rule,
+) -> Vec<Finding> {
     let source = file.source;
     let mut findings = Vec::new();
+    if rule.code == SPELLING.code && !source.contains("groups") {
+        return findings;
+    }
     for call in nodes(&file.tree).filter(|n| n.kind() == "call") {
         let Some(groups) = requested(call, source) else {
-            skipped.push(format!(
-                "{} dynamic call at noxfile.py:{}",
-                RULE.code,
-                call.start_position().row + 1
-            ));
+            if rule.code == RULE.code {
+                skipped.push(format!(
+                    "{} dynamic call at noxfile.py:{}",
+                    RULE.code,
+                    call.start_position().row + 1
+                ));
+            }
             continue;
         };
         for (name, range) in groups {
-            if !project.has_group(name) {
+            if rule.code == SPELLING.code {
+                // Implicit groups point at a helper or a boolean, never a group literal.
+                if &source[range.clone()] == name && super::package::valid_name(name) {
+                    findings.extend(
+                        project.spelling(rule, name, || Span::new("noxfile.py", source, range)),
+                    );
+                }
+            } else if !project.has_group(name) {
                 findings.push(Finding {
                     code: RULE.code,
                     severity: Default::default(),

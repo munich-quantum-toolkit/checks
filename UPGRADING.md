@@ -5,6 +5,10 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `NOX`, `--fix` now aligns explicit group names in `noxfile.py`
+with their declarations. Ignore `NOX103` to allow alternative spellings.
+([**@burgholzer**])
+
 The default `NOX101` check now covers more MQT Nox 1.1 helpers. If a new
 diagnostic appears, check the
 [groups required by that helper](docs/rules/NOX101.md) before changing

@@ -896,3 +896,39 @@ fn nox101_tracks_helper_defaults_and_explicit_groups() {
     .unwrap();
     check(root, &["--strict", "pyproject.toml"], 0);
 }
+
+#[test]
+fn nox103_fixes_only_unambiguous_group_literals() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("noxfile.py");
+    let source = concat!(
+        "# π test_base\r\n",
+        "mqt.nox.tests(s, groups=['test_base','unknown'], build_isolation=False)\r\n",
+        "mqt.nox.utils.install(s, groups=(\"TEST...base\", 'AMBIGUOUS', '-INVALID'))\r\n",
+        "mqt.nox.docs(s)\r\n",
+    );
+    fs::write(&path, source).unwrap();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[dependency-groups]\nTest-Base=[]\nBUILD=[]\nDocs=[]\nambiguous=[]\nAmbiguous=[]\n-invalid=[]\n",
+    )
+    .unwrap();
+    let preview = check(root, &["--select", "NOX103", "--diff", "pyproject.toml"], 1);
+    assert!(preview.contains("Test-Base"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    let output = check(
+        root,
+        &["--select", "ALL", "--fix", "--json", "noxfile.py"],
+        1,
+    );
+    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(report["diagnostics"][0]["code"], "NOX101");
+    let expected = source
+        .replace("'test_base'", "'Test-Base'")
+        .replace("TEST...base", "Test-Base");
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    check(root, &["--select", "NOX103", "--fix"], 0);
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+}

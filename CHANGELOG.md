@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[NOX103]** · `nox-group-spelling` · Safe fix\
+  Align literal Nox group names with their unique declarations in
+  `pyproject.toml`. ([**@burgholzer**])
 - **[NOX102]** · `missing-mqt-nox-dependency` · Diagnostic only\
   Report Nox scripts that import `mqt.nox` without declaring `mqt-nox` in their
   inline dependencies. ([#13]) ([**@burgholzer**])
@@ -101,6 +104,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI103]: docs/rules/CI103.md
 [NOX101]: docs/rules/NOX101.md
 [NOX102]: docs/rules/NOX102.md
+[NOX103]: docs/rules/NOX103.md
 [PKG101]: docs/rules/PKG101.md
 [PKG102]: docs/rules/PKG102.md
 [DOC101]: docs/rules/DOC101.md
