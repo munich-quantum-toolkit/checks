@@ -101,11 +101,20 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
 }
 
 pub struct NoxFile<'a> {
-    source: &'a str,
+    pub(super) source: &'a str,
     tree: tree_sitter::Tree,
 }
 
 impl<'a> NoxFile<'a> {
+    pub(super) fn calls(&self, helper: &'static str) -> impl Iterator<Item = Node<'_>> {
+        nodes(&self.tree).filter(move |node| {
+            node.kind() == "call"
+                && node
+                    .child_by_field_name("function")
+                    .is_some_and(|f| &self.source[f.byte_range()] == helper)
+        })
+    }
+
     pub fn parse(source: &'a str) -> Result<Self> {
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_python::LANGUAGE.into())?;
@@ -316,11 +325,7 @@ fn check_dependency(file: &NoxFile) -> Result<Vec<Finding>> {
     let script: Script =
         toml::from_str(&metadata).context("Invalid script metadata in noxfile.py")?;
     for requirement in script.dependencies {
-        let name = requirement
-            .trim_start()
-            .split(|c: char| !c.is_ascii_alphanumeric() && !"-_.".contains(c))
-            .next()
-            .unwrap();
+        let name = super::package::distribution(&requirement);
         if super::package::canonical(name) == "mqt-nox" {
             return Ok(vec![]);
         }

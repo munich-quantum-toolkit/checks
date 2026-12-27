@@ -51,6 +51,8 @@ def main(directory: Path) -> None:
         assert run("--version").strip() == f"mqt-checks {version}"
         rules = json.loads(run("rule", "--all", "--json"))
         fixes = {r["code"]: r["fix"] for r in rules}
+        assert fixes["BIND101"] == "migration"
+        assert fixes["BIND102"] == "safe"
         assert fixes["CI101"] == fixes["CI102"] == fixes["CI103"] == "none"
         assert fixes["CMAKE101"] == fixes["CORE101"] == "none"
         assert fixes["CMAKE102"] == fixes["MLIR101"] == fixes["CORE102"] == "migration"

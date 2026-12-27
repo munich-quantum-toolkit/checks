@@ -57,6 +57,8 @@ The
 covers configuration, Git hooks, JSON reports and automatic fixes. Each rule
 page includes a failing example and a correction.
 
+- [BIND101 · Missing stub generator](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/BIND101.md)
+- [BIND102 · Stub module list](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/BIND102.md)
 - [CI101 · Missing ty hook](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI101.md)
 - [CI102 · Outdated MQT Workflows](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI102.md)
 - [CI103 · Missing stubs session](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI103.md)

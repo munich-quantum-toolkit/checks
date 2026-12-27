@@ -17,6 +17,7 @@
 
 use std::{fs, path::Path, process::Command};
 
+mod bind;
 mod cmake;
 mod core;
 mod cpp;
@@ -251,7 +252,7 @@ fn all_selects_the_catalog_and_respects_exceptions() {
         r#"
 [tool.mqt-checks]
 select = ["ALL"]
-ignore = ["NOX"]
+ignore = ["NOX", "BIND"]
 
 [tool.mqt-checks.per-file-ignores]
 "skip.md" = ["DOC102"]
