@@ -17,6 +17,8 @@
 
 mod ci;
 pub use ci::Workflow;
+mod cmake;
+pub use cmake::{Dependencies, PATH as DEPENDENCIES};
 mod docs;
 mod nox;
 pub use nox::NoxFile;
@@ -32,6 +34,8 @@ pub const RULES: &[Rule] = &[
     ci::TY_HOOK,
     ci::VERSION,
     ci::STUBS,
+    cmake::MINIMUM,
+    cmake::VERSION,
     docs::WAIVER,
     docs::RULE,
     nox::RULE,
@@ -104,6 +108,7 @@ pub enum Check {
         configs: &'static [&'static str],
         run: WorkflowCheck,
     },
+    Cmake(fn(&Dependencies) -> Vec<Finding>),
     Release(fn(&str, &str, &pulldown_cmark::RefDefs) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
     RstPolicy(fn(&Project, &str) -> Vec<Finding>),
@@ -118,4 +123,24 @@ impl Rule {
             || self.code == selector
             || self.code.trim_end_matches(char::is_numeric) == selector
     }
+}
+
+fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = tree_sitter::Node<'_>> {
+    let mut cursor = tree.walk();
+    let mut done = false;
+    std::iter::from_fn(move || {
+        if done {
+            return None;
+        }
+        let current = cursor.node();
+        if !cursor.goto_first_child() {
+            while !cursor.goto_next_sibling() {
+                if !cursor.goto_parent() {
+                    done = true;
+                    break;
+                }
+            }
+        }
+        Some(current)
+    })
 }

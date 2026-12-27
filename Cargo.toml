@@ -41,6 +41,7 @@ tempfile = "3"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 tree-sitter = "0.27"
+tree-sitter-cmake = "0.7.6"
 tree-sitter-python = "0.25"
 
 [build-dependencies]

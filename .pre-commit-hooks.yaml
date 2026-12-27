@@ -2,5 +2,5 @@
   name: MQT Checks
   entry: uvx mqt-checks@0.0.1 check
   language: system
-  files: '(\.md$|^docs?/.*\.rst$|^(noxfile\.py|pyproject\.toml|mqt-checks\.toml|prek\.toml|\.pre-commit-config\.ya?ml|\.github/workflows/[^/]+\.ya?ml)$)'
+  files: '(\.md$|^docs?/.*\.rst$|^(cmake/ExternalDependencies\.cmake|noxfile\.py|pyproject\.toml|mqt-checks\.toml|prek\.toml|\.pre-commit-config\.ya?ml|\.github/workflows/[^/]+\.ya?ml)$)'
   require_serial: true

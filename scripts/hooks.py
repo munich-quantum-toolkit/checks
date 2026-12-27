@@ -91,6 +91,16 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         output = run(runner, "run", "mqt-checks", "--files", "docs/api.rst", status=1)
         assert "DOC101" in output, output
 
+        dependencies = root / "cmake" / "ExternalDependencies.cmake"
+        dependencies.parent.mkdir()
+        dependencies.write_text(
+            "set(DEP_MINIMUM_VERSION 2.0)\nset(DEP_REV v1.9.9)\nFetchContent_Declare(dep GIT_TAG ${DEP_REV})\n",
+            encoding="utf-8",
+        )
+        run("git", "add", "--", "cmake/ExternalDependencies.cmake")
+        output = run(runner, "run", "mqt-checks", "--files", "cmake/ExternalDependencies.cmake", status=1)
+        assert "CMAKE101" in output, output
+
         # The consumer has only mqt-checks, while the workflow also requests ty.
         workflow = Path(".github/workflows/ci.yml")
         (root / workflow.parent).mkdir(parents=True)

@@ -1,0 +1,226 @@
+// Copyright (c) 2026 Munich Quantum Software Company GmbH
+// All rights reserved.
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use super::{Check, Fix, Rule, nodes};
+use crate::diagnostic::{Finding, Span};
+use anyhow::{Context, Result};
+use std::collections::BTreeMap;
+use std::ops::Range;
+use tree_sitter::Node;
+
+pub const PATH: &str = "cmake/ExternalDependencies.cmake";
+
+pub const MINIMUM: Rule = Rule {
+    code: "CMAKE101",
+    name: "fetch-below-minimum",
+    explanation: include_str!("../../docs/rules/CMAKE101.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Cmake(|file| file.check(&MINIMUM)),
+};
+
+pub const VERSION: Rule = Rule {
+    code: "CMAKE102",
+    name: "stale-fetch-version",
+    explanation: include_str!("../../docs/rules/CMAKE102.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::Cmake(|file| file.check(&VERSION)),
+};
+
+struct Version<'a> {
+    text: &'a str,
+    parts: [u32; 4],
+    range: Range<usize>,
+}
+
+impl<'a> Version<'a> {
+    fn parse(source: &'a str, value: Node, revision: bool) -> Option<Self> {
+        let mut range = value.byte_range();
+        if source[range.clone()].starts_with('"') {
+            range = range.start + 1..range.end - 1;
+        }
+        let mut text = &source[range.clone()];
+        if revision {
+            if text.len() == 40 && text.bytes().all(|c| c.is_ascii_hexdigit()) {
+                let rest = source[value.end_byte()..].lines().next()?.trim_end();
+                text = rest.trim_start().strip_prefix("# tag=")?;
+                range.end = value.end_byte() + rest.len();
+                range.start = range.end - text.len();
+            }
+            text = text.strip_prefix('v').unwrap_or(text);
+            if !text.contains('.') {
+                return None;
+            }
+        }
+        let mut parts = [0; 4];
+        for (i, part) in text.split('.').enumerate() {
+            if !part.bytes().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            *parts.get_mut(i)? = part.parse().ok()?;
+        }
+        Some(Self { text, parts, range })
+    }
+}
+
+struct Pin<'a> {
+    name: &'a str,
+    minimum: Version<'a>,
+    revision: Version<'a>,
+    version: Option<Version<'a>>,
+}
+
+pub struct Dependencies<'a> {
+    source: &'a str,
+    pins: Vec<Pin<'a>>,
+}
+
+fn argument<'a>(source: &'a str, node: Node) -> &'a str {
+    let text = &source[node.byte_range()];
+    text.strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .unwrap_or(text)
+}
+
+impl<'a> Dependencies<'a> {
+    pub fn parse(source: &'a str, skipped: &mut Vec<String>) -> Result<Self> {
+        let mut parser = tree_sitter::Parser::new();
+        parser.set_language(&tree_sitter_cmake::LANGUAGE.into())?;
+        let tree = parser
+            .parse(source, None)
+            .context("CMake parser interrupted")?;
+        let mut file = Self {
+            source,
+            pins: vec![],
+        };
+        if tree.root_node().has_error() {
+            skipped.push(format!("Cannot parse {PATH}"));
+            return Ok(file);
+        }
+        let mut values = BTreeMap::new();
+        let mut fetched = BTreeMap::new();
+        for command in nodes(&tree).filter(|n| n.kind() == "normal_command") {
+            let Some(list) = command.named_child(1) else {
+                continue;
+            };
+            let name = &source[command.named_child(0).unwrap().byte_range()];
+            let mut cursor = list.walk();
+            let mut args = list
+                .named_children(&mut cursor)
+                .filter(|n| n.kind() == "argument");
+            if name.eq_ignore_ascii_case("set") || name.eq_ignore_ascii_case("unset") {
+                let Some(key) = args.next() else { continue };
+                let key = argument(source, key);
+                let mut value = args.next();
+                if name.eq_ignore_ascii_case("unset")
+                    || args.next().is_some_and(|n| argument(source, n) != "CACHE")
+                {
+                    value = None;
+                }
+                let binding = value.zip(command.parent());
+                values
+                    .entry(key)
+                    .and_modify(|v| *v = None)
+                    .or_insert(binding);
+            } else if name.eq_ignore_ascii_case("FetchContent_Declare")
+                && args.any(|n| argument(source, n) == "GIT_TAG")
+                && let Some(tag) = args.next()
+                && let Some(prefix) = argument(source, tag)
+                    .strip_prefix("${")
+                    .and_then(|s| s.strip_suffix("_REV}"))
+            {
+                fetched.entry(prefix).or_insert(command);
+            }
+        }
+        for (name, fetch) in fetched {
+            let minimum = format!("{name}_MINIMUM_VERSION");
+            if !values.contains_key(minimum.as_str()) {
+                continue;
+            }
+            let read = |key: &str, rev| {
+                let (value, scope) = (*values.get(key)?)?;
+                let mut ancestors = std::iter::successors(fetch.parent(), |n| n.parent());
+                if value.end_byte() >= fetch.start_byte() || !ancestors.any(|n| n == scope) {
+                    return None;
+                }
+                Version::parse(source, value, rev)
+            };
+            let (Some(minimum), Some(revision)) =
+                (read(&minimum, false), read(&format!("{name}_REV"), true))
+            else {
+                skipped.push(format!(
+                    "Unresolved {name} fetch revision or minimum in {PATH}"
+                ));
+                continue;
+            };
+            file.pins.push(Pin {
+                name,
+                minimum,
+                revision,
+                version: read(&format!("{name}_VERSION"), false),
+            });
+        }
+        Ok(file)
+    }
+
+    fn check(&self, rule: &Rule) -> Vec<Finding> {
+        let mut findings = Vec::new();
+        for Pin {
+            name,
+            minimum,
+            revision,
+            version,
+        } in &self.pins
+        {
+            let span = |v: &Version| Span::new(PATH, self.source, v.range.clone());
+            if revision.parts < minimum.parts {
+                if rule.code == MINIMUM.code {
+                    findings.push(Finding {
+                        code: rule.code,
+                        severity: Default::default(),
+                        primary: span(revision),
+                        related: Some(span(minimum)),
+                        message: format!(
+                            "{name} fetches {} below the minimum {}",
+                            revision.text, minimum.text
+                        ),
+                        help: "Update the fetch revision or review the required minimum".into(),
+                        replacement: None,
+                    });
+                }
+            } else if rule.code == VERSION.code
+                && let Some(version) = version
+                && version.parts != revision.parts
+            {
+                findings.push(Finding {
+                    code: rule.code,
+                    severity: Default::default(),
+                    primary: span(version),
+                    related: Some(span(revision)),
+                    message: format!(
+                        "{name}_VERSION declares {} but the fetch selects {}",
+                        version.text, revision.text
+                    ),
+                    help: "Check the release annotation before aligning the cached version".into(),
+                    replacement: Some(revision.text.into()),
+                });
+            }
+        }
+        findings
+    }
+}

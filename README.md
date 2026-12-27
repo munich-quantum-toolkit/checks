@@ -60,6 +60,8 @@ page includes a failing example and a correction.
 - [CI101 · Missing ty hook](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI101.md)
 - [CI102 · Outdated MQT Workflows](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI102.md)
 - [CI103 · Missing stubs session](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI103.md)
+- [CMAKE101 · Fetch below the minimum](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CMAKE101.md)
+- [CMAKE102 · Stale fetch version](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CMAKE102.md)
 - [NOX101 · Missing dependency group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX101.md)
 - [NOX102 · Missing mqt-nox dependency](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX102.md)
 - [NOX103 · Nox group spelling](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX103.md)
