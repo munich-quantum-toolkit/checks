@@ -63,6 +63,7 @@ page includes a failing example and a correction.
 - [NOX101 · Missing dependency group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX101.md)
 - [PKG101 · Unknown package group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/PKG101.md)
 - [PKG102 · Group reference spelling](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/PKG102.md)
+- [DOC101 · reStructuredText review waiver](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/DOC101.md)
 - [DOC102 · arXiv abstract links](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/DOC102.md)
 - [REL101 · Mismatched PR links](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL101.md)
 - [REL102 · PR link order](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL102.md)

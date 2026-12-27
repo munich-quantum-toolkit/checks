@@ -41,7 +41,7 @@ fn rule_pages_match_the_executable() {
             Check::Workflow { .. } => "yaml",
             Check::Markdown(_) | Check::Release(_) => "markdown",
             Check::Nox(_) => "python",
-            Check::Project(_) => "toml",
+            Check::Project(_) | Check::RstPolicy(_) => "toml",
         };
         let check = |input: &str| match rule.check {
             Check::Workflow { run, .. } => {
@@ -59,6 +59,7 @@ fn rule_pages_match_the_executable() {
                 pulldown_cmark::Parser::new(input).reference_definitions(),
             ),
             Check::Markdown(run) => run("example.md", input),
+            Check::RstPolicy(run) => run(&Project::parse(input).unwrap(), "docs/api.rst"),
             Check::Project(run) => run(&Project::parse(input).unwrap()),
             Check::Nox(run) => {
                 let mut skipped = vec![];

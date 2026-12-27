@@ -58,11 +58,11 @@ fn relative(path: &Path) -> Result<String> {
     Ok(parts.join("/"))
 }
 
-fn discover(path: &Path, files: &mut BTreeSet<String>) -> Result<()> {
+fn discover(path: &Path, extension: &str, files: &mut BTreeSet<String>) -> Result<()> {
     let walker = ignore::WalkBuilder::new(path)
         .hidden(false)
         .git_global(false)
-        .parents(false)
+        .parents(extension == "rst")
         .filter_entry(|e| {
             !matches!(
                 e.file_name().to_str(),
@@ -73,12 +73,27 @@ fn discover(path: &Path, files: &mut BTreeSet<String>) -> Result<()> {
     for entry in walker {
         let entry = entry?;
         if entry.file_type().is_some_and(|t| t.is_file())
-            && entry.path().extension().is_some_and(|s| s == "md")
+            && entry.path().extension().is_some_and(|s| s == extension)
         {
             files.insert(relative(entry.path())?);
         }
     }
     Ok(())
+}
+
+fn rst_source(path: &str) -> bool {
+    const SKIP: &[&str] = &[
+        "_build",
+        "build",
+        "vendor",
+        "vendored",
+        "third_party",
+        "fixtures",
+        "generated",
+    ];
+    (path.starts_with("docs/") || path.starts_with("doc/"))
+        && path.ends_with(".rst")
+        && !path.split('/').any(|part| SKIP.contains(&part))
 }
 
 pub struct Plan {
@@ -92,8 +107,13 @@ impl Plan {
         let mut inputs = BTreeSet::new();
         let mut markdown = BTreeSet::new();
         let mut releases = BTreeSet::new();
+        let mut rst = BTreeSet::new();
         let mut workflows = BTreeSet::new();
         let mut requested = BTreeSet::new();
+        let wants_rst = settings
+            .rules
+            .iter()
+            .any(|r| matches!(r.check, Check::RstPolicy(_)));
         let wants_docs = settings
             .rules
             .iter()
@@ -116,16 +136,31 @@ impl Plan {
             } else if workflow(Path::new(&name)) {
                 workflows.insert(name.clone());
             }
-            if wants_docs {
-                if name.ends_with(".md") && !path.is_dir() {
-                    markdown.insert(name);
-                } else if path.is_dir() {
-                    discover(path, &mut markdown)?;
+            if wants_rst && rst_source(&name) && path.is_file() && !path.is_symlink() {
+                rst.insert(name);
+            } else if wants_docs && name.ends_with(".md") && !path.is_dir() {
+                markdown.insert(name);
+            } else if (wants_docs || wants_rst) && path.is_dir() {
+                if wants_docs {
+                    discover(path, "md", &mut markdown)?;
+                }
+                if wants_rst
+                    && !path.is_symlink()
+                    && matches!(name.split('/').next(), Some("docs" | "doc"))
+                {
+                    discover(path, "rst", &mut rst)?;
                 }
             }
         }
         let root = requested.contains("") || requested.contains("mqt-checks.toml");
         let project = root || requested.contains("pyproject.toml");
+        if wants_rst && project {
+            for dir in [Path::new("docs"), Path::new("doc")] {
+                if dir.is_dir() && !dir.is_symlink() {
+                    discover(dir, "rst", &mut rst)?;
+                }
+            }
+        }
         let all_workflows = root || requested.contains(".github") || requested.contains(WORKFLOWS);
         let scan_all = |configs: &[&str]| {
             all_workflows || configs.iter().any(|name| requested.contains(*name))
@@ -152,6 +187,20 @@ impl Plan {
                 Check::Workflow { .. } => &workflows,
                 Check::Markdown(_) => &markdown,
                 Check::Release(_) => &releases,
+                Check::RstPolicy(_) => {
+                    let path = "pyproject.toml";
+                    if settings.allows(rule, path)
+                        && let Some(example) = rst
+                            .iter()
+                            .find(|f| rst_source(f) && settings.allows(rule, f))
+                        && Path::new(path).try_exists()?
+                    {
+                        inputs.insert(example.clone());
+                        inputs.insert(path.into());
+                        tasks.push((rule, path.into()));
+                    }
+                    continue;
+                }
                 Check::Project(_) | Check::Nox(_) => {
                     let path = match rule.check {
                         Check::Project(_) if project => "pyproject.toml",
@@ -230,7 +279,12 @@ impl Plan {
         let project = self
             .tasks
             .iter()
-            .any(|(rule, _)| matches!(rule.check, Check::Project(_) | Check::Nox(_)))
+            .any(|(rule, _)| {
+                matches!(
+                    rule.check,
+                    Check::Project(_) | Check::RstPolicy(_) | Check::Nox(_)
+                )
+            })
             .then(|| Project::parse(&files["pyproject.toml"]))
             .transpose()?;
         let mut parsed = BTreeMap::new();
@@ -254,6 +308,10 @@ impl Plan {
                         .or_insert_with(|| pulldown_cmark::Parser::new(source));
                     check(path, source, parser.reference_definitions())
                 }
+                Check::RstPolicy(check) => {
+                    let example = files.keys().find(|name| rst_source(name)).unwrap();
+                    check(project.as_ref().unwrap(), example)
+                }
                 Check::Project(check) => check(project.as_ref().unwrap()),
                 Check::Nox(check) => check(source, project.as_ref().unwrap(), &mut report.skipped)?,
             };
@@ -268,11 +326,9 @@ impl Plan {
                     "Undeclared edit from {}",
                     rule.code
                 );
-                finding.severity = settings
-                    .severity
-                    .get(rule.code)
-                    .copied()
-                    .unwrap_or_default();
+                if let Some(severity) = settings.severity.get(rule.code) {
+                    finding.severity = *severity;
+                }
             }
             report.diagnostics.extend(found);
         }

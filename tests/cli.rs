@@ -742,3 +742,62 @@ fn ci103_tracks_stubs_session_declarations_without_running_python() {
     assert!(result.contains("dynamic check-stubs"));
     check(root, &["--select", "CI102", "--strict"], 0);
 }
+
+#[test]
+fn doc101_warns_once_and_obeys_both_file_selections() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let config = "pyproject.toml";
+    let source = "# π\r\n[tool.repo-review.ignore]\r\nPC170 = 'Handled elsewhere'\r\n";
+    fs::write(root.join(config), source).unwrap();
+    for path in [
+        "docs/fixtures",
+        "docs/_build",
+        "vendor",
+        "doc/vendor",
+        "docs/generated",
+    ] {
+        let folder = root.join(path);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("example.rst"), "Example").unwrap();
+    }
+    check(root, &["--select", "DOC", "--strict"], 0);
+    for name in ["docs/b.rst", "docs/a.rst"] {
+        fs::write(root.join(name), "Title\n=====\n").unwrap();
+    }
+    for path in [".", config, "docs", "./docs/a.rst"] {
+        let output = check(
+            root,
+            &["--select", "ALL", "--fix", "--strict", "--json", path],
+            0,
+        );
+        let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+        let d = &report["diagnostics"][0];
+        assert_eq!(d["code"], "DOC101");
+        assert_eq!(d["severity"], "warning");
+        assert_eq!(d["primary"]["path"], config);
+        assert_eq!(
+            d["primary"]["bytes"]["start"],
+            source.find("PC170").unwrap()
+        );
+        assert!(d["help"].as_str().unwrap().contains("docs/a.rst"));
+        assert!(d["replacement"].is_null());
+        assert_eq!(fs::read_to_string(root.join(config)).unwrap(), source);
+    }
+    fs::write(
+        root.join("mqt-checks.toml"),
+        "exclude=['docs/a.rst']\n[severity]\nDOC101='error'",
+    )
+    .unwrap();
+    let output = check(root, &["--select", "DOC101", "--json"], 1);
+    assert!(output.contains("docs/b.rst"));
+    fs::write(
+        root.join("mqt-checks.toml"),
+        "[per-file-ignores]\n'pyproject.toml'=['DOC101']",
+    )
+    .unwrap();
+    assert!(!check(root, &["--select", "DOC101", "--json"], 0).contains("PC170"));
+    fs::write(root.join(config), source.replace("PC170", "PC160")).unwrap();
+    check(root, &["--select", "DOC101", "--isolated", "--fix"], 0);
+}

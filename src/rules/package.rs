@@ -47,7 +47,7 @@ fn canonical(name: &str) -> String {
 }
 
 pub struct Project<'a> {
-    doc: Document<&'a str>,
+    pub(super) doc: Document<&'a str>,
     names: BTreeMap<String, Option<Key>>,
 }
 

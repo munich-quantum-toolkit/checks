@@ -56,6 +56,7 @@ def main(directory: Path) -> None:
         assert fixes["REL102"] == fixes["REL103"] == "safe"
         assert fixes["PKG101"] == "none"
         assert fixes["PKG102"] == "safe"
+        assert fixes["DOC101"] == "none"
         assert fixes["DOC102"] == "migration"
         run("check", "--select", "INVALID", status=2)
         note = Path(work) / "note.md"

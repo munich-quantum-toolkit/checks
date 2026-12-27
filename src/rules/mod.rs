@@ -31,6 +31,7 @@ pub const RULES: &[Rule] = &[
     ci::TY_HOOK,
     ci::VERSION,
     ci::STUBS,
+    docs::WAIVER,
     docs::RULE,
     nox::RULE,
     package::MISSING,
@@ -77,6 +78,7 @@ pub enum Check {
     },
     Release(fn(&str, &str, &pulldown_cmark::RefDefs) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
+    RstPolicy(fn(&Project, &str) -> Vec<Finding>),
     Project(fn(&Project) -> Vec<Finding>),
     Nox(fn(&str, &Project, &mut Vec<String>) -> Result<Vec<Finding>>),
 }

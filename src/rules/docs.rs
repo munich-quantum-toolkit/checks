@@ -15,11 +15,43 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule};
-use crate::diagnostic::{Finding, Span};
+use super::{Check, Fix, Project, Rule};
+use crate::diagnostic::{Finding, Severity, Span};
 use pulldown_cmark::{Event, LinkType, Parser, Tag};
 use regex::Regex;
 use std::sync::LazyLock;
+
+pub const WAIVER: Rule = Rule {
+    code: "DOC101",
+    name: "rst-review-waiver",
+    explanation: include_str!("../../docs/rules/DOC101.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::RstPolicy(waiver),
+};
+
+fn waiver(project: &Project, example: &str) -> Vec<Finding> {
+    let Some(range) = project
+        .doc
+        .get("tool")
+        .and_then(|t| t.get("repo-review"))
+        .and_then(|r| r.get("ignore"))
+        .and_then(|i| i.as_table_like())
+        .and_then(|t| t.key("PC170"))
+        .and_then(|k| k.span())
+    else {
+        return vec![];
+    };
+    vec![Finding {
+        code: WAIVER.code,
+        severity: Severity::Warning,
+        primary: Span::new("pyproject.toml", project.doc.raw(), range),
+        related: None,
+        message: "PC170 is waived but the project has reStructuredText documentation".into(),
+        help: format!("Review coverage for `{example}` before keeping or removing the waiver"),
+        replacement: None,
+    }]
+}
 
 pub const RULE: Rule = Rule {
     code: "DOC102",
