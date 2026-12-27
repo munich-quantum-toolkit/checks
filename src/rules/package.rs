@@ -52,6 +52,14 @@ pub(super) fn canonical(name: &str) -> String {
     SEPARATORS.replace_all(name, "-").to_ascii_lowercase()
 }
 
+pub(super) fn distribution(requirement: &str) -> &str {
+    requirement
+        .trim_start()
+        .split(|c: char| !c.is_ascii_alphanumeric() && !"-_.".contains(c))
+        .next()
+        .unwrap()
+}
+
 pub struct Project<'a> {
     pub(super) doc: Document<&'a str>,
     names: BTreeMap<String, Option<Key>>,
@@ -74,6 +82,14 @@ impl<'a> Project<'a> {
 
     pub(super) fn has_group(&self, name: &str) -> bool {
         self.names.contains_key(&canonical(name))
+    }
+
+    pub(super) fn group(&self, name: &str) -> Option<&toml_edit::Array> {
+        let key = self.names.get(&canonical(name))?.as_ref()?;
+        self.doc
+            .get("dependency-groups")?
+            .get(key.get())?
+            .as_array()
     }
 
     pub(super) fn group_table(&self) -> Option<Span> {

@@ -220,6 +220,19 @@ impl Plan {
                     }
                     continue;
                 }
+                Check::NoxProject(_) => {
+                    let path = "pyproject.toml";
+                    if (project || requested.contains("noxfile.py"))
+                        && settings.allows(rule, path)
+                        && settings.allows(rule, "noxfile.py")
+                        && Path::new(path).try_exists()?
+                        && Path::new("noxfile.py").try_exists()?
+                    {
+                        tasks.entry("noxfile.py".into()).or_default();
+                        tasks.entry(path.into()).or_default().push(rule);
+                    }
+                    continue;
+                }
                 Check::Project(_) | Check::Nox(_) | Check::Script(_) | Check::Cmake(_) => {
                     let path = match rule.check {
                         Check::Cmake(_)
@@ -308,7 +321,7 @@ impl Plan {
             .any(|rule| {
                 matches!(
                     rule.check,
-                    Check::Project(_) | Check::RstPolicy(_) | Check::Nox(_)
+                    Check::Project(_) | Check::RstPolicy(_) | Check::Nox(_) | Check::NoxProject(_)
                 )
             })
             .then(|| Project::parse(&files["pyproject.toml"]))
@@ -357,6 +370,9 @@ impl Plan {
                         check(project.as_ref().unwrap(), example)
                     }
                     Check::Project(check) => check(project.as_ref().unwrap()),
+                    Check::NoxProject(check) => {
+                        check(project.as_ref().unwrap(), inputs.nox()?.unwrap())
+                    }
                     Check::Nox(check) => check(
                         inputs.nox()?.unwrap(),
                         project.as_ref().unwrap(),

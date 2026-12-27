@@ -18,6 +18,11 @@ either `noxfile.py` or `pyproject.toml` checks both files.
 [NOX103](rules/NOX103.md) fixes the spelling of explicit group references.
 Python is parsed without executing it.
 
+For projects using `mqt.nox.stubs`, [BIND101](rules/BIND101.md) checks that the
+build group includes nanobind. [BIND102](rules/BIND102.md) checks the module
+list. The dependency migration can update `pyproject.toml` when you pass
+`noxfile.py`. Review the diff and run `uv lock` after applying it.
+
 [CMAKE101](rules/CMAKE101.md) checks that the default fetch in
 `cmake/ExternalDependencies.cmake` meets its minimum version.
 [CMAKE102](rules/CMAKE102.md) detects a stale version declaration. After

@@ -5,6 +5,12 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+`BIND` checks `noxfile.py` even if you ignore `NOX`. With `ALL` or `BIND`,
+`--fix` wraps a literal module name in a list when calling `mqt.nox.stubs`.
+Ignore `BIND102` to opt out. The separate `BIND101` build dependency change
+requires explicit migration and a refreshed lockfile.
+([**@burgholzer**])
+
 With `ALL` or `CPP`, `--fix` now corrects spacing in clang-tidy suppressions and
 changes leading suppression comments from `///` to `//`. Run clang-tidy again to
 review warnings that a spaced list previously hid. Ignore `CPP102` or `CPP103`

@@ -17,7 +17,7 @@
 
 use super::{
     Check, Fix, Project, Rule,
-    package::{PATH, canonical},
+    package::{PATH, canonical, distribution},
 };
 use crate::diagnostic::{Finding, Span};
 use regex::Regex;
@@ -54,9 +54,7 @@ fn pin<'a>(table: Option<&'a Item>, field: &str) -> Option<Pin<'a>> {
     });
     let mut entries = table?.get(field)?.as_array()?.iter().filter_map(|value| {
         let text = value.as_str()?.trim();
-        let name = text
-            .split(|c: char| !c.is_ascii_alphanumeric() && !"-_.".contains(c))
-            .next()?;
+        let name = distribution(text);
         (canonical(name) == "mqt-core").then(|| (value, text[name.len()..].trim_start()))
     });
     let (value, spec) = entries.next()?;

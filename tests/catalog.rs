@@ -45,7 +45,7 @@ fn rule_pages_match_the_executable() {
             Check::Cpp { .. } => "cpp",
             Check::Markdown(_) | Check::Release(_) => "markdown",
             Check::Nox(_) | Check::Script(_) => "python",
-            Check::Project(_) | Check::RstPolicy(_) => "toml",
+            Check::Project(_) | Check::RstPolicy(_) | Check::NoxProject(_) => "toml",
         };
         let check = |input: &str| match rule.check {
             Check::Workflow { run, .. } => {
@@ -84,6 +84,10 @@ fn rule_pages_match_the_executable() {
             Check::RstPolicy(run) => run(&Project::parse(input).unwrap(), "docs/api.rst"),
             Check::Project(run) => run(&Project::parse(input).unwrap()),
             Check::Script(run) => run(&NoxFile::parse(input).unwrap()).unwrap(),
+            Check::NoxProject(run) => run(
+                &Project::parse(input).unwrap(),
+                &NoxFile::parse(example(before, "python")).unwrap(),
+            ),
             Check::Nox(run) => {
                 let mut skipped = vec![];
                 let result = run(
