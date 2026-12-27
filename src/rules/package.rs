@@ -39,7 +39,7 @@ pub const SPELLING: Rule = Rule {
     check: Check::Project(|project| project.check(&SPELLING)),
 };
 
-const PATH: &str = "pyproject.toml";
+pub(super) const PATH: &str = "pyproject.toml";
 
 pub(super) fn valid_name(name: &str) -> bool {
     static VALID: LazyLock<Regex> =
@@ -110,17 +110,28 @@ impl<'a> Project<'a> {
                 self.reference(group, "default-groups", rule, &mut findings);
             }
         }
-        let Some(wheel) = tool.get("cibuildwheel") else {
-            return findings;
+        self.wheel_values("test-groups", |group| {
+            self.reference(group, "test-groups", rule, &mut findings);
+        });
+        findings
+    }
+
+    pub(super) fn wheel_values(&self, field: &str, mut consume: impl FnMut(&Value)) {
+        let Some(wheel) = self
+            .doc
+            .get("tool")
+            .and_then(|tool| tool.get("cibuildwheel"))
+        else {
+            return;
         };
         let mut visit = |table: &dyn TableLike| {
-            if let Some(value) = table.get("test-groups").and_then(Item::as_value) {
+            if let Some(value) = table.get(field).and_then(Item::as_value) {
                 if let Some(array) = value.as_array() {
-                    for group in array {
-                        self.reference(group, "test-groups", rule, &mut findings);
+                    for item in array {
+                        consume(item);
                     }
                 } else {
-                    self.reference(value, "test-groups", rule, &mut findings);
+                    consume(value);
                 }
             }
         };
@@ -145,7 +156,6 @@ impl<'a> Project<'a> {
                 visit(table);
             }
         }
-        findings
     }
 
     fn reference(&self, value: &Value, field: &str, rule: &Rule, findings: &mut Vec<Finding>) {

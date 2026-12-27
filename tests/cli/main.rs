@@ -18,6 +18,7 @@
 use std::{fs, path::Path, process::Command};
 
 mod cmake;
+mod core;
 mod cpp;
 mod mlir;
 

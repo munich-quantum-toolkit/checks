@@ -19,6 +19,7 @@ mod ci;
 pub use ci::Workflow;
 mod cmake;
 pub use cmake::{Dependencies, PATH as DEPENDENCIES};
+mod core;
 mod cpp;
 pub use cpp::CppFile;
 mod docs;
@@ -39,6 +40,8 @@ pub const RULES: &[Rule] = &[
     ci::STUBS,
     cmake::MINIMUM,
     cmake::VERSION,
+    core::REQUIREMENTS,
+    core::EXCLUSION,
     cpp::BLANKET,
     cpp::SPACING,
     cpp::DOC_COMMENT,
