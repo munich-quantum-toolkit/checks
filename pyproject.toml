@@ -40,7 +40,8 @@ Discussions = "https://github.com/munich-quantum-toolkit/checks/discussions"
 
 
 [dependency-groups]
-dev = [ "maturin>=1.15,<2", "pre-commit>=4.7", "prek>=0.6" ]
+dev = [ "pre-commit>=4.7", "prek>=0.6" ]
+build = [ "maturin>=1.15,<2", "ziglang==0.14.1; sys_platform=='linux'" ]
 
 
 [tool.maturin]

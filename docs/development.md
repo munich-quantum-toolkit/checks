@@ -59,7 +59,7 @@ Use an empty output directory. Both hook runners exercise the same staged file
 with a separate unstaged edit on Linux.
 
 ```sh
-uv run --locked --only-group dev maturin build --release --locked --out dist
+uv run --locked --only-group build maturin build --release --locked --out dist
 uv run --no-project scripts/smoke.py dist
 uv run --locked --only-group dev scripts/hooks.py dist
 ```

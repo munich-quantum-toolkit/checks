@@ -69,24 +69,24 @@ jobs:
       - run: cargo test --locked
       - name: Build a portable Linux wheel
         if: runner.os == 'Linux'
-        run: uvx --with ziglang==0.14.1 maturin@1.17.1 build --zig --locked --release --compatibility manylinux_2_28 --out dist
+        run: uv run --locked --only-group build maturin build --zig --locked --release --compatibility manylinux_2_28 --out dist
       - name: Build a native wheel
         if: runner.os != 'Linux'
-        run: uvx maturin@1.17.1 build --release --locked --out dist
+        run: uv run --locked --only-group build maturin build --release --locked --out dist
       - name: Test the installed executable
         run: uv run --no-project --python 3.14 scripts/smoke.py dist
       - name: Exercise both hook runners
-        if: matrix.os == 'ubuntu-24.04'
+        if: runner.os == 'Linux' && runner.arch == 'X64'
         run: uv run --only-group dev --locked scripts/hooks.py dist
       - name: Check out the base for comparison
-        if: matrix.os == 'ubuntu-24.04' && github.event_name == 'pull_request'
+        if: runner.os == 'Linux' && runner.arch == 'X64' && github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: target/base
           persist-credentials: false
       - name: Compare both revisions on the same MQT snapshots
-        if: matrix.os == 'ubuntu-24.04' && github.event_name == 'pull_request'
+        if: runner.os == 'Linux' && runner.arch == 'X64' && github.event_name == 'pull_request'
         run: |
           cargo build --locked --manifest-path target/base/Cargo.toml
           python3 scripts/impact.py "$RUNNER_TEMP/corpus" --fetch
@@ -95,7 +95,7 @@ jobs:
             --binary target/debug/mqt-checks --baseline target/base/target/debug/mqt-checks \
             > target/impact/changes.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.os == 'ubuntu-24.04' && github.event_name == 'pull_request'
+        if: runner.os == 'Linux' && runner.arch == 'X64' && github.event_name == 'pull_request'
         with:
           name: impact
           path: target/impact
