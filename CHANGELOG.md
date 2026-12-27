@@ -14,10 +14,10 @@ a release and select individual rule codes to control adoption.
 
 - **[REV101]** · `missing-renovate-config` · Diagnostic only\
   Warn when a repo-review waiver names Renovate but the project has no local
-  configuration. ([**@burgholzer**])
+  configuration. ([#20]) ([**@burgholzer**])
 - **[REV102]** · `missing-typos-hook` · Diagnostic only\
   Warn when a repo-review waiver names typos but no root hook has that ID or
-  alias. ([**@burgholzer**])
+  alias. ([#20]) ([**@burgholzer**])
 - **[BIND101]** · `missing-nanobind` · Opt-in migration\
   Supply the stub generator through the build group using the declared nanobind
   requirement. ([#19]) ([**@burgholzer**])
@@ -119,6 +119,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#20]: https://github.com/munich-quantum-toolkit/checks/pull/20
 [#19]: https://github.com/munich-quantum-toolkit/checks/pull/19
 [#18]: https://github.com/munich-quantum-toolkit/checks/pull/18
 [#17]: https://github.com/munich-quantum-toolkit/checks/pull/17
