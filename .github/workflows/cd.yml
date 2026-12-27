@@ -9,109 +9,82 @@ on:
 
 permissions: {}
 
-env:
-  VERSION: ${{ inputs.version }}
-
 concurrency:
   group: release
+  queue: max
   cancel-in-progress: false
 
 jobs:
-  validate:
+  check-release:
     name: 🔍 Check release
-    runs-on: ubuntu-26.04
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check branch and Cargo version
-        shell: bash
-        run: |
-          test "$GITHUB_REF" = refs/heads/main
-          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
-          cargo metadata --locked --no-deps --format-version 1 |
-            jq -e '.packages[0].version == env.VERSION'
+    uses: munich-quantum-toolkit/workflows/.github/workflows/reusable-release-validation.yml@13350d1839a72acdcc87c1b12a9239faf5899b5d # v3.1.2
+    with:
+      version: ${{ inputs.version }}
 
-  build:
-    needs: validate
-    uses: $/.github/workflows/ci.yml
+  packaging:
+    name: 🐍 Packaging
+    needs: check-release
     permissions:
       contents: read
-      pull-requests: read # List changed files in the reusable workflow
+    uses: $/.github/workflows/packaging.yml
 
   approve-release:
     name: 🔐 Approve release
-    needs: build
+    needs: packaging
     runs-on: ubuntu-slim
     environment: release
-    permissions:
-      contents: read
     steps:
-      - name: Require a verified tag for the tested commit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.sha)
-          gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag" |
-            jq -e '.verification.verified and .tag == ("v" + env.VERSION) and .object.sha == env.GITHUB_SHA'
+      - run: echo "Release approved."
 
-  publish:
-    name: 🚀 Publish to PyPI
+  publish-github:
+    name: 🚀 Publish to GitHub
     needs: approve-release
-    runs-on: ubuntu-26.04
+    permissions:
+      contents: write # Needed to create the release and its tag
+    uses: munich-quantum-toolkit/workflows/.github/workflows/reusable-github-release.yml@13350d1839a72acdcc87c1b12a9239faf5899b5d # v3.1.2
+    secrets:
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+    with:
+      version: ${{ inputs.version }}
+      has-upgrade-guide: true
+      release-name: MQT Checks ${{ inputs.version }} Release
+      asset-artifact-pattern: native-binaries
+      generate-checksums: true
+
+  publish-pypi:
+    name: 🚀 Publish to PyPI
+    runs-on: ubuntu-latest
     environment:
       name: pypi
       url: https://pypi.org/p/mqt-checks
+    needs: publish-github
     permissions:
+      attestations: write # Needed to attest the built artifacts
       contents: read
-      id-token: write # Authenticate to PyPI and sign attestations
-      attestations: write # Record the published wheel provenance
+      id-token: write # Needed to attest and to publish to PyPI
     steps:
-      - &download-wheels
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: wheel-*
+          pattern: cibw-*
           path: dist
           merge-multiple: true
-      - name: Verify the release set
-        run: |
-          files=(dist/*)
-          test "${#files[@]}" -eq 5
-          prefix="dist/mqt_checks-$VERSION-py3-none"
-          for wheel in "$prefix"-manylinux_2_28_{x86_64,aarch64}.whl \
-                       "$prefix"-macosx_*_arm64.whl \
-                       "$prefix"-win_{amd64,arm64}.whl; do
-            test -f "$wheel"
-          done
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      - name: Generate artifact attestation for sdist and wheels
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: dist/*.whl
+          subject-path: dist/*
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
-  github-release:
-    name: 📦 Publish native binaries
-    needs: publish
-    runs-on: ubuntu-26.04
+  bump-dev-version:
+    name: 🔖 Bump development version
+    needs: publish-pypi
     permissions:
-      contents: write # Attach native binaries to a release on the existing tag
-    steps:
-      - *download-wheels
-      - name: Extract the tested executables
-        run: |
-          set -euo pipefail
-          for wheel in dist/*.whl; do
-            platform=${wheel##*-}
-            dir=${platform%.whl}
-            mkdir "$dir"
-            unzip -j "$wheel" '*.data/scripts/mqt-checks*' '*.dist-info/licenses/LICENSE' -d "$dir"
-            chmod +x "$dir"/mqt-checks*
-            zip -j "mqt-checks-v$VERSION-$dir.zip" "$dir"/*
-          done
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release create "v$VERSION" --verify-tag --title "MQT Checks $VERSION" --generate-notes ./*.zip
+      contents: read
+    uses: munich-quantum-toolkit/workflows/.github/workflows/reusable-dev-version-bump.yml@13350d1839a72acdcc87c1b12a9239faf5899b5d # v3.1.2
+    secrets:
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+    with:
+      version: ${{ inputs.version }}
