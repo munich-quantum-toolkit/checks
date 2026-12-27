@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[DOC101]** · `rst-review-waiver` · Diagnostic only\
+  Warn when a project waives repo-review's `PC170` check and still has
+  reStructuredText pages under `docs/` or `doc/`. ([#12]) ([**@burgholzer**])
 - **[CI103]** · `missing-stubs-session` · Diagnostic only\
   Report Python lint jobs that request stub regeneration without a matching Nox
   session. ([#11]) ([**@burgholzer**])
@@ -69,6 +72,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#12]: https://github.com/munich-quantum-toolkit/checks/pull/12
 [#11]: https://github.com/munich-quantum-toolkit/checks/pull/11
 [#10]: https://github.com/munich-quantum-toolkit/checks/pull/10
 [#9]: https://github.com/munich-quantum-toolkit/checks/pull/9
@@ -89,6 +93,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [NOX101]: docs/rules/NOX101.md
 [PKG101]: docs/rules/PKG101.md
 [PKG102]: docs/rules/PKG102.md
+[DOC101]: docs/rules/DOC101.md
 [DOC102]: docs/rules/DOC102.md
 [REL101]: docs/rules/REL101.md
 [REL102]: docs/rules/REL102.md

@@ -49,6 +49,8 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         ".gitignore",
         ".gitattributes",
         "*.md",
+        "/docs/**/*.rst",
+        "/doc/**/*.rst",
         "/noxfile.py",
         "/pyproject.toml",
         "/.github/workflows/*.yml",

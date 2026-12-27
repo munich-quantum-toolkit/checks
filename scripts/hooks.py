@@ -80,6 +80,17 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         run("git", "add", "--", note.name)
         run(runner, "run", "mqt-checks")
 
+        page = root / "docs" / "api.rst"
+        page.parent.mkdir()
+        page.write_text("API\n===\n", encoding="utf-8")
+        (root / "pyproject.toml").write_text(
+            '[tool.repo-review.ignore]\nPC170 = "No rST"\n[tool.mqt-checks.severity]\nDOC101 = "error"\n',
+            encoding="utf-8",
+        )
+        run("git", "add", "--", "docs/api.rst", "pyproject.toml")
+        output = run(runner, "run", "mqt-checks", "--files", "docs/api.rst", status=1)
+        assert "DOC101" in output, output
+
         # The consumer has only mqt-checks, while the workflow also requests ty.
         workflow = Path(".github/workflows/ci.yml")
         (root / workflow.parent).mkdir(parents=True)
