@@ -4,7 +4,7 @@ MQT Checks is developed by [MQSC](https://mq.sc) with coding agents. Maintainers
 decide which conventions to adopt, review diffs and authorize publication. See
 the [AI usage guidelines](ai_usage.md).
 
-Use stable Rust, a C compiler for the Python grammar and uv. Start with a
+Use Rust 1.98 or newer, a C compiler for the Python grammar and uv. Start with a
 failing example. Cargo tests run offline once the dependencies are cached.
 
 ```sh
@@ -71,22 +71,20 @@ cache. It leaves the repository index alone.
 
 ## Releases
 
-During the `0.0.x` series, pin an exact version in consumers. Prepare the next
-patch in `Cargo.toml`, update `Cargo.lock` and the uvx pin in
-`.pre-commit-hooks.yaml`, and document the impact of rule and migration changes.
-Use the [upgrade guide](../UPGRADING.md) for changes requiring user action.
+Set the release version with `uv version X.Y.Z`. The wheel, CLI and JSON reports
+read the version from `pyproject.toml`. Update the uvx pin in
+`.pre-commit-hooks.yaml` and the examples in the README and usage guide. Update
+the [changelog](../CHANGELOG.md) and [upgrade guide](../UPGRADING.md) with the
+release date and links.
 
-After the release changes land, sign the tag on the approved `main` commit. For
-example, to release `0.0.1` from an up-to-date checkout of `main`, run
+Once the release changes land on `main`, dispatch CD with the version number.
+For the first release, run
 
 ```sh
-git tag -s v0.0.1 -m "MQT Checks 0.0.1"
-git verify-tag v0.0.1
-git push origin refs/tags/v0.0.1
 gh workflow run cd.yml --ref main -f version=0.0.1
 ```
 
-CD checks the Cargo version and runs CI. Review the five wheel artifacts before
-approving the `release` deployment. GitHub must verify the tag signature and the
-tag must point to the tested commit. The `pypi` job attests and uploads the
-wheels via Trusted Publishing. The GitHub release contains the same executables.
+Review the source distribution, five wheels and native archives before approving
+the `release` deployment. The shared MQT workflow creates the GitHub release and
+tag, so leave the tag available. The `pypi` job uses Trusted Publishing. After
+publication, review the automatic development version bump PR.
