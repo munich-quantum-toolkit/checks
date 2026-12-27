@@ -18,6 +18,8 @@
 mod ci;
 mod docs;
 mod nox;
+mod package;
+pub use package::Project;
 mod release;
 
 use crate::diagnostic::Finding;
@@ -29,6 +31,8 @@ pub const RULES: &[Rule] = &[
     ci::VERSION,
     docs::RULE,
     nox::RULE,
+    package::MISSING,
+    package::SPELLING,
     release::TARGET,
     release::PULL_REQUESTS,
     release::CONTRIBUTORS,
@@ -67,7 +71,8 @@ pub enum Check {
     WorkflowWithHooks(fn(&str, &crate::Sources, &mut Vec<String>) -> Result<Vec<Finding>>),
     Release(fn(&str, &str, &pulldown_cmark::RefDefs) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
-    Nox(fn(&str, &str, &mut Vec<String>) -> Result<Vec<Finding>>),
+    Project(fn(&Project) -> Vec<Finding>),
+    Nox(fn(&str, &Project, &mut Vec<String>) -> Result<Vec<Finding>>),
 }
 
 impl Rule {

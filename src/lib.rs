@@ -23,7 +23,7 @@ pub mod rules;
 use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::Report;
-use rules::{Check, Rule};
+use rules::{Check, Project, Rule};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -104,6 +104,7 @@ impl Plan {
             .iter()
             .any(|r| matches!(r.check, Check::Release(_)));
         let mut project = false;
+        let mut nox = false;
         for path in paths {
             let name = relative(path)?;
             if wants_releases {
@@ -121,10 +122,8 @@ impl Plan {
             if workflow(Path::new(&name)) {
                 workflows.insert(name.clone());
             }
-            project |= matches!(
-                name.as_str(),
-                "" | "noxfile.py" | "pyproject.toml" | "mqt-checks.toml"
-            );
+            project |= matches!(name.as_str(), "" | "pyproject.toml" | "mqt-checks.toml");
+            nox |= name == "noxfile.py";
             if wants_docs {
                 if name.ends_with(".md") && !path.is_dir() {
                     markdown.insert(name);
@@ -155,14 +154,16 @@ impl Plan {
                 Check::WorkflowWithHooks(_) => &workflows,
                 Check::Markdown(_) => &markdown,
                 Check::Release(_) => &releases,
-                Check::Nox(_) => {
-                    if project
-                        && settings.allows(rule, "noxfile.py")
-                        && Path::new("noxfile.py").try_exists()?
-                    {
-                        inputs.insert("noxfile.py".into());
+                Check::Project(_) | Check::Nox(_) => {
+                    let path = match rule.check {
+                        Check::Project(_) if project => "pyproject.toml",
+                        Check::Nox(_) if project || nox => "noxfile.py",
+                        _ => continue,
+                    };
+                    if settings.allows(rule, path) && Path::new(path).try_exists()? {
+                        inputs.insert(path.into());
                         inputs.insert("pyproject.toml".into());
-                        tasks.push((rule, "noxfile.py".into()));
+                        tasks.push((rule, path.into()));
                     }
                     continue;
                 }
@@ -224,6 +225,12 @@ impl Plan {
 
     fn analyze(&self, settings: &Settings, files: &Sources) -> Result<Report> {
         let mut report = self.report(settings);
+        let project = self
+            .tasks
+            .iter()
+            .any(|(rule, _)| matches!(rule.check, Check::Project(_) | Check::Nox(_)))
+            .then(|| Project::parse(&files["pyproject.toml"]))
+            .transpose()?;
         let mut parsed = BTreeMap::new();
         for (rule, path) in &self.tasks {
             let source = &files[path];
@@ -237,7 +244,8 @@ impl Plan {
                         .or_insert_with(|| pulldown_cmark::Parser::new(source));
                     check(path, source, parser.reference_definitions())
                 }
-                Check::Nox(check) => check(source, &files["pyproject.toml"], &mut report.skipped)?,
+                Check::Project(check) => check(project.as_ref().unwrap()),
+                Check::Nox(check) => check(source, project.as_ref().unwrap(), &mut report.skipped)?,
             };
             for finding in &mut found {
                 ensure!(

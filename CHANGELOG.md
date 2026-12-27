@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[PKG101]** · `unknown-package-group` · Diagnostic only\
+  Report undeclared dependency groups in package includes, uv defaults and
+  cibuildwheel test configurations. ([#10]) ([**@burgholzer**])
+- **[PKG102]** · `group-reference-spelling` · Safe fix\
+  Match a reference to the unique spelling in `[dependency-groups]` without
+  changing which group it selects. ([#10]) ([**@burgholzer**])
 - **[REL101]** · `mismatched-pr-link` · Diagnostic only\
   Flag PR labels that disagree with the linked GitHub pull request. ([#9])
   ([**@burgholzer**])
@@ -60,6 +66,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#10]: https://github.com/munich-quantum-toolkit/checks/pull/10
 [#9]: https://github.com/munich-quantum-toolkit/checks/pull/9
 [#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
 [#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
@@ -75,6 +82,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI101]: docs/rules/CI101.md
 [CI102]: docs/rules/CI102.md
 [NOX101]: docs/rules/NOX101.md
+[PKG101]: docs/rules/PKG101.md
+[PKG102]: docs/rules/PKG102.md
 [DOC102]: docs/rules/DOC102.md
 [REL101]: docs/rules/REL101.md
 [REL102]: docs/rules/REL102.md

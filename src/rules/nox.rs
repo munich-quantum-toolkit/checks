@@ -15,10 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule};
+use super::{Check, Fix, Project, Rule};
 use crate::diagnostic::{Finding, Span};
 use anyhow::{Result, ensure};
-use std::collections::BTreeSet;
 use std::ops::Range;
 use tree_sitter::Node;
 
@@ -30,14 +29,6 @@ pub const RULE: Rule = Rule {
     fix: Fix::None,
     check: Check::Nox(check),
 };
-
-fn canonical(name: &str) -> String {
-    name.split(['-', '_', '.'])
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join("-")
-        .to_ascii_lowercase()
-}
 
 fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usize>)>> {
     let args = call.child_by_field_name("arguments")?;
@@ -90,22 +81,13 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
     Some(groups)
 }
 
-fn check(source: &str, project: &str, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
+fn check(source: &str, project: &Project, skipped: &mut Vec<String>) -> Result<Vec<Finding>> {
     let mut parser = tree_sitter::Parser::new();
     parser.set_language(&tree_sitter_python::LANGUAGE.into())?;
     let tree = parser
         .parse(source, None)
         .ok_or_else(|| anyhow::anyhow!("Python parser interrupted"))?;
     ensure!(!tree.root_node().has_error(), "Cannot parse noxfile.py");
-    let toml = toml_edit::Document::parse(project)?;
-    let table = toml
-        .as_table()
-        .get("dependency-groups")
-        .and_then(|v| v.as_table());
-    let keys = table
-        .into_iter()
-        .flat_map(|t| t.iter().map(|(k, _)| canonical(k)))
-        .collect::<BTreeSet<_>>();
     let mut findings = Vec::new();
     let mut cursor = tree.walk();
     loop {
@@ -117,18 +99,14 @@ fn check(source: &str, project: &str, skipped: &mut Vec<String>) -> Result<Vec<F
         {
             if let Some(groups) = requested(call, source) {
                 for (name, range) in groups {
-                    if !keys.contains(&canonical(name)) {
+                    if !project.has_group(name) {
                         findings.push(Finding {
                             code: RULE.code,
                             severity: Default::default(),
                             help: "Correct the request or declare the group in pyproject.toml"
                                 .into(),
                             primary: Span::new("noxfile.py", source, range),
-                            related: toml
-                                .as_table()
-                                .key("dependency-groups")
-                                .and_then(|k| k.span())
-                                .map(|r| Span::new("pyproject.toml", project, r)),
+                            related: project.group_table(),
                             message: format!("Nox requests undeclared dependency group `{name}`"),
                             replacement: None,
                         });

@@ -5,6 +5,10 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `PKG`, `--fix` now aligns literal dependency group references in
+`pyproject.toml` with their declarations. Ignore `PKG102` to allow alternative
+spellings. ([#10]) ([**@burgholzer**])
+
 With `ALL` or `REL` selected, `--fix` now sorts PR and contributor reference
 definitions in `CHANGELOG.md` and `UPGRADING.md`. To keep your existing order,
 ignore `REL102` and `REL103`. The arXiv migration still requires explicit
@@ -43,6 +47,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#10]: https://github.com/munich-quantum-toolkit/checks/pull/10
 [#9]: https://github.com/munich-quantum-toolkit/checks/pull/9
 [#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
 [#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
