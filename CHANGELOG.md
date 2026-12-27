@@ -48,6 +48,11 @@ a release and select individual rule codes to control adoption.
 - ✨ Select every rule with `select = ["ALL"]` or `--select ALL`. Repository and
   per-file ignores still apply. ([#7]) ([**@burgholzer**])
 
+### Changed
+
+- ✨ Extend [NOX101] to the minimums, Qiskit, docs and stubs sessions and
+  `mqt.nox.utils.install`. ([**@burgholzer**])
+
 ## [0.0.1]
 
 _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._

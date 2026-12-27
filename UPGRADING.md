@@ -5,6 +5,11 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+The default `NOX101` check now covers more MQT Nox 1.1 helpers. If a new
+diagnostic appears, check the
+[groups required by that helper](docs/rules/NOX101.md) before changing
+`pyproject.toml`. ([**@burgholzer**])
+
 With `ALL` or `PKG`, `--fix` now aligns literal dependency group references in
 `pyproject.toml` with their declarations. Ignore `PKG102` to allow alternative
 spellings. ([#10]) ([**@burgholzer**])
