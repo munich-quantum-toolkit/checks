@@ -26,14 +26,16 @@ uv run --locked --only-dev prek run --all-files
 4. Exercise edge cases with `cargo test --test cli`. Test unrelated content,
    already-correct inputs and repeated fixes. Use a diagnostic alone whenever
    the intended repair is ambiguous.
-5. Inspect the impact report and summarize meaningful behavior changes in
-   [the changelog](../CHANGELOG.md). Preserve rule codes across releases.
+5. Inspect the impact report. Add an entry under **New rules** in
+   [the changelog](../CHANGELOG.md) using the existing format. Include the
+   author and add the PR reference once assigned. Preserve rule codes across
+   releases.
 
 ## Compare real repositories
 
-The pinned corpus contains public MQT and Munich Quantum Software projects.
-Fetching is separate from analysis. Place the corpus outside your working tree.
-Only fetch into an empty directory you control. No project code needs to run.
+The pinned corpus contains public MQT and MQSC projects. Fetching is separate
+from analysis. Place the corpus outside your working tree. Only fetch into an
+empty directory you control. No project code needs to run.
 
 ```sh
 uv run scripts/impact.py ../checks-corpus --fetch

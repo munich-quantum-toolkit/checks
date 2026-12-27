@@ -78,3 +78,28 @@ fn rule_pages_match_the_executable() {
         }
     }
 }
+
+#[test]
+fn each_rule_has_one_attributed_changelog_entry() {
+    let changelog = include_str!("../CHANGELOG.md");
+    for rule in RULES {
+        let policy = match rule.fix {
+            Fix::None => "Diagnostic only",
+            Fix::Migration => "Opt-in migration",
+        };
+        let prefix = format!("**[{}]** · `{}` · {policy}", rule.code, rule.name);
+        let entries = changelog
+            .split("\n### New rules\n")
+            .skip(1)
+            .flat_map(|section| section.split("\n#").next().unwrap().split("\n- "))
+            .filter(|entry| entry.starts_with(&prefix))
+            .collect::<Vec<_>>();
+        assert_eq!(entries.len(), 1, "{prefix}");
+        assert!(
+            entries[0].contains("([**@"),
+            "Missing author for {}",
+            rule.code
+        );
+        assert!(changelog.contains(&format!("[{0}]: docs/rules/{0}.md", rule.code)));
+    }
+}

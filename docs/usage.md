@@ -22,11 +22,11 @@ environment directories.
 
 ## Configuration
 
-For MQT and Munich Quantum Software projects, start with `ALL` and list the
-exceptions. This requires a
-[newer build than 0.0.1](../UPGRADING.md#unreleased). New rules then take effect
-when you upgrade. For example, a project with its own Nox conventions and
-archived citations could use this `pyproject.toml` configuration.
+For MQT and MQSC projects, start with `ALL` and list the exceptions. This
+requires a [newer build than 0.0.1](../UPGRADING.md#unreleased). New rules then
+take effect when you upgrade. For example, a project with its own Nox
+conventions and archived citations could use this `pyproject.toml`
+configuration.
 
 ```toml
 [tool.mqt-checks]
