@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[MLIR101]** · `redundant-parse-verification` · Opt-in migration\
+  Remove immediate repeat verification of successfully parsed MLIR modules in
+  C++ tests. ([#17]) ([**@burgholzer**])
 - **[CPP101]** · `unscoped-nolint` · Diagnostic only\
   Flag blanket clang-tidy suppressions without guessing the intended check.
   ([#16]) ([**@burgholzer**])
@@ -98,6 +101,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#17]: https://github.com/munich-quantum-toolkit/checks/pull/17
 [#16]: https://github.com/munich-quantum-toolkit/checks/pull/16
 [#15]: https://github.com/munich-quantum-toolkit/checks/pull/15
 [#14]: https://github.com/munich-quantum-toolkit/checks/pull/14
@@ -125,6 +129,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP101]: docs/rules/CPP101.md
 [CPP102]: docs/rules/CPP102.md
 [CPP103]: docs/rules/CPP103.md
+[MLIR101]: docs/rules/MLIR101.md
 [NOX101]: docs/rules/NOX101.md
 [NOX102]: docs/rules/NOX102.md
 [NOX103]: docs/rules/NOX103.md

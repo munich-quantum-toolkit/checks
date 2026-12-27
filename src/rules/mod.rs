@@ -22,6 +22,7 @@ pub use cmake::{Dependencies, PATH as DEPENDENCIES};
 mod cpp;
 pub use cpp::CppFile;
 mod docs;
+mod mlir;
 mod nox;
 pub use nox::NoxFile;
 mod package;
@@ -43,6 +44,7 @@ pub const RULES: &[Rule] = &[
     cpp::DOC_COMMENT,
     docs::WAIVER,
     docs::RULE,
+    mlir::VERIFY,
     nox::RULE,
     nox::DEPENDENCY,
     nox::SPELLING,
@@ -113,7 +115,10 @@ pub enum Check {
         configs: &'static [&'static str],
         run: WorkflowCheck,
     },
-    Cpp(fn(&CppFile) -> Vec<Finding>),
+    Cpp {
+        applies: fn(&str) -> bool,
+        run: fn(&CppFile) -> Vec<Finding>,
+    },
     Cmake(fn(&Dependencies) -> Vec<Finding>),
     Release(fn(&str, &str, &pulldown_cmark::RefDefs) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),

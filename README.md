@@ -65,6 +65,7 @@ page includes a failing example and a correction.
 - [CPP101 · Unscoped clang-tidy suppression](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP101.md)
 - [CPP102 · Whitespace before a clang-tidy check list](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP102.md)
 - [CPP103 · Suppression in a documentation comment](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP103.md)
+- [MLIR101 · Redundant verification after MLIR parsing](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/MLIR101.md)
 - [NOX101 · Missing dependency group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX101.md)
 - [NOX102 · Missing mqt-nox dependency](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX102.md)
 - [NOX103 · Nox group spelling](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX103.md)

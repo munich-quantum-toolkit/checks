@@ -42,7 +42,7 @@ fn rule_pages_match_the_executable() {
         let language = match rule.check {
             Check::Workflow { .. } => "yaml",
             Check::Cmake(_) => "cmake",
-            Check::Cpp(_) => "cpp",
+            Check::Cpp { .. } => "cpp",
             Check::Markdown(_) | Check::Release(_) => "markdown",
             Check::Nox(_) | Check::Script(_) => "python",
             Check::Project(_) | Check::RstPolicy(_) => "toml",
@@ -62,7 +62,13 @@ fn rule_pages_match_the_executable() {
                 assert!(skipped.is_empty());
                 result
             }
-            Check::Cpp(run) => run(&CppFile::parse("src/example.cpp", input).unwrap()),
+            Check::Cpp { applies, run } => {
+                if applies(input) {
+                    run(&CppFile::parse("src/example.cpp", input).unwrap())
+                } else {
+                    vec![]
+                }
+            }
             Check::Cmake(run) => {
                 let mut skipped = vec![];
                 let result = run(&Dependencies::parse(input, &mut skipped).unwrap());
