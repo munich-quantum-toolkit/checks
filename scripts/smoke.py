@@ -53,7 +53,7 @@ def main(directory: Path) -> None:
         fixes = {r["code"]: r["fix"] for r in rules}
         assert fixes["CI101"] == fixes["CI102"] == fixes["CI103"] == "none"
         assert fixes["CMAKE101"] == "none"
-        assert fixes["CMAKE102"] == "migration"
+        assert fixes["CMAKE102"] == fixes["MLIR101"] == "migration"
         assert fixes["CPP101"] == "none"
         assert fixes["CPP102"] == fixes["CPP103"] == "safe"
         assert fixes["NOX101"] == fixes["NOX102"] == fixes["REL101"] == "none"

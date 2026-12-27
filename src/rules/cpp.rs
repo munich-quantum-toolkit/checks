@@ -21,16 +21,23 @@ use anyhow::{Context, Result};
 use regex::Regex;
 use std::{ops::Range, path::Path, sync::LazyLock};
 
+const fn suppression(run: fn(&CppFile) -> Vec<Finding>) -> Check {
+    Check::Cpp {
+        applies: |source| source.contains("NOLINT"),
+        run,
+    }
+}
+
 pub const BLANKET: Rule = Rule {
     code: "CPP101",
     name: "unscoped-nolint",
     explanation: include_str!("../../docs/rules/CPP101.md"),
     default: false,
     fix: Fix::None,
-    check: Check::Cpp(|file| {
+    check: suppression(|file| {
         file.findings(
             BLANKET.code,
-            &file.blanket,
+            &file.comments.blanket,
             "This suppression silences every clang-tidy check",
             "Name the specific checks or remove the suppression",
             None,
@@ -44,10 +51,10 @@ pub const SPACING: Rule = Rule {
     explanation: include_str!("../../docs/rules/CPP102.md"),
     default: false,
     fix: Fix::Safe,
-    check: Check::Cpp(|file| {
+    check: suppression(|file| {
         file.findings(
             SPACING.code,
-            &file.spacing,
+            &file.comments.spacing,
             "Whitespace makes clang-tidy ignore this check list",
             "Attach the list directly to the suppression",
             Some(""),
@@ -61,10 +68,10 @@ pub const DOC_COMMENT: Rule = Rule {
     explanation: include_str!("../../docs/rules/CPP103.md"),
     default: false,
     fix: Fix::Safe,
-    check: Check::Cpp(|file| {
+    check: suppression(|file| {
         file.findings(
             DOC_COMMENT.code,
-            &file.doc,
+            &file.comments.doc,
             "A clang-tidy suppression uses a documentation comment",
             "Use an ordinary line comment for the suppression",
             Some("//"),
@@ -73,11 +80,10 @@ pub const DOC_COMMENT: Rule = Rule {
 };
 
 pub struct CppFile<'a> {
-    path: &'a str,
-    source: &'a str,
-    blanket: Vec<Range<usize>>,
-    spacing: Vec<Range<usize>>,
-    doc: Vec<Range<usize>>,
+    pub(super) path: &'a str,
+    pub(super) source: &'a str,
+    pub(super) tree: tree_sitter::Tree,
+    comments: Suppressions,
 }
 
 impl<'a> CppFile<'a> {
@@ -102,30 +108,61 @@ impl<'a> CppFile<'a> {
             .any(|s| SKIP.contains(&s))
     }
 
+    pub(crate) fn generated(source: &str) -> bool {
+        source.lines().take(12).any(|line| {
+            line.contains("@generated") || line.to_ascii_uppercase().contains("DO NOT EDIT")
+        })
+    }
+
     pub fn parse(path: &'a str, source: &'a str) -> Result<Self> {
-        let mut file = Self {
-            path,
-            source,
-            blanket: vec![],
-            spacing: vec![],
-            doc: vec![],
-        };
-        if !source.contains("NOLINT")
-            || source.lines().take(12).any(|line| {
-                line.contains("@generated") || line.to_ascii_uppercase().contains("DO NOT EDIT")
-            })
-        {
-            return Ok(file);
-        }
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_cpp::LANGUAGE.into())?;
         let tree = parser.parse(source, None).context("Failed to parse C++")?;
-        for node in nodes(&tree).filter(|node| node.kind() == "comment") {
-            file.comment(node.start_byte(), &source[node.byte_range()]);
+        let mut comments = Suppressions::default();
+        if source.contains("NOLINT") {
+            for node in nodes(&tree).filter(|node| node.kind() == "comment") {
+                comments.comment(node.start_byte(), &source[node.byte_range()]);
+            }
         }
-        Ok(file)
+        Ok(Self {
+            path,
+            source,
+            tree,
+            comments,
+        })
     }
 
+    fn findings(
+        &self,
+        code: &'static str,
+        ranges: &[Range<usize>],
+        message: &str,
+        help: &str,
+        replacement: Option<&str>,
+    ) -> Vec<Finding> {
+        ranges
+            .iter()
+            .map(|bytes| Finding {
+                code,
+                severity: Default::default(),
+                primary: Span::new(self.path, self.source, bytes.clone()),
+                related: None,
+                message: message.into(),
+                help: help.into(),
+                replacement: replacement.map(str::to_owned),
+            })
+            .collect()
+    }
+}
+
+#[derive(Default)]
+struct Suppressions {
+    blanket: Vec<Range<usize>>,
+    spacing: Vec<Range<usize>>,
+    doc: Vec<Range<usize>>,
+}
+
+impl Suppressions {
     fn comment(&mut self, start: usize, text: &str) {
         static DIRECTIVE: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(concat!(
@@ -170,27 +207,5 @@ impl<'a> CppFile<'a> {
             self.blanket
                 .push(start + keyword.start()..start + keyword.end());
         }
-    }
-
-    fn findings(
-        &self,
-        code: &'static str,
-        ranges: &[Range<usize>],
-        message: &str,
-        help: &str,
-        replacement: Option<&str>,
-    ) -> Vec<Finding> {
-        ranges
-            .iter()
-            .map(|bytes| Finding {
-                code,
-                severity: Default::default(),
-                primary: Span::new(self.path, self.source, bytes.clone()),
-                related: None,
-                message: message.into(),
-                help: help.into(),
-                replacement: replacement.map(str::to_owned),
-            })
-            .collect()
     }
 }

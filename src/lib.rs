@@ -128,7 +128,7 @@ impl Plan {
         let wants_cpp = settings
             .rules
             .iter()
-            .any(|r| matches!(r.check, Check::Cpp(_)));
+            .any(|r| matches!(r.check, Check::Cpp { .. }));
         let mut add_source = |path: &Path| {
             if wants_docs && path.extension().is_some_and(|s| s == "md") {
                 markdown.insert(relative(path)?);
@@ -205,7 +205,7 @@ impl Plan {
                 Check::Workflow { configs, .. } if scan_all(configs) => &discovered,
                 Check::Workflow { .. } => &workflows,
                 Check::Markdown(_) => &markdown,
-                Check::Cpp(_) => &cpp,
+                Check::Cpp { .. } => &cpp,
                 Check::Release(_) => &releases,
                 Check::RstPolicy(_) => {
                     let path = "pyproject.toml";
@@ -326,11 +326,7 @@ impl Plan {
                 .any(|r| matches!(r.check, Check::Workflow { .. }))
                 .then(|| Workflow::parse(source).with_context(|| path.clone()))
                 .transpose()?;
-            let cpp = rules
-                .iter()
-                .any(|r| matches!(r.check, Check::Cpp(_)))
-                .then(|| CppFile::parse(path, source))
-                .transpose()?;
+            let mut cpp = None;
             for rule in rules {
                 let mut found = match rule.check {
                     Check::Workflow { run, .. } => run(
@@ -339,7 +335,16 @@ impl Plan {
                         &inputs,
                         &mut report.skipped,
                     )?,
-                    Check::Cpp(check) => check(cpp.as_ref().unwrap()),
+                    Check::Cpp { applies, run } => {
+                        if !applies(source) || (cpp.is_none() && CppFile::generated(source)) {
+                            continue;
+                        }
+                        let file = match &cpp {
+                            Some(file) => file,
+                            None => cpp.insert(CppFile::parse(path, source)?),
+                        };
+                        run(file)
+                    }
                     Check::Cmake(check) => check(dependencies.as_ref().unwrap()),
                     Check::Markdown(check) => check(path, source),
                     Check::Release(check) => {
