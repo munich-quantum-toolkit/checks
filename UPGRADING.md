@@ -8,7 +8,7 @@ of changes, see the [changelog].
 With `ALL` or `REL` selected, `--fix` now sorts PR and contributor reference
 definitions in `CHANGELOG.md` and `UPGRADING.md`. To keep your existing order,
 ignore `REL102` and `REL103`. The arXiv migration still requires explicit
-approval. ([**@burgholzer**])
+approval. ([#9]) ([**@burgholzer**])
 
 Upgrade the executable and the hook together before enabling `ALL`, `CI101` or
 `CI102`. Version 0.0.1 rejects these selectors. The default selection remains
@@ -43,6 +43,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#9]: https://github.com/munich-quantum-toolkit/checks/pull/9
 [#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
 [#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
 

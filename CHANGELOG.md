@@ -13,13 +13,13 @@ a release and select individual rule codes to control adoption.
 ### New rules
 
 - **[REL101]** · `mismatched-pr-link` · Diagnostic only\
-  Flag PR labels that disagree with the linked GitHub pull request.
+  Flag PR labels that disagree with the linked GitHub pull request. ([#9])
   ([**@burgholzer**])
 - **[REL102]** · `pr-link-order` · Safe fix\
-  Sort PR link definitions by descending number. ([**@burgholzer**])
+  Sort PR link definitions by descending number. ([#9]) ([**@burgholzer**])
 - **[REL103]** · `contributor-link-order` · Safe fix\
   Sort contributor definitions by GitHub login without changing visible credits.
-  ([**@burgholzer**])
+  ([#9]) ([**@burgholzer**])
 - **[CI102]** · `outdated-mqt-workflows` · Diagnostic only\
   Report calls to reusable MQT workflows older than v3.1.0, the first release
   that enables `ty` by default. ([#7]) ([**@burgholzer**])
@@ -60,6 +60,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#9]: https://github.com/munich-quantum-toolkit/checks/pull/9
 [#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
 [#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
 
