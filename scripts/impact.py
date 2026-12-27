@@ -51,6 +51,7 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         "*.md",
         "/docs/**/*.rst",
         "/doc/**/*.rst",
+        "/cmake/ExternalDependencies.cmake",
         "/noxfile.py",
         "/pyproject.toml",
         "/.github/workflows/*.yml",

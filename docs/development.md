@@ -4,8 +4,9 @@ MQT Checks is developed by [MQSC](https://mq.sc) with coding agents. Maintainers
 decide which conventions to adopt, review diffs and authorize publication. See
 the [AI usage guidelines](ai_usage.md).
 
-Use Rust 1.98 or newer, a C compiler for the Python grammar and uv. Start with a
-failing example. Cargo tests run offline once the dependencies are cached.
+Use Rust 1.98 or newer, a C compiler for the Python and CMake grammars and uv.
+Start with a failing example. Cargo tests run offline once the dependencies are
+cached.
 
 ```sh
 cargo test --locked
@@ -48,8 +49,9 @@ report and a patch for each project in `target/impact`. Add
 `--baseline /path/to/previous/mqt-checks` to compare diagnostics and proposed
 edits with another executable. The pinned inputs cover Markdown,
 reStructuredText pages under `docs/` and `doc/`, root Nox and TOML files, GitHub
-workflows and hook configurations. When adding an input type, extend the sparse
-checkout and fetch into a fresh directory.
+workflows, hook configurations and `cmake/ExternalDependencies.cmake`. When
+adding an input type, extend the sparse checkout and fetch into a fresh
+directory.
 
 Pull requests that trigger the native matrix include an `impact` artifact. Open
 `changes.txt` to compare the candidate against the PR base.

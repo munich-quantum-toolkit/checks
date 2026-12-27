@@ -18,6 +18,11 @@ either `noxfile.py` or `pyproject.toml` checks both files.
 [NOX103](rules/NOX103.md) fixes the spelling of explicit group references.
 Python is parsed without executing it.
 
+[CMAKE101](rules/CMAKE101.md) checks that the default fetch in
+`cmake/ExternalDependencies.cmake` meets its minimum version.
+[CMAKE102](rules/CMAKE102.md) detects a stale version declaration. After
+verifying the pin, opt in with `--fix --allow-migration CMAKE102`.
+
 [DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
 pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
 [CI101](rules/CI101.md) checks that the MQT Python lint workflow can select a

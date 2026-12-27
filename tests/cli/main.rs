@@ -17,6 +17,8 @@
 
 use std::{fs, path::Path, process::Command};
 
+mod cmake;
+
 fn check(root: &Path, args: &[&str], status: i32) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_mqt-checks"))
         .current_dir(root)

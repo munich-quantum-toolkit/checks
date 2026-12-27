@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Project, Rule};
+use super::{Check, Fix, Project, Rule, nodes};
 use crate::diagnostic::{Finding, Span};
 use anyhow::{Context, Result, ensure};
 use std::ops::Range;
@@ -115,26 +115,6 @@ impl<'a> NoxFile<'a> {
         ensure!(!tree.root_node().has_error(), "Cannot parse noxfile.py");
         Ok(Self { source, tree })
     }
-}
-
-fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = Node<'_>> {
-    let mut cursor = tree.walk();
-    let mut done = false;
-    std::iter::from_fn(move || {
-        if done {
-            return None;
-        }
-        let current = cursor.node();
-        if !cursor.goto_first_child() {
-            while !cursor.goto_next_sibling() {
-                if !cursor.goto_parent() {
-                    done = true;
-                    break;
-                }
-            }
-        }
-        Some(current)
-    })
 }
 
 fn check(

@@ -23,7 +23,7 @@ pub mod rules;
 use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::Report;
-use rules::{Analysis, Check, Project, Rule, Workflow};
+use rules::{Analysis, Check, DEPENDENCIES, Dependencies, Project, Rule, Workflow};
 use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -131,7 +131,7 @@ impl Plan {
                     }
                 }
             }
-            if !name.contains('/') || name == WORKFLOWS {
+            if !name.contains('/') || matches!(name.as_str(), WORKFLOWS | DEPENDENCIES) {
                 requested.insert(name.clone());
             } else if workflow(Path::new(&name)) {
                 workflows.insert(name.clone());
@@ -201,8 +201,15 @@ impl Plan {
                     }
                     continue;
                 }
-                Check::Project(_) | Check::Nox(_) | Check::Script(_) => {
+                Check::Project(_) | Check::Nox(_) | Check::Script(_) | Check::Cmake(_) => {
                     let path = match rule.check {
+                        Check::Cmake(_)
+                            if root
+                                || requested.contains("cmake")
+                                || requested.contains(DEPENDENCIES) =>
+                        {
+                            DEPENDENCIES
+                        }
                         Check::Project(_) if project => "pyproject.toml",
                         Check::Nox(_) if project => "noxfile.py",
                         Check::Nox(_) | Check::Script(_)
@@ -292,6 +299,10 @@ impl Plan {
             })
             .then(|| Project::parse(&files["pyproject.toml"]))
             .transpose()?;
+        let dependencies = files
+            .get(DEPENDENCIES)
+            .map(|s| Dependencies::parse(s, &mut report.skipped))
+            .transpose()?;
         let inputs = Analysis::new(files);
         let mut parsed = BTreeMap::new();
         let mut workflows = BTreeMap::new();
@@ -307,6 +318,7 @@ impl Plan {
                     };
                     run(workflow, path, &inputs, &mut report.skipped)?
                 }
+                Check::Cmake(check) => check(dependencies.as_ref().unwrap()),
                 Check::Markdown(check) => check(path, source),
                 Check::Release(check) => {
                     let parser = parsed

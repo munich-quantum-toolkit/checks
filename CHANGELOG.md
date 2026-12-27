@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CMAKE101]** · `fetch-below-minimum` · Diagnostic only\
+  Report a CMake dependency whose default fetch falls below its declared
+  minimum. ([#15]) ([**@burgholzer**])
+- **[CMAKE102]** · `stale-fetch-version` · Opt-in migration\
+  Align a separate version declaration with the fetched release after review.
+  ([#15]) ([**@burgholzer**])
 - **[NOX103]** · `nox-group-spelling` · Safe fix\
   Align literal Nox group names with their unique declarations in
   `pyproject.toml`. ([#14]) ([**@burgholzer**])
@@ -83,6 +89,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#15]: https://github.com/munich-quantum-toolkit/checks/pull/15
 [#14]: https://github.com/munich-quantum-toolkit/checks/pull/14
 [#13]: https://github.com/munich-quantum-toolkit/checks/pull/13
 [#12]: https://github.com/munich-quantum-toolkit/checks/pull/12
@@ -103,6 +110,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI101]: docs/rules/CI101.md
 [CI102]: docs/rules/CI102.md
 [CI103]: docs/rules/CI103.md
+[CMAKE101]: docs/rules/CMAKE101.md
+[CMAKE102]: docs/rules/CMAKE102.md
 [NOX101]: docs/rules/NOX101.md
 [NOX102]: docs/rules/NOX102.md
 [NOX103]: docs/rules/NOX103.md
