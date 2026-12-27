@@ -107,6 +107,18 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         run(runner, "run", "mqt-checks", "--files", header_file.name, status=1)
         assert header_file.read_text(encoding="utf-8") == "// NOLINTNEXTLINE(misc-include-cleaner)\n"
 
+        (root / "pyproject.toml").write_text(
+            '[tool.repo-review.ignore]\nGH200 = "We use Renovate"\n[tool.mqt-checks.severity]\nREV101 = "error"\n',
+            encoding="utf-8",
+        )
+        (root / "package.json").write_text("{}\n", encoding="utf-8")
+        run("git", "add", "--", "pyproject.toml", "package.json")
+        output = run(runner, "run", "mqt-checks", "--files", "package.json", status=1)
+        assert "REV101" in output, output
+        (root / ".renovaterc.json5").write_text("{}\n", encoding="utf-8")
+        run("git", "add", "--", ".renovaterc.json5")
+        run(runner, "run", "mqt-checks", "--files", "package.json")
+
         # The consumer has only mqt-checks, while the workflow also requests ty.
         workflow = Path(".github/workflows/ci.yml")
         (root / workflow.parent).mkdir(parents=True)

@@ -30,6 +30,7 @@ pub use nox::NoxFile;
 mod package;
 pub use package::Project;
 mod release;
+mod review;
 
 use crate::diagnostic::Finding;
 use anyhow::Result;
@@ -59,6 +60,8 @@ pub const RULES: &[Rule] = &[
     release::TARGET,
     release::PULL_REQUESTS,
     release::CONTRIBUTORS,
+    review::RENOVATE,
+    review::TYPOS,
 ];
 
 #[derive(Serialize)]
@@ -92,6 +95,7 @@ impl Finding {
 pub struct Analysis<'a> {
     pub files: &'a crate::Sources,
     nox: std::cell::OnceCell<NoxFile<'a>>,
+    hooks: std::cell::OnceCell<ci::Hooks>,
 }
 
 impl<'a> Analysis<'a> {
@@ -99,6 +103,7 @@ impl<'a> Analysis<'a> {
         Self {
             files,
             nox: Default::default(),
+            hooks: Default::default(),
         }
     }
 
@@ -120,6 +125,10 @@ pub enum Check {
     Workflow {
         configs: &'static [&'static str],
         run: WorkflowCheck,
+    },
+    Review {
+        configs: &'static [&'static str],
+        run: fn(&Project, &Analysis) -> Result<Vec<Finding>>,
     },
     Cpp {
         applies: fn(&str) -> bool,

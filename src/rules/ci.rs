@@ -86,7 +86,7 @@ struct Inputs {
 }
 
 #[derive(Deserialize)]
-struct Config {
+pub(super) struct Hooks {
     repos: Vec<Repo>,
 }
 
@@ -101,23 +101,46 @@ struct Hook {
     alias: Option<String>,
 }
 
-fn has_ty(path: &str, source: &str) -> Result<bool> {
-    let config: Config = match path {
-        "prek.toml" => toml::from_str(source)?,
-        "pyproject.toml" => {
-            let project: toml::Table = toml::from_str(source)?;
-            let Some(prek) = project.get("tool").and_then(|tool| tool.get("prek")) else {
-                return Ok(false);
-            };
-            prek.clone().try_into()?
-        }
-        _ => serde_saphyr::from_str(source)?,
-    };
-    Ok(config
-        .repos
-        .iter()
-        .flat_map(|repo| &repo.hooks)
-        .any(|hook| hook.id == "ty" || hook.alias.as_deref() == Some("ty")))
+impl Hooks {
+    fn parse(path: &str, source: &str) -> Result<Self> {
+        Ok(match path {
+            "prek.toml" => toml::from_str(source)?,
+            "pyproject.toml" => {
+                let project: toml::Table = toml::from_str(source)?;
+                let Some(prek) = project.get("tool").and_then(|tool| tool.get("prek")) else {
+                    return Ok(Self { repos: vec![] });
+                };
+                prek.clone().try_into()?
+            }
+            _ => serde_saphyr::from_str(source)?,
+        })
+    }
+}
+
+impl Analysis<'_> {
+    pub(super) fn hook_config(&self) -> Option<&'static str> {
+        HOOK_CONFIGS
+            .into_iter()
+            .find(|name| self.files.contains_key(*name))
+    }
+
+    pub(super) fn has_hook(&self, selector: &str) -> Result<bool> {
+        let Some(path) = self.hook_config() else {
+            return Ok(false);
+        };
+        let config = match self.hooks.get() {
+            Some(config) => config,
+            None => {
+                let config = Hooks::parse(path, &self.files[path]).with_context(|| path)?;
+                self.hooks.get_or_init(|| config)
+            }
+        };
+        Ok(config
+            .repos
+            .iter()
+            .flat_map(|repo| &repo.hooks)
+            .any(|hook| hook.id == selector || hook.alias.as_deref() == Some(selector)))
+    }
 }
 
 impl Workflow {
@@ -180,15 +203,10 @@ fn check_ty(
     if calls.is_empty() {
         return Ok(vec![]);
     }
-    let config = HOOK_CONFIGS
-        .into_iter()
-        .find(|name| files.contains_key(*name));
-    if let Some(name) = config
-        && has_ty(name, &files[name]).with_context(|| name)?
-    {
+    if inputs.has_hook("ty")? {
         return Ok(vec![]);
     }
-    let name = config.unwrap_or(".pre-commit-config.yaml");
+    let name = inputs.hook_config().unwrap_or(".pre-commit-config.yaml");
     let mut findings = Vec::new();
     for (job, uses) in calls {
         findings.push(Finding {

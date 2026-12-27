@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[REV101]** · `missing-renovate-config` · Diagnostic only\
+  Warn when a repo-review waiver names Renovate but the project has no local
+  configuration. ([**@burgholzer**])
+- **[REV102]** · `missing-typos-hook` · Diagnostic only\
+  Warn when a repo-review waiver names typos but no root hook has that ID or
+  alias. ([**@burgholzer**])
 - **[BIND101]** · `missing-nanobind` · Opt-in migration\
   Supply the stub generator through the build group using the declared nanobind
   requirement. ([#19]) ([**@burgholzer**])
@@ -158,3 +164,5 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [REL101]: docs/rules/REL101.md
 [REL102]: docs/rules/REL102.md
 [REL103]: docs/rules/REL103.md
+[REV101]: docs/rules/REV101.md
+[REV102]: docs/rules/REV102.md

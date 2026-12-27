@@ -80,6 +80,8 @@ page includes a failing example and a correction.
 - [REL101 · Mismatched PR links](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL101.md)
 - [REL102 · PR link order](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL102.md)
 - [REL103 · Contributor link order](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL103.md)
+- [REV101 · Missing Renovate configuration](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REV101.md)
+- [REV102 · Missing typos hook](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REV102.md)
 
 See the
 [contributor guide](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/development.md)
