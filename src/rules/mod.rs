@@ -19,6 +19,8 @@ mod ci;
 pub use ci::Workflow;
 mod cmake;
 pub use cmake::{Dependencies, PATH as DEPENDENCIES};
+mod cpp;
+pub use cpp::CppFile;
 mod docs;
 mod nox;
 pub use nox::NoxFile;
@@ -36,6 +38,9 @@ pub const RULES: &[Rule] = &[
     ci::STUBS,
     cmake::MINIMUM,
     cmake::VERSION,
+    cpp::BLANKET,
+    cpp::SPACING,
+    cpp::DOC_COMMENT,
     docs::WAIVER,
     docs::RULE,
     nox::RULE,
@@ -108,6 +113,7 @@ pub enum Check {
         configs: &'static [&'static str],
         run: WorkflowCheck,
     },
+    Cpp(fn(&CppFile) -> Vec<Finding>),
     Cmake(fn(&Dependencies) -> Vec<Finding>),
     Release(fn(&str, &str, &pulldown_cmark::RefDefs) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),

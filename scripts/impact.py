@@ -49,6 +49,7 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         ".gitignore",
         ".gitattributes",
         "*.md",
+        *(f"*.{ext}" for ext in ("c", "h", "cc", "hh", "cpp", "hpp", "cxx", "hxx", "cu", "cuh", "inc")),
         "/docs/**/*.rst",
         "/doc/**/*.rst",
         "/cmake/ExternalDependencies.cmake",

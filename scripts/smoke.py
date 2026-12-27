@@ -54,6 +54,8 @@ def main(directory: Path) -> None:
         assert fixes["CI101"] == fixes["CI102"] == fixes["CI103"] == "none"
         assert fixes["CMAKE101"] == "none"
         assert fixes["CMAKE102"] == "migration"
+        assert fixes["CPP101"] == "none"
+        assert fixes["CPP102"] == fixes["CPP103"] == "safe"
         assert fixes["NOX101"] == fixes["NOX102"] == fixes["REL101"] == "none"
         assert fixes["REL102"] == fixes["REL103"] == "safe"
         assert fixes["PKG101"] == "none"

@@ -15,7 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use mqt_checks::rules::{Analysis, Check, Dependencies, Fix, NoxFile, Project, RULES, Workflow};
+use mqt_checks::rules::{
+    Analysis, Check, CppFile, Dependencies, Fix, NoxFile, Project, RULES, Workflow,
+};
 use std::collections::BTreeSet;
 
 fn example<'a>(page: &'a str, language: &str) -> &'a str {
@@ -40,6 +42,7 @@ fn rule_pages_match_the_executable() {
         let language = match rule.check {
             Check::Workflow { .. } => "yaml",
             Check::Cmake(_) => "cmake",
+            Check::Cpp(_) => "cpp",
             Check::Markdown(_) | Check::Release(_) => "markdown",
             Check::Nox(_) | Check::Script(_) => "python",
             Check::Project(_) | Check::RstPolicy(_) => "toml",
@@ -59,6 +62,7 @@ fn rule_pages_match_the_executable() {
                 assert!(skipped.is_empty());
                 result
             }
+            Check::Cpp(run) => run(&CppFile::parse("src/example.cpp", input).unwrap()),
             Check::Cmake(run) => {
                 let mut skipped = vec![];
                 let result = run(&Dependencies::parse(input, &mut skipped).unwrap());

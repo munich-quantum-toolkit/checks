@@ -5,6 +5,11 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `CPP`, `--fix` now corrects spacing in clang-tidy suppressions and
+changes leading suppression comments from `///` to `//`. Run clang-tidy again to
+review warnings that a spaced list previously hid. Ignore `CPP102` or `CPP103`
+to opt out of either change. ([#16]) ([**@burgholzer**])
+
 With `ALL` or `NOX`, `--fix` now aligns explicit group names in `noxfile.py`
 with their declarations. Ignore `NOX103` to allow alternative spellings. ([#14])
 ([**@burgholzer**])
@@ -56,6 +61,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#16]: https://github.com/munich-quantum-toolkit/checks/pull/16
 [#14]: https://github.com/munich-quantum-toolkit/checks/pull/14
 [#10]: https://github.com/munich-quantum-toolkit/checks/pull/10
 [#9]: https://github.com/munich-quantum-toolkit/checks/pull/9

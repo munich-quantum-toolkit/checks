@@ -23,8 +23,8 @@ pub mod rules;
 use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::Report;
-use rules::{Analysis, Check, DEPENDENCIES, Dependencies, Project, Rule, Workflow};
-use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
+use rules::{Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Project, Rule, Workflow};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -58,11 +58,11 @@ fn relative(path: &Path) -> Result<String> {
     Ok(parts.join("/"))
 }
 
-fn discover(path: &Path, extension: &str, files: &mut BTreeSet<String>) -> Result<()> {
+fn discover(path: &Path, parents: bool, mut visit: impl FnMut(&Path) -> Result<()>) -> Result<()> {
     let walker = ignore::WalkBuilder::new(path)
         .hidden(false)
         .git_global(false)
-        .parents(extension == "rst")
+        .parents(parents)
         .filter_entry(|e| {
             !matches!(
                 e.file_name().to_str(),
@@ -72,13 +72,20 @@ fn discover(path: &Path, extension: &str, files: &mut BTreeSet<String>) -> Resul
         .build();
     for entry in walker {
         let entry = entry?;
-        if entry.file_type().is_some_and(|t| t.is_file())
-            && entry.path().extension().is_some_and(|s| s == extension)
-        {
-            files.insert(relative(entry.path())?);
+        if entry.file_type().is_some_and(|t| t.is_file()) {
+            visit(entry.path())?;
         }
     }
     Ok(())
+}
+
+fn discover_rst(path: &Path, files: &mut BTreeSet<String>) -> Result<()> {
+    discover(path, true, |file| {
+        if file.extension().is_some_and(|s| s == "rst") {
+            files.insert(relative(file)?);
+        }
+        Ok(())
+    })
 }
 
 fn rst_source(path: &str) -> bool {
@@ -97,15 +104,15 @@ fn rst_source(path: &str) -> bool {
 }
 
 pub struct Plan {
-    inputs: Vec<String>,
-    tasks: Vec<(&'static Rule, String)>,
+    // Supporting inputs have no primary checks of their own.
+    tasks: BTreeMap<String, Vec<&'static Rule>>,
 }
 
 impl Plan {
     pub fn new(settings: &Settings, paths: &[PathBuf]) -> Result<Self> {
-        let mut tasks = Vec::new();
-        let mut inputs = BTreeSet::new();
+        let mut tasks = BTreeMap::<String, Vec<&Rule>>::new();
         let mut markdown = BTreeSet::new();
+        let mut cpp = BTreeSet::new();
         let mut releases = BTreeSet::new();
         let mut rst = BTreeSet::new();
         let mut workflows = BTreeSet::new();
@@ -118,6 +125,18 @@ impl Plan {
             .rules
             .iter()
             .any(|r| matches!(r.check, Check::Markdown(_)));
+        let wants_cpp = settings
+            .rules
+            .iter()
+            .any(|r| matches!(r.check, Check::Cpp(_)));
+        let mut add_source = |path: &Path| {
+            if wants_docs && path.extension().is_some_and(|s| s == "md") {
+                markdown.insert(relative(path)?);
+            } else if wants_cpp && CppFile::supports(path) {
+                cpp.insert(relative(path)?);
+            }
+            Ok(())
+        };
         let wants_releases = settings
             .rules
             .iter()
@@ -138,18 +157,18 @@ impl Plan {
             }
             if wants_rst && rst_source(&name) && path.is_file() && !path.is_symlink() {
                 rst.insert(name);
-            } else if wants_docs && name.ends_with(".md") && !path.is_dir() {
-                markdown.insert(name);
-            } else if (wants_docs || wants_rst) && path.is_dir() {
-                if wants_docs {
-                    discover(path, "md", &mut markdown)?;
+            } else if (wants_docs || wants_cpp || wants_rst) && path.is_dir() {
+                if wants_docs || wants_cpp {
+                    discover(path, false, &mut add_source)?;
                 }
                 if wants_rst
                     && !path.is_symlink()
                     && matches!(name.split('/').next(), Some("docs" | "doc"))
                 {
-                    discover(path, "rst", &mut rst)?;
+                    discover_rst(path, &mut rst)?;
                 }
+            } else {
+                add_source(path)?;
             }
         }
         let root = requested.contains("") || requested.contains("mqt-checks.toml");
@@ -157,7 +176,7 @@ impl Plan {
         if wants_rst && project {
             for dir in [Path::new("docs"), Path::new("doc")] {
                 if dir.is_dir() && !dir.is_symlink() {
-                    discover(dir, "rst", &mut rst)?;
+                    discover_rst(dir, &mut rst)?;
                 }
             }
         }
@@ -186,6 +205,7 @@ impl Plan {
                 Check::Workflow { configs, .. } if scan_all(configs) => &discovered,
                 Check::Workflow { .. } => &workflows,
                 Check::Markdown(_) => &markdown,
+                Check::Cpp(_) => &cpp,
                 Check::Release(_) => &releases,
                 Check::RstPolicy(_) => {
                     let path = "pyproject.toml";
@@ -195,9 +215,8 @@ impl Plan {
                             .find(|f| rst_source(f) && settings.allows(rule, f))
                         && Path::new(path).try_exists()?
                     {
-                        inputs.insert(example.clone());
-                        inputs.insert(path.into());
-                        tasks.push((rule, path.into()));
+                        tasks.entry(example.clone()).or_default();
+                        tasks.entry(path.into()).or_default().push(rule);
                     }
                     continue;
                 }
@@ -220,37 +239,31 @@ impl Plan {
                         _ => continue,
                     };
                     if settings.allows(rule, path) && Path::new(path).try_exists()? {
-                        inputs.insert(path.into());
                         if matches!(rule.check, Check::Nox(_)) {
-                            inputs.insert("pyproject.toml".into());
+                            tasks.entry("pyproject.toml".into()).or_default();
                         }
-                        tasks.push((rule, path.into()));
+                        tasks.entry(path.into()).or_default().push(rule);
                     }
                     continue;
                 }
             };
-            let previous = tasks.len();
+            let mut active = false;
             for path in paths {
                 if settings.allows(rule, path) {
-                    inputs.insert(path.clone());
-                    tasks.push((rule, path.clone()));
+                    tasks.entry(path.clone()).or_default().push(rule);
+                    active = true;
                 }
             }
-            if tasks.len() != previous
-                && let Check::Workflow { configs, .. } = rule.check
-            {
+            if active && let Check::Workflow { configs, .. } = rule.check {
                 for &config in configs {
                     if Path::new(config).try_exists()? {
-                        inputs.insert(config.into());
+                        tasks.entry(config.into()).or_default();
                         break;
                     }
                 }
             }
         }
-        Ok(Self {
-            inputs: inputs.into_iter().collect(),
-            tasks,
-        })
+        Ok(Self { tasks })
     }
 
     pub fn report(&self, settings: &Settings) -> Report {
@@ -258,7 +271,7 @@ impl Plan {
             schema_version: 1,
             version: env!("MQT_CHECKS_VERSION"),
             selected: settings.rules.iter().map(|r| r.code).collect(),
-            inputs: self.inputs.clone(),
+            inputs: self.tasks.keys().cloned().collect(),
             diagnostics: vec![],
             skipped: vec![],
             changed: vec![],
@@ -268,7 +281,7 @@ impl Plan {
     pub fn run(&self, settings: &Settings) -> Result<(Report, Sources)> {
         let mut files = Sources::new();
         let root = std::env::current_dir()?.canonicalize()?;
-        for path in &self.inputs {
+        for path in self.tasks.keys() {
             if path == "pyproject.toml" && !Path::new(path).try_exists()? {
                 files.insert(path.clone(), String::new());
                 continue;
@@ -290,8 +303,9 @@ impl Plan {
         let mut report = self.report(settings);
         let project = self
             .tasks
-            .iter()
-            .any(|(rule, _)| {
+            .values()
+            .flatten()
+            .any(|rule| {
                 matches!(
                     rule.check,
                     Check::Project(_) | Check::RstPolicy(_) | Check::Nox(_)
@@ -304,56 +318,64 @@ impl Plan {
             .map(|s| Dependencies::parse(s, &mut report.skipped))
             .transpose()?;
         let inputs = Analysis::new(files);
-        let mut parsed = BTreeMap::new();
-        let mut workflows = BTreeMap::new();
-        for (rule, path) in &self.tasks {
+        for (path, rules) in &self.tasks {
             let source = &files[path];
-            let mut found = match rule.check {
-                Check::Workflow { run, .. } => {
-                    let workflow = match workflows.entry(path) {
-                        Entry::Vacant(slot) => {
-                            slot.insert(Workflow::parse(source).with_context(|| path.clone())?)
-                        }
-                        Entry::Occupied(slot) => slot.into_mut(),
-                    };
-                    run(workflow, path, &inputs, &mut report.skipped)?
+            let mut markdown = None;
+            let workflow = rules
+                .iter()
+                .any(|r| matches!(r.check, Check::Workflow { .. }))
+                .then(|| Workflow::parse(source).with_context(|| path.clone()))
+                .transpose()?;
+            let cpp = rules
+                .iter()
+                .any(|r| matches!(r.check, Check::Cpp(_)))
+                .then(|| CppFile::parse(path, source))
+                .transpose()?;
+            for rule in rules {
+                let mut found = match rule.check {
+                    Check::Workflow { run, .. } => run(
+                        workflow.as_ref().unwrap(),
+                        path,
+                        &inputs,
+                        &mut report.skipped,
+                    )?,
+                    Check::Cpp(check) => check(cpp.as_ref().unwrap()),
+                    Check::Cmake(check) => check(dependencies.as_ref().unwrap()),
+                    Check::Markdown(check) => check(path, source),
+                    Check::Release(check) => {
+                        let parser =
+                            markdown.get_or_insert_with(|| pulldown_cmark::Parser::new(source));
+                        check(path, source, parser.reference_definitions())
+                    }
+                    Check::RstPolicy(check) => {
+                        let example = files.keys().find(|name| rst_source(name)).unwrap();
+                        check(project.as_ref().unwrap(), example)
+                    }
+                    Check::Project(check) => check(project.as_ref().unwrap()),
+                    Check::Nox(check) => check(
+                        inputs.nox()?.unwrap(),
+                        project.as_ref().unwrap(),
+                        &mut report.skipped,
+                    ),
+                    Check::Script(check) => check(inputs.nox()?.unwrap())?,
+                };
+                for finding in &mut found {
+                    ensure!(
+                        finding.code == rule.code && finding.primary.path == *path,
+                        "Invalid finding from {}",
+                        rule.code
+                    );
+                    ensure!(
+                        finding.replacement.is_none() || rule.fix != rules::Fix::None,
+                        "Undeclared edit from {}",
+                        rule.code
+                    );
+                    if let Some(severity) = settings.severity.get(rule.code) {
+                        finding.severity = *severity;
+                    }
                 }
-                Check::Cmake(check) => check(dependencies.as_ref().unwrap()),
-                Check::Markdown(check) => check(path, source),
-                Check::Release(check) => {
-                    let parser = parsed
-                        .entry(path)
-                        .or_insert_with(|| pulldown_cmark::Parser::new(source));
-                    check(path, source, parser.reference_definitions())
-                }
-                Check::RstPolicy(check) => {
-                    let example = files.keys().find(|name| rst_source(name)).unwrap();
-                    check(project.as_ref().unwrap(), example)
-                }
-                Check::Project(check) => check(project.as_ref().unwrap()),
-                Check::Nox(check) => check(
-                    inputs.nox()?.unwrap(),
-                    project.as_ref().unwrap(),
-                    &mut report.skipped,
-                ),
-                Check::Script(check) => check(inputs.nox()?.unwrap())?,
-            };
-            for finding in &mut found {
-                ensure!(
-                    finding.code == rule.code && finding.primary.path == *path,
-                    "Invalid finding from {}",
-                    rule.code
-                );
-                ensure!(
-                    finding.replacement.is_none() || rule.fix != rules::Fix::None,
-                    "Undeclared edit from {}",
-                    rule.code
-                );
-                if let Some(severity) = settings.severity.get(rule.code) {
-                    finding.severity = *severity;
-                }
+                report.diagnostics.extend(found);
             }
-            report.diagnostics.extend(found);
         }
         report.diagnostics.sort_by(|a, b| {
             (&a.primary.path, a.primary.bytes.start, a.code).cmp(&(
