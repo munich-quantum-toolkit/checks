@@ -113,6 +113,7 @@ pub const RULES: &[Rule] = &[
     package::DUPLICATE,
     package::CYCLE,
     package::EXTRA,
+    package::CLASSIFIER,
     prek::MISSING,
     prek::FILTERED,
     prek::order::RUFF,

@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[PKG107]** · `unsupported-python-classifier` · Opt-in migration\
+  Remove stale Python versions from package classifiers and Nox matrices derived
+  from them. ([**@burgholzer**])
 - **[PREK105]** · `unknown-ty-selector` · Opt-in migration\
   Check the ty hook's groups and extras against project metadata and offer to
   correct swapped flags. ([#79]) ([**@burgholzer**])
@@ -492,6 +495,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG104]: docs/rules/PKG104.md
 [PKG105]: docs/rules/PKG105.md
 [PKG106]: docs/rules/PKG106.md
+[PKG107]: docs/rules/PKG107.md
 [DOC101]: docs/rules/DOC101.md
 [DOC102]: docs/rules/DOC102.md
 [DOC103]: docs/rules/DOC103.md
