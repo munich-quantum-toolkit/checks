@@ -283,6 +283,9 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Skip parsing C++ code after the last candidate suppression when only
+  comment checks apply. Skip an already ordered Qiskit header pair before
+  parsing. ([**@burgholzer**])
 - [CPP101] can recover the intended scope of a clang-tidy suppression when check
   names follow a colon. ([#80]) ([**@burgholzer**])
 - [CPP106] can migrate short descriptions and wrapped documentation without

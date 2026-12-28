@@ -66,7 +66,10 @@ pub const ORDER: Rule = Rule {
     default: false,
     fix: Fix::Migration,
     check: Check::Cpp {
-        applies: |_, s| s.contains("<qiskit.h>") && s.contains("<qiskit/funcs"),
+        applies: |_, s| {
+            s.split_once("<qiskit/funcs")
+                .is_some_and(|(_, tail)| tail.contains("<qiskit.h>"))
+        },
         run: order,
     },
 };

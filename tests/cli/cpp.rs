@@ -473,3 +473,36 @@ auto text = "// NOLINT: misc-include-cleaner";
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), truncated);
 }
+
+#[test]
+fn the_last_suppression_can_be_inside_a_larger_comment() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("example.cpp");
+    let source = r#"/* Example:
+/// NOLINT (misc-include-cleaner)
+more text
+*/
+"#;
+    fs::write(&path, source).unwrap();
+    check(dir.path(), &["--select", "CPP", "--fix"], 0);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+
+    let source = r#"// <qiskit.h> is mentioned before the actual headers.
+// NOLINT (misc-include-cleaner)
+#include <qiskit/funcs.h>
+#include <qiskit.h>
+"#;
+    fs::write(&path, source).unwrap();
+    check(
+        dir.path(),
+        &["--select", "ALL", "--fix", "--allow-migration", "QISKIT105"],
+        0,
+    );
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source.replace("NOLINT (", "NOLINT(").replace(
+            "#include <qiskit/funcs.h>\n#include <qiskit.h>",
+            "#include <qiskit.h>\n#include <qiskit/funcs.h>"
+        )
+    );
+}

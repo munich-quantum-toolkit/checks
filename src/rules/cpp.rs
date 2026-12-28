@@ -237,6 +237,40 @@ fn doc_lines(body: &str, indent: &str, crlf: bool) -> Option<String> {
     Some(result)
 }
 
+/// Comment checks need lexical context only up to the last candidate.
+fn parse_input<'a>(path: &str, source: &'a str, rules: &[&Rule]) -> &'a str {
+    let mut end = 0;
+    let mut nolint = false;
+    for rule in rules {
+        let Check::Cpp { applies, .. } = rule.check else {
+            continue;
+        };
+        if rule.code == BLOCK.code {
+            if let Some((_, tail)) = source.rsplit_once("/**") {
+                let Some((_, rest)) = tail.split_once("*/") else {
+                    return source;
+                };
+                end = source.len() - rest.len();
+            }
+        } else if [BLANKET.code, SPACING.code, DOC_COMMENT.code].contains(&rule.code) {
+            nolint = true;
+        } else if applies(path, source) {
+            return source;
+        }
+    }
+    if nolint && let Some(start) = candidates(source).last() {
+        let Some((line, rest)) = source[start..].split_once('\n') else {
+            return source;
+        };
+        // A later terminator may put the apparent directive inside a block comment.
+        if splice(line) || rest.contains("*/") {
+            return source;
+        }
+        end = end.max(source.len() - rest.len());
+    }
+    &source[..end]
+}
+
 pub struct CppFile<'a> {
     pub(super) source: Source<'a>,
     pub(super) tree: tree_sitter::Tree,
@@ -274,17 +308,7 @@ impl<'a> CppFile<'a> {
     pub(crate) fn parse(path: &'a str, source: &'a str, rules: &[&Rule]) -> Result<Self> {
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_cpp::LANGUAGE.into())?;
-        // A documentation-only scan needs lexical context up to the last possible block.
-        let input = if let Some((_, tail)) = source.rsplit_once("/**")
-            && let Some((_, rest)) = tail.split_once("*/")
-            && !rules.iter().any(|r| {
-                r.code != BLOCK.code
-                    && matches!(r.check, Check::Cpp { applies, .. } if applies(path, source))
-            }) {
-            &source[..source.len() - rest.len()]
-        } else {
-            source
-        };
+        let input = parse_input(path, source, rules);
         let tree = parser.parse(input, None).context("Failed to parse C++")?;
         let mut comments = Suppressions::default();
         let root = tree.root_node();
