@@ -67,6 +67,8 @@ additional filters they consume.
 
 [CI108](rules/CI108.md) checks that a dedicated `alls-green` job has an explicit
 condition. [CI109](rules/CI109.md) matches its exceptions to direct job IDs.
+[CI110](rules/CI110.md) checks visible configure, build and test presets used by
+the MQT C++ workflows against `CMakePresets.json`.
 
 ### CMAKE · Native dependencies
 

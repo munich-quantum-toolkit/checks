@@ -17,8 +17,7 @@
 
 use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, location, yaml_range};
 use anyhow::Result;
-use regex::Regex;
-use std::{collections::BTreeSet, ops::Range, sync::LazyLock};
+use std::{collections::BTreeSet, ops::Range};
 
 pub const FORMAT: Rule = Rule {
     code: "CI104",
@@ -61,63 +60,12 @@ fn single_name(value: &str) -> bool {
         && !matches!(value, "null" | "true" | "false")
 }
 
-/// Enumerate literal choices only when the whole matrix axis is known.
-fn choices<'a>(job: &'a super::Job, input: &'a str) -> Option<Vec<&'a str>> {
-    if !input.contains("${{") {
-        return Some(vec![input]);
-    }
-    let expr = input
-        .trim()
-        .strip_prefix("${{")?
-        .strip_suffix("}}")?
-        .trim()
-        .strip_prefix("matrix.")?;
-    let matrix = job.strategy.as_ref()?.get("matrix")?.as_object()?;
-    static BRANCH: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^([a-zA-Z_][\w-]*)\s*==\s*'([^']+)'\s*&&\s*'([^']+)'\s*\|\|\s*'([^']+)'$")
-            .unwrap()
-    });
-    let branch = BRANCH.captures(expr).map(|c| c.extract::<4>().1);
-    let key = branch.map_or(expr, |[key, ..]| key);
-    let mut values = if matrix.len() == 1 && matrix.contains_key("include") {
-        matrix["include"]
-            .as_array()?
-            .iter()
-            .map(|row| row.get(key)?.as_str())
-            .collect::<Option<Vec<_>>>()?
-    } else if matrix.contains_key("include") || matrix.contains_key("exclude") {
-        return None;
-    } else {
-        matrix
-            .get(key)?
-            .as_array()?
-            .iter()
-            .map(|v| v.as_str())
-            .collect::<Option<Vec<_>>>()?
-    };
-    if values.is_empty() || values.iter().any(|s| s.contains("${{")) {
-        return None;
-    }
-    if let Some([_, target, yes, no]) = branch {
-        for value in &mut values {
-            *value = if value.eq_ignore_ascii_case(target) {
-                yes
-            } else {
-                no
-            };
-        }
-    }
-    Some(values)
-}
-
 fn wrap(source: &str, range: Range<usize>, value: &str) -> Option<String> {
     if !single_name(value) || !source[..range.start].trim_end().ends_with("sessions:") {
         return None;
     }
     // Never edit a shared anchor, alias, expression or folded block.
-    let raw = &source[range];
-    (raw == value || raw == format!("'{value}'") || raw == format!("\"{value}\""))
-        .then(|| format!("'[\"{value}\"]'"))
+    super::literal(&source[range], value).then(|| format!("'[\"{value}\"]'"))
 }
 
 fn check(
@@ -149,7 +97,7 @@ fn check(
                 None if rule.code == FORMAT.code => continue,
                 None => (default, location(path, source, uses)?.bytes),
             };
-            let Some(values) = choices(call, raw) else {
+            let Some(values) = call.choices(raw) else {
                 skipped.push(format!(
                     "{} dynamic {field} at {path} (job {job})",
                     rule.code

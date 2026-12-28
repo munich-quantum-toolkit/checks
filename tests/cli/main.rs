@@ -27,6 +27,7 @@ mod gates;
 mod mlir;
 mod nox;
 mod prek;
+mod presets;
 mod qdmi;
 mod release;
 mod review;
