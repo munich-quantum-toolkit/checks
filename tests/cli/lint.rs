@@ -16,7 +16,15 @@
 // limitations under the License.
 
 use super::{check, check_json};
-use std::fs;
+use std::{fs, path::Path};
+
+fn migrate(root: &Path, codes: &str, status: i32) {
+    check(
+        root,
+        &["--select", "LINT", "--fix", "--allow-migration", codes],
+        status,
+    );
+}
 
 #[test]
 fn lint_policy_follows_tool_precedence_and_preserves_overrides() {
@@ -26,7 +34,7 @@ fn lint_policy_follows_tool_precedence_and_preserves_overrides() {
     fs::write(root.join("pyproject.toml"), project).unwrap();
     let base = "[lint]\nselect = ['F']\n";
     fs::write(root.join("ruff.toml"), base).unwrap();
-    let ruff = "[lint]\r\nextend-select = [\r\n  'B', # bugbear\r\n]\r\nignore = ['B006']\r\n";
+    let ruff = "[lint]\r\nextend-select = [\r\n  'B006', # bugbear\r\n]\r\nignore = ['B']\r\n";
     fs::write(root.join(".ruff.toml"), ruff).unwrap();
     let ty = "[terminal] # loud\r\nerror-on-warning=true\r\n";
     fs::write(root.join("ty.toml"), ty).unwrap();
@@ -40,20 +48,10 @@ fn lint_policy_follows_tool_precedence_and_preserves_overrides() {
         serde_json::json!([".ruff.toml", "ty.toml"])
     );
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
-    check(
-        root,
-        &[
-            "--select",
-            "LINT",
-            "--fix",
-            "--allow-migration",
-            "LINT101,LINT102",
-        ],
-        0,
-    );
+    migrate(root, "LINT101,LINT102", 0);
     assert_eq!(
         fs::read_to_string(root.join(".ruff.toml")).unwrap(),
-        ruff.replace("'B',", "\"ALL\",\r\n  'B',")
+        ruff.replace("'B006',", "\"ALL\",\r\n  'B006',")
     );
     assert_eq!(
         fs::read_to_string(root.join("ty.toml")).unwrap(),
@@ -69,7 +67,7 @@ fn lint_policy_follows_tool_precedence_and_preserves_overrides() {
         "extend='ruff.toml'\n[lint]\nselect=['F']",
     )
     .unwrap();
-    assert!(check(root, &["--select", "LINT", "--diff"], 0).is_empty());
+    assert!(check(root, &["--select", "LINT", "--diff"], 1).contains("ALL"));
 }
 
 #[test]
@@ -83,4 +81,76 @@ fn blanket_ruff_ignore_requires_review_even_when_all_is_selected() {
     let report = check_json(dir.path(), &["--select", "LINT101"], 1);
     assert_eq!(report["diagnostics"][0]["code"], "LINT101");
     assert!(report["diagnostics"][0]["replacement"].is_null());
+}
+
+#[test]
+fn python_projects_start_with_both_linters_even_without_explicit_tables() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = "[project]\r\nname = 'sample'\r\n";
+    fs::write(&path, source).unwrap();
+    let report = check_json(dir.path(), &["--select", "LINT", "--fix"], 1);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    migrate(dir.path(), "LINT101,LINT102", 0);
+    let migrated = fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        migrated,
+        format!(
+            "{source}\r\n[tool.ruff.lint]\r\nselect = [ \"ALL\" ]\r\n\r\n[tool.ty.rules]\r\nall = \"error\"\r\n"
+        )
+    );
+    fs::write(&path, source).unwrap();
+    migrate(dir.path(), "LINT102", 1);
+    migrate(dir.path(), "LINT101", 0);
+    assert_eq!(fs::read_to_string(&path).unwrap(), migrated);
+    fs::write(path, "[tool.mqt-checks]\nselect = ['ALL']\n").unwrap();
+    check(dir.path(), &["--select", "LINT"], 0);
+}
+
+#[test]
+fn implicit_linter_defaults_do_not_count_as_all() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let ruff = "[lint] # keep\nignore = ['B006']\n";
+    fs::write(root.join("ruff.toml"), ruff).unwrap();
+    fs::write(root.join("ty.toml"), "").unwrap();
+    migrate(root, "LINT101,LINT102", 0);
+    assert_eq!(
+        fs::read_to_string(root.join("ruff.toml")).unwrap(),
+        ruff.replace("# keep", "# keep\nselect = [ \"ALL\" ]")
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("ty.toml")).unwrap(),
+        "[rules]\nall = \"error\"\n"
+    );
+}
+
+#[test]
+fn ruff_can_drop_redundant_lists_but_keeps_more_specific_selections() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ruff.toml");
+    for (options, list, expected) in [
+        ("ignore = ['B006']", "['B','TID251']", r#"[ "ALL" ]"#),
+        ("ignore = ['F']", "['F401']", r#"["ALL", 'F401']"#),
+        (
+            "explicit-preview-rules = true",
+            "['AIR003']",
+            r#"["ALL", 'AIR003']"#,
+        ),
+        (
+            "pydocstyle.convention = 'google'",
+            "['D400']",
+            r#"["ALL", 'D400']"#,
+        ),
+        ("ignore = []", "[]", r#"[ "ALL" ]"#),
+    ] {
+        let source = format!("[lint]\n{options}\nselect = {list}\n");
+        fs::write(&path, &source).unwrap();
+        migrate(dir.path(), "LINT101", 0);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            source.replace(&format!("select = {list}"), &format!("select = {expected}"))
+        );
+    }
 }

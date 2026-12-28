@@ -2,7 +2,8 @@
 
 Enable all ty rules as errors and give individual rules a different severity
 when needed. Promoting warnings to errors leaves rules that are disabled by
-default switched off.
+default switched off. Projects with `[project]` or `[dependency-groups]` need an
+explicit policy, even when no ty settings exist yet.
 
 ## Example
 

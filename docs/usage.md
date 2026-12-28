@@ -123,9 +123,9 @@ pages exist. [DOC102](rules/DOC102.md) checks arXiv citations.
 ### LINT · Python lint policy
 
 [LINT101](rules/LINT101.md) checks Ruff selectors and
-[LINT102](rules/LINT102.md) checks ty severity defaults. Start with all rules
-and keep specific exceptions. Review the additional diagnostics before enabling
-automatic fixes in the downstream tools.
+[LINT102](rules/LINT102.md) checks ty severity defaults. Both require explicit
+settings on projects declaring Python metadata or dependency groups. Review the
+new diagnostics before enabling automatic fixes in the downstream tools.
 
 ### MLIR · Compiler development
 
