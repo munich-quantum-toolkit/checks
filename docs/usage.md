@@ -140,6 +140,9 @@ the command reports it for review even after fixing other issues in that file.
 [REL104](rules/REL104.md) flags unresolved PR references.
 [REL105](rules/REL105.md) reports unresolved contributor links and repairs
 emphasis when one existing GitHub profile identifies the same login.
+[REL106](rules/REL106.md) corrects `/pulls/NUMBER` in GitHub PR links. If a
+correction enables sorting, the same `--fix` or `--diff` includes both edits
+when both rules are selected.
 
 ### REV · repo-review waivers
 

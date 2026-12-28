@@ -75,7 +75,11 @@ pub const TARGET: Rule = Rule {
 };
 
 static PR: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^\[#([1-9][0-9]*)\]:[ \t]+https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)/pull/([1-9][0-9]*)/?$").unwrap()
+    Regex::new(concat!(
+        r"^\[#(?<label>[1-9][0-9]*)\]:[ \t]+https://github\.com/",
+        r"(?<project>[A-Za-z0-9-]+/[A-Za-z0-9_.-]*)/(?<path>pulls?)/(?<number>[1-9][0-9]*)/?$"
+    ))
+    .unwrap()
 });
 
 fn targets(file: &Release) -> Vec<Finding> {
@@ -84,10 +88,10 @@ fn targets(file: &Release) -> Vec<Finding> {
         let Some(parts) = PR.captures(&file.source[def.span.clone()]) else {
             continue;
         };
-        if parts[1] == parts[3] {
+        if parts["label"] == parts["number"] {
             continue;
         }
-        let number = parts.get(3).unwrap();
+        let number = parts.name("number").unwrap();
         let start = def.span.start + number.start();
         findings.push(Finding {
             code: TARGET.code,
@@ -96,7 +100,7 @@ fn targets(file: &Release) -> Vec<Finding> {
             related: None,
             message: format!(
                 "Reference [#{}] links to PR #{} in {}",
-                &parts[1], &parts[3], &parts[2]
+                &parts["label"], &parts["number"], &parts["project"]
             ),
             help: "Check the PR against the release entry before correcting the label or URL"
                 .into(),
@@ -138,11 +142,17 @@ fn pull_requests(file: &Release) -> Vec<Finding> {
         "Order PR link definitions by descending PR number",
         |line| {
             let parts = PR.captures(line)?;
-            let project = parts.get(2)?.as_str();
-            if parts[1] != parts[3] {
+            let project = parts.name("project")?.as_str();
+            if parts["label"] != parts["number"]
+                || project.ends_with('/')
+                || &parts["path"] != "pull"
+            {
                 return None;
             }
-            Some((project, std::cmp::Reverse(parts[1].parse::<u64>().ok()?)))
+            Some((
+                project,
+                std::cmp::Reverse(parts["label"].parse::<u64>().ok()?),
+            ))
         },
     )
 }
@@ -327,3 +337,41 @@ fn credit(file: &Release, span: Range<usize>) -> Option<Finding> {
         replacement,
     })
 }
+
+pub const PR_PATH: Rule = Rule {
+    code: "REL106",
+    name: "invalid-pr-path",
+    default: false,
+    fix: Fix::Safe,
+    explanation: include_str!("../../docs/rules/REL106.md"),
+    check: Check::Release(|file| {
+        file.parser
+            .reference_definitions()
+            .iter()
+            .filter_map(|(_, def)| {
+                let parts = PR.captures(&file.source[def.span.clone()])?;
+                let missing = parts["project"].ends_with('/');
+                if !missing && &parts["path"] == "pull" {
+                    return None;
+                }
+                let segment = parts.name(if missing { "project" } else { "path" })?;
+                let start = def.span.start + segment.start();
+                Some(Finding {
+                    code: PR_PATH.code,
+                    severity: Default::default(),
+                    primary: Span::new(file.path, file.source, start..start + segment.len()),
+                    related: None,
+                    message: if missing {
+                        "GitHub PR link is missing the repository name"
+                    } else {
+                        "GitHub PR links use /pull/ before the number"
+                    }
+                    .into(),
+                    help: "Use https://github.com/OWNER/REPOSITORY/pull/NUMBER".into(),
+                    replacement: (!missing && parts["label"] == parts["number"])
+                        .then(|| "pull".into()),
+                })
+            })
+            .collect()
+    }),
+};

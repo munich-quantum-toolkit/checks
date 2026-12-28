@@ -5,6 +5,9 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `REL`, `--fix` corrects `/pulls/NUMBER` in GitHub PR definitions
+whose numbers match the labels. Ignore `REL106` to opt out. ([**@burgholzer**])
+
 With `ALL` or `REL`, `--fix` can repair the emphasis of an unresolved
 contributor reference in `CHANGELOG.md` or `UPGRADING.md`. The login stays
 unchanged. Ignore `REL105` to opt out. ([#45]) ([**@burgholzer**])
