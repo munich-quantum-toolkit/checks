@@ -76,7 +76,8 @@ whether CMake can discover the Core wheel declared in `build-system.requires`.
 [CPP102](rules/CPP102.md) fixes whitespace before a named list and
 [CPP103](rules/CPP103.md) keeps suppressions out of Doxygen.
 [CPP104](rules/CPP104.md) detects parent-relative includes and
-[CPP105](rules/CPP105.md) flags test framework headers in production code. These
+[CPP105](rules/CPP105.md) flags test framework headers in production code.
+[CPP106](rules/CPP106.md) migrates standalone Doxygen blocks to `///`. These
 checks run without a compilation database. Exclude additional generated or
 third-party trees using `exclude`.
 

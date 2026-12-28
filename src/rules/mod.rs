@@ -63,6 +63,7 @@ pub const RULES: &[Rule] = &[
     cpp::DOC_COMMENT,
     includes::PARENT,
     includes::TEST,
+    cpp::BLOCK,
     docs::WAIVER,
     docs::RULE,
     mlir::VERIFY,

@@ -97,6 +97,120 @@ pub const DOC_COMMENT: Rule = Rule {
     }),
 };
 
+pub const BLOCK: Rule = Rule {
+    code: "CPP106",
+    name: "block-doc-comment",
+    explanation: include_str!("../../docs/rules/CPP106.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::Cpp {
+        applies: |_, source| source.contains("/**"),
+        run: |file| {
+            file.source
+                .match_indices("/**")
+                .filter_map(|(start, _)| doc_block(file, start))
+                .collect()
+        },
+    },
+};
+
+fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
+    let source = file.source;
+    let node = file
+        .tree
+        .root_node()
+        .named_descendant_for_byte_range(start, start + 3)?;
+    if node.kind() != "comment" || node.start_byte() != start {
+        return None;
+    }
+    let body = source[node.byte_range()]
+        .strip_prefix("/**")?
+        .strip_suffix("*/")?;
+    if !body.starts_with(char::is_whitespace) || body.trim().is_empty() || body.contains("NOLINT") {
+        return None;
+    }
+    let (before, indent) = source[..start]
+        .rsplit_once('\n')
+        .unwrap_or(("", &source[..start]));
+    let after = &source[node.end_byte()..];
+    let (tail, next) = after.split_once('\n').unwrap_or((after, ""));
+    let previous = before.rsplit('\n').next()?.trim();
+    // A line comment would consume a following token or the next physical line.
+    if !indent.trim().is_empty()
+        || !tail.trim().is_empty()
+        || splice(previous)
+        || body.lines().any(splice)
+    {
+        return None;
+    }
+    // A following /// can turn a trailing ///< brief into a multi-line description.
+    let next = next.split('\n').next()?.trim_start();
+    let neighbor = previous.ends_with("*/")
+        || previous.contains("///")
+        || previous.contains("//!")
+        || previous.contains("NOLINT")
+        || next.contains("NOLINT")
+        || ["///", "//!", "/**", "/*!"]
+            .iter()
+            .any(|marker| next.starts_with(marker));
+    Some(Finding {
+        code: BLOCK.code,
+        severity: Default::default(),
+        primary: Span::new(file.path, source, node.byte_range()),
+        related: None,
+        message: "Documentation uses a block comment".into(),
+        help: "Use /// for standalone documentation and review the rendered summary".into(),
+        replacement: if neighbor {
+            None
+        } else {
+            doc_lines(body, indent)
+        },
+    })
+}
+
+fn splice(line: &str) -> bool {
+    let line = line.trim_end();
+    line.ends_with('\\') || line.ends_with("??/")
+}
+
+fn doc_lines(body: &str, indent: &str) -> Option<String> {
+    if body.contains("@verbatim") || body.contains("\\verbatim") {
+        return None;
+    }
+    let newline = if body.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut result = String::new();
+    for (i, line) in body.trim_end().lines().enumerate() {
+        let text = if i == 0 {
+            line.trim_end()
+        } else {
+            line.trim().strip_prefix('*')?
+        };
+        if result.is_empty() && text.is_empty() {
+            continue;
+        }
+        if !result.is_empty() {
+            result.push_str(newline);
+            result.push_str(indent);
+        }
+        result.push_str("///");
+        if !text.is_empty() {
+            result.push(' ');
+            result.push_str(text.strip_prefix(' ').unwrap_or(text));
+        }
+    }
+    // Doxygen treats a single /// line as a brief, even with automatic summaries off.
+    if !result.contains('\n') {
+        let line = result.strip_prefix("/// ")?;
+        if !(line.starts_with("@brief ") || line.starts_with("\\brief "))
+            || line.contains(". ")
+            || line.contains(".\t")
+        {
+            return None;
+        }
+    }
+    Some(result)
+}
+
 pub struct CppFile<'a> {
     pub(super) path: &'a str,
     pub(super) source: &'a str,
