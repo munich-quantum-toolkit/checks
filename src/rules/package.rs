@@ -114,6 +114,12 @@ pub(super) fn distribution(requirement: &str) -> &str {
         .unwrap()
 }
 
+pub(super) fn requires(value: &Value, package: &str) -> bool {
+    value
+        .as_str()
+        .is_some_and(|s| canonical(distribution(s)) == package)
+}
+
 pub(super) fn specifier<'a>(requirement: &'a str, package: &str) -> Option<&'a str> {
     let text = requirement.trim();
     let name = distribution(text);
@@ -293,6 +299,59 @@ impl<'a> Project<'a> {
     pub(super) fn group(&self, name: &str) -> Option<&toml_edit::Array> {
         self.get(&["dependency-groups", self.key(name)?.get()])?
             .as_array()
+    }
+
+    pub(super) fn group_contains(&self, group: &str, package: &str) -> Option<bool> {
+        let mut pending = vec![group];
+        let mut seen = BTreeSet::new();
+        while let Some(name) = pending.pop() {
+            if !seen.insert(canonical(name)) {
+                continue;
+            }
+            for item in self.group(name)? {
+                if requires(item, package) {
+                    return Some(true);
+                }
+                if !item.is_str() {
+                    pending.push(item.as_inline_table()?.get("include-group")?.as_str()?);
+                }
+            }
+        }
+        Some(false)
+    }
+
+    pub(super) fn add_requirement(
+        &self,
+        group: &toml_edit::Array,
+        name: &str,
+        literal: &str,
+    ) -> Option<String> {
+        let source = self.doc.raw();
+        let span = group.span()?;
+        let mut array = source[span.clone()].to_owned();
+        if array.contains('#') || group.iter().any(|entry| !entry.is_str()) {
+            return None;
+        }
+        if group.is_empty() {
+            return Some(format!("[{literal}]"));
+        }
+        let gap = &source[span.start + 1..group.get(0)?.span()?.start];
+        let separator = if gap.is_empty() { " " } else { gap };
+        if let Some(next) = group
+            .iter()
+            .find(|item| canonical(distribution(item.as_str().unwrap())).as_str() > name)
+        {
+            array.insert_str(
+                next.span()?.start - span.start,
+                &format!("{literal},{separator}"),
+            );
+        } else {
+            array.insert_str(
+                group.iter().last()?.span()?.end - span.start,
+                &format!(",{separator}{literal}"),
+            );
+        }
+        Some(array)
     }
 
     pub(super) fn group_table(&self) -> Option<Span> {
