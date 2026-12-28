@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[BIND105]** · `shadowed-stub-pattern` · Opt-in migration\
   Remove unreachable repeated nanobind queries after checking which replacement
-  to keep. ([**@burgholzer**])
+  to keep. ([#49]) ([**@burgholzer**])
 - **[VENDOR101]** · `snapshot-version` · Diagnostic only\
   Check the embedded version of a vendored SDK against its directory. ([#48])
   ([**@burgholzer**])
@@ -241,6 +241,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#49]: https://github.com/munich-quantum-toolkit/checks/pull/49
 [#48]: https://github.com/munich-quantum-toolkit/checks/pull/48
 [#47]: https://github.com/munich-quantum-toolkit/checks/pull/47
 [#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
