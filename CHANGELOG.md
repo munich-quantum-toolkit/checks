@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CORE104]** · `mlir-sdk-series` · Diagnostic only\
+  Report a default LLVM/MLIR download outside the required release series.
+  ([**@burgholzer**])
+- **[CORE105]** · `documented-mlir-sdk` · Safe fix\
+  Update the installation guide's MLIR SDK default from the CMake cache
+  declaration. ([**@burgholzer**])
 - **[MLIR104]** · `clang-tidy-mirror` · Diagnostic only\
   Report a missing or divergent MLIR clang-tidy file when the policy declares an
   identical mirror. ([#41]) ([**@burgholzer**])
@@ -259,6 +265,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CORE101]: docs/rules/CORE101.md
 [CORE102]: docs/rules/CORE102.md
 [CORE103]: docs/rules/CORE103.md
+[CORE104]: docs/rules/CORE104.md
+[CORE105]: docs/rules/CORE105.md
 [CPP101]: docs/rules/CPP101.md
 [CPP102]: docs/rules/CPP102.md
 [CPP103]: docs/rules/CPP103.md

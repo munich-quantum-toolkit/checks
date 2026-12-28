@@ -20,7 +20,9 @@ use crate::diagnostic::{Finding, Span};
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
 use std::ops::Range;
-use tree_sitter::Node;
+use tree_sitter::{Node, Tree};
+
+pub mod sdk;
 
 pub const PATH: &str = "cmake/ExternalDependencies.cmake";
 
@@ -107,28 +109,43 @@ fn argument<'a>(source: &'a str, node: Node) -> &'a str {
         .unwrap_or(text)
 }
 
+fn parse(source: &str, path: &str, skipped: &mut Vec<String>) -> Result<Option<Tree>> {
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&tree_sitter_cmake::LANGUAGE.into())?;
+    let tree = parser
+        .parse(source, None)
+        .context("CMake parser interrupted")?;
+    if tree.root_node().has_error() {
+        skipped.push(format!("Cannot parse {path}"));
+        return Ok(None);
+    }
+    Ok(Some(tree))
+}
+
+fn commands<'a>(
+    tree: &'a Tree,
+    source: &'a str,
+) -> impl Iterator<Item = (&'a str, Node<'a>, Node<'a>)> {
+    nodes(tree)
+        .filter(|n| n.kind() == "normal_command")
+        .filter_map(|command| {
+            let name = &source[command.named_child(0)?.byte_range()];
+            Some((name, command, command.named_child(1)?))
+        })
+}
+
 impl<'a> Dependencies<'a> {
     pub fn parse(source: &'a str, all: bool, skipped: &mut Vec<String>) -> Result<Self> {
-        let mut parser = tree_sitter::Parser::new();
-        parser.set_language(&tree_sitter_cmake::LANGUAGE.into())?;
-        let tree = parser
-            .parse(source, None)
-            .context("CMake parser interrupted")?;
         let mut file = Self {
             source,
             pins: vec![],
         };
-        if tree.root_node().has_error() {
-            skipped.push(format!("Cannot parse {PATH}"));
+        let Some(tree) = parse(source, PATH, skipped)? else {
             return Ok(file);
-        }
+        };
         let mut values = BTreeMap::new();
         let mut fetched = BTreeMap::new();
-        for command in nodes(&tree).filter(|n| n.kind() == "normal_command") {
-            let Some(list) = command.named_child(1) else {
-                continue;
-            };
-            let name = &source[command.named_child(0).unwrap().byte_range()];
+        for (name, command, list) in commands(&tree, source) {
             let mut cursor = list.walk();
             let mut args = list
                 .named_children(&mut cursor)

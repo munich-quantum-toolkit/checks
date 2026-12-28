@@ -5,6 +5,10 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `CORE`, `--fix` updates the `MQT_CORE_MLIR_VERSION` default in
+`docs/installation.md` when `cmake/SetupMLIR.cmake` changes. Ignore `CORE105` if
+the guide targets a different revision. ([**@burgholzer**])
+
 With `ALL` or `CI`, `--fix` corrects the case of unambiguous built-in names in
 `extend-default-filters`. Ignore `CI106` to opt out. Workflows containing YAML
 anchors require manual edits for `CI106` and the `CI104` migration. ([#29])

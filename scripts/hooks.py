@@ -101,6 +101,19 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         output = run(runner, "run", "mqt-checks", "--files", "cmake/ExternalDependencies.cmake", status=1)
         assert "CMAKE101" in output, output
 
+        setup = "cmake/SetupMLIR.cmake"
+        (root / setup).write_text(
+            'set(MQT_MLIR_MIN_VERSION "23.1" CACHE STRING "series")\n'
+            'set(MQT_CORE_MLIR_VERSION "23.1.8" CACHE STRING "sdk")\n',
+            encoding="utf-8",
+        )
+        guide = root / "docs" / "installation.md"
+        table = "| Setting | Default |\n| --- | --- |\n| `MQT_CORE_MLIR_VERSION` | `23.1.7` |\n"
+        guide.write_text(table, encoding="utf-8")
+        run("git", "add", "--", setup, "docs/installation.md")
+        run(runner, "run", "mqt-checks", "--files", setup, status=1)
+        assert guide.read_text(encoding="utf-8") == table.replace("23.1.7", "23.1.8")
+
         for path in ("mlir/.clang-tidy", "bindings/mlir/.clang-tidy"):
             policy = root / path
             policy.parent.mkdir(parents=True)

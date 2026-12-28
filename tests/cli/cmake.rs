@@ -207,3 +207,52 @@ FetchContent_Declare(mqt-core GIT_TAG "${MQT_CORE_REV}" SYSTEM
     }
     assert_eq!(fs::read_to_string(&deps).unwrap(), source);
 }
+
+#[test]
+fn edits_only_an_unambiguous_table_default_from_consistent_cache_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let setup = "cmake/SetupMLIR.cmake";
+    let guide = root.join("docs/installation.md");
+    fs::create_dir(root.join("cmake")).unwrap();
+    fs::create_dir(root.join("docs")).unwrap();
+    let cache = concat!(
+        r#"set(MQT_MLIR_MIN_VERSION "23.1" CACHE STRING "series")"#,
+        "\n",
+        r#"set(MQT_CORE_MLIR_VERSION 23.1.8 CACHE STRING "sdk")"#,
+        "\n",
+    );
+    let table = "Setting | Default\r\n--- | ---\r\n`MQT_CORE_MLIR_VERSION` | `23.1.7`\r\n";
+    let text = format!("Clang 23.1.7\r\n\r\n```markdown\r\n{table}```\r\n\r\n{table}");
+    fs::write(&guide, &text).unwrap();
+    let args = ["--select", "CORE105", "--fix", setup];
+    for ambiguous in [
+        format!("if(DEV)\n{cache}endif()\n"),
+        format!("{cache}unset(MQT_CORE_MLIR_VERSION)"),
+        cache.replace("23.1.8", "${pin}"),
+        cache.replace("23.1.8", "22.1.8"),
+        format!("{cache}{cache}"),
+    ] {
+        fs::write(root.join(setup), ambiguous).unwrap();
+        check(root, &args, 0);
+        assert_eq!(fs::read_to_string(&guide).unwrap(), text);
+    }
+    fs::write(root.join(setup), cache).unwrap();
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&guide).unwrap(),
+        format!(
+            "{}{}",
+            text.strip_suffix(table).unwrap(),
+            table.replace("23.1.7", "23.1.8")
+        )
+    );
+    for ignored in [
+        format!("{text}\r\n{table}"),
+        table.replace("Default", "Example"),
+    ] {
+        fs::write(&guide, &ignored).unwrap();
+        check(root, &args, 0);
+        assert_eq!(fs::read_to_string(&guide).unwrap(), ignored);
+    }
+}

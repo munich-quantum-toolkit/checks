@@ -19,7 +19,10 @@ mod bind;
 mod ci;
 pub use ci::Workflow;
 mod cmake;
-pub use cmake::{Dependencies, PATH as DEPENDENCIES};
+pub use cmake::{
+    Dependencies, PATH as DEPENDENCIES,
+    sdk::{SETUP, Sdk},
+};
 mod core;
 mod cpp;
 pub use cpp::CppFile;
@@ -58,6 +61,8 @@ pub const RULES: &[Rule] = &[
     core::REQUIREMENTS,
     core::EXCLUSION,
     cmake::CORE,
+    cmake::sdk::SERIES,
+    cmake::sdk::DEFAULT,
     cpp::BLANKET,
     cpp::SPACING,
     cpp::DOC_COMMENT,
@@ -174,6 +179,10 @@ pub enum Check {
     Cpp {
         applies: fn(&str, &str) -> bool,
         run: fn(&CppFile) -> Vec<Finding>,
+    },
+    Sdk {
+        target: &'static str,
+        run: fn(&Sdk, &str) -> Vec<Finding>,
     },
     Cmake(fn(&Dependencies) -> Vec<Finding>),
     CmakeProject(fn(&Dependencies, &Project) -> Vec<Finding>),

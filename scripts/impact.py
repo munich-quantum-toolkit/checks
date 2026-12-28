@@ -54,6 +54,7 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         "/docs/**/*.rst",
         "/doc/**/*.rst",
         "/cmake/ExternalDependencies.cmake",
+        "/cmake/SetupMLIR.cmake",
         "/mlir/.clang-tidy",
         "/bindings/mlir/.clang-tidy",
         "/noxfile.py",
