@@ -285,7 +285,7 @@ a release and select individual rule codes to control adoption.
 
 - ⚡ Skip parsing C++ code after the last candidate suppression when only
   comment checks apply. Skip an already ordered Qiskit header pair before
-  parsing. ([**@burgholzer**])
+  parsing. ([#81]) ([**@burgholzer**])
 - [CPP101] can recover the intended scope of a clang-tidy suppression when check
   names follow a colon. ([#80]) ([**@burgholzer**])
 - [CPP106] can migrate short descriptions and wrapped documentation without
@@ -355,6 +355,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#81]: https://github.com/munich-quantum-toolkit/checks/pull/81
 [#80]: https://github.com/munich-quantum-toolkit/checks/pull/80
 [#79]: https://github.com/munich-quantum-toolkit/checks/pull/79
 [#78]: https://github.com/munich-quantum-toolkit/checks/pull/78
