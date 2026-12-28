@@ -338,6 +338,8 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- Use the declared group name in [NOX108] so [NOX103] can fix a spelling without
+  changing the coverage warning. ([#100]) ([**@burgholzer**])
 - Quote filenames with control characters in `--diff` so Git applies each patch
   to the intended file. ([#99]) ([**@burgholzer**])
 - `--diff` and `--show-plan` reject `--allow-migration`. [NOX107] and [PREK105]
@@ -388,6 +390,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#100]: https://github.com/munich-quantum-toolkit/checks/pull/100
 [#99]: https://github.com/munich-quantum-toolkit/checks/pull/99
 [#94]: https://github.com/munich-quantum-toolkit/checks/pull/94
 [#93]: https://github.com/munich-quantum-toolkit/checks/pull/93

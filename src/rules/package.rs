@@ -136,8 +136,8 @@ pub(super) fn release_line(spec: &str) -> Option<&str> {
     Some(caps.get(2)?.as_str())
 }
 
-pub(super) fn pin<'a>(values: Option<&'a toml_edit::Array>, package: &str) -> Option<Pin<'a>> {
-    let mut entries = values?
+pub(super) fn pin<'a>(values: &'a toml_edit::Array, package: &str) -> Option<Pin<'a>> {
+    let mut entries = values
         .iter()
         .filter_map(|value| Some((value, specifier(value.as_str()?, package)?)));
     let (value, spec) = entries.next()?;
@@ -287,19 +287,20 @@ impl<'a> Project<'a> {
         Some(key)
     }
 
-    pub(super) fn group(&self, name: &str) -> Option<&toml_edit::Array> {
-        self.get(&["dependency-groups", self.key(name)?.get()])?
-            .as_array()
+    pub(super) fn group(&self, name: &str) -> Option<(&str, &toml_edit::Array)> {
+        let name = self.key(name)?.get();
+        Some((name, self.get(&["dependency-groups", name])?.as_array()?))
     }
 
     pub(super) fn group_contains(&self, group: &str, package: &str) -> Option<bool> {
         let mut pending = vec![group];
         let mut seen = BTreeSet::new();
         while let Some(name) = pending.pop() {
-            if !seen.insert(canonical(name)) {
+            let (name, dependencies) = self.group(name)?;
+            if !seen.insert(name) {
                 continue;
             }
-            for item in self.group(name)? {
+            for item in dependencies {
                 if requires(item, package) {
                     return Some(true);
                 }

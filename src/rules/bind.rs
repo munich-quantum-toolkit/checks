@@ -66,7 +66,7 @@ pub const OUTPUT: Rule = rule!(
 
 fn dependency(project: &Project, file: &NoxFile) -> Option<Finding> {
     let call = file.calls(STUBS).next()?;
-    let build = project.group("build")?;
+    let (_, build) = project.group("build")?;
     if project.group_contains("build", "nanobind")? {
         return None;
     }
