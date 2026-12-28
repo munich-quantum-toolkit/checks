@@ -77,15 +77,11 @@ fn check(
         let Some(uses) = call.calls("reusable-python-tests.yml@") else {
             continue;
         };
-        for (field, input, default) in [
-            ("sessions", &call.with.sessions, r#"["minimums","tests"]"#),
-            (
-                "draft-sessions",
-                &call.with.draft_sessions,
-                r#"["tests-3.14"]"#,
-            ),
+        for (field, default) in [
+            ("sessions", r#"["minimums","tests"]"#),
+            ("draft-sessions", r#"["tests-3.14"]"#),
         ] {
-            let (raw, range) = match input {
+            let (raw, range) = match call.with.get(field) {
                 Some(input) => (
                     input.value.as_str().unwrap_or_default(),
                     yaml_range(input, source)?,

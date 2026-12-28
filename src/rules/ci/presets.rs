@@ -38,23 +38,18 @@ fn check(
     let source = &inputs.files[path];
     let mut findings = Vec::new();
     for (job, call) in &workflow.jobs {
-        let Some(uses) = &call.uses else {
+        let Some((target, uses)) = call.cpp_workflow() else {
             continue;
         };
-        let Some((target, _)) = uses
-            .value
-            .strip_prefix(super::WORKFLOWS)
-            .and_then(|s| s.split_once('@'))
-        else {
-            continue;
-        };
-        let (at, names, lint) = match target {
-            "reusable-cpp-linter.yml" => (uses, vec!["lint"], true),
-            "reusable-cpp-coverage.yml" => (uses, vec!["coverage"], false),
-            "reusable-cpp-tests-ubuntu.yml"
-            | "reusable-cpp-tests-windows.yml"
-            | "reusable-cpp-tests-macos.yml" => {
-                let Some(input) = &call.with.preset_name else {
+        let (input, names, lint) = match target {
+            "linter" => (None, vec!["lint"], true),
+            "coverage" => (None, vec!["coverage"], false),
+            "tests-ubuntu" | "tests-windows" | "tests-macos" => {
+                let Some((input, text)) = call
+                    .with
+                    .get("preset-name")
+                    .and_then(|v| Some((v, v.value.as_str()?)))
+                else {
                     findings.push(Finding {
                         code: MISSING.code,
                         severity: Default::default(),
@@ -68,11 +63,11 @@ fn check(
                     });
                     continue;
                 };
-                let Some(names) = call.choices(&input.value) else {
+                let Some(names) = call.choices(text) else {
                     skipped.push(format!("CI110 dynamic preset-name at {path} (job {job})"));
                     continue;
                 };
-                (input, names, false)
+                (Some((input, text)), names, false)
             }
             _ => continue,
         };
@@ -94,14 +89,17 @@ fn check(
                 ));
                 continue;
             }
-            let primary = location(path, source, at)?;
-            let replacement = if !workflow.has_anchors
-                && at.value == name
-                && super::literal(&source[super::yaml_range(at, source)?], name)
-            {
-                presets.spelling(name)
+            let (primary, replacement) = if let Some((input, text)) = input {
+                let range = super::yaml_range(input, source)?;
+                let edit = if !workflow.has_anchors && super::literal(&source[range.clone()], name)
+                {
+                    presets.spelling(name)
+                } else {
+                    None
+                };
+                (super::string_span(path, source, range, text), edit)
             } else {
-                None
+                (location(path, source, uses)?, None)
             };
             findings.push(Finding {
                 code: MISSING.code,

@@ -15,6 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod defaults;
 pub(super) mod docs;
 pub(super) mod filters;
 pub(super) mod gates;
@@ -96,33 +97,12 @@ struct Job {
     #[serde(rename = "if", default, deserialize_with = "present")]
     condition: Option<Spanned<Value>>,
     #[serde(default)]
-    with: Inputs,
+    with: BTreeMap<String, Spanned<Value>>,
 }
 
 // Keep explicit nulls distinct from omitted keys when applying workflow defaults.
 fn present<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Spanned<Value>>, D::Error> {
     Spanned::deserialize(de).map(Some)
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-struct Inputs {
-    #[serde(default, deserialize_with = "present")]
-    build_workflows: Option<Spanned<Value>>,
-    version: Option<Spanned<Value>>,
-    #[serde(default, deserialize_with = "present")]
-    has_changelog: Option<Spanned<Value>>,
-    #[serde(default, deserialize_with = "present")]
-    has_upgrade_guide: Option<Spanned<Value>>,
-    enable_ty: Option<String>,
-    check_stubs: Option<String>,
-    preset_name: Option<Spanned<String>>,
-    #[serde(default, deserialize_with = "present")]
-    sessions: Option<Spanned<Value>>,
-    #[serde(default, deserialize_with = "present")]
-    draft_sessions: Option<Spanned<Value>>,
-    extend_default_filters: Option<Spanned<Value>>,
-    additional_filters: Option<Spanned<Value>>,
 }
 
 impl Job {
@@ -181,6 +161,16 @@ impl Job {
         Some(values)
     }
 
+    fn cpp_workflow(&self) -> Option<(&str, &Spanned<String>)> {
+        let uses = self.uses.as_ref()?;
+        let (kind, _) = uses
+            .value
+            .strip_prefix(WORKFLOWS)?
+            .strip_prefix("reusable-cpp-")?
+            .split_once(".yml@")?;
+        Some((kind, uses))
+    }
+
     fn calls(&self, workflow: &str) -> Option<&Spanned<String>> {
         let uses = self.uses.as_ref()?;
         uses.value
@@ -226,20 +216,22 @@ impl Workflow {
             let Some(uses) = call.calls(LINTER) else {
                 continue;
             };
-            let (field, enabled) = if rule.code == TY_HOOK.code {
-                (
-                    "enable-ty",
-                    call.with.enable_ty.as_deref().unwrap_or("true"),
-                )
+            let (field, default) = if rule.code == TY_HOOK.code {
+                ("enable-ty", true)
             } else {
-                (
-                    "check-stubs",
-                    call.with.check_stubs.as_deref().unwrap_or("false"),
-                )
+                ("check-stubs", false)
             };
+            let enabled = call
+                .with
+                .get(field)
+                .map_or(Some(default), |v| match &v.value {
+                    Value::String(s) => s.parse().ok(),
+                    Value::Null => Some(default),
+                    value => value.as_bool(),
+                });
             match enabled {
-                "false" => (),
-                "true" => calls.push((job.as_str(), uses)),
+                Some(false) => (),
+                Some(true) => calls.push((job.as_str(), uses)),
                 _ => skipped.push(format!(
                     "{} dynamic {field} at {path} (job {job})",
                     rule.code
@@ -349,12 +341,20 @@ fn literal(raw: &str, value: &str) -> bool {
 }
 
 pub(super) fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
-    let range = yaml_range(uses, source)?;
+    Ok(string_span(
+        path,
+        source,
+        yaml_range(uses, source)?,
+        &uses.value,
+    ))
+}
+
+fn string_span(path: &str, source: &str, range: Range<usize>, text: &str) -> Span {
     let start = range.start;
     let range = source[range.clone()]
-        .find(&uses.value)
-        .map_or(range, |i| start + i..start + i + uses.value.len());
-    Ok(Span::new(path, source, range))
+        .find(text)
+        .map_or(range, |i| start + i..start + i + text.len());
+    Span::new(path, source, range)
 }
 
 fn check_version(

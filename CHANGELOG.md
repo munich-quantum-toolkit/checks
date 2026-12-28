@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[CI115]** · `redundant-cpp-workflow-input` · Opt-in migration\
+  Inherit the MQT Workflows C++ defaults so compiler, runner and flag updates
+  reach callers. ([#118]) ([**@burgholzer**])
 - **[PKG109]** · `misplaced-coverage-options` · Opt-in migration\
   Detect ignored Coverage.py options and move them into the right run or report
   table. ([#117]) ([**@burgholzer**])
@@ -452,6 +455,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#118]: https://github.com/munich-quantum-toolkit/checks/pull/118
 [#117]: https://github.com/munich-quantum-toolkit/checks/pull/117
 [#116]: https://github.com/munich-quantum-toolkit/checks/pull/116
 [#115]: https://github.com/munich-quantum-toolkit/checks/pull/115
@@ -577,6 +581,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI112]: docs/rules/CI112.md
 [CI113]: docs/rules/CI113.md
 [CI114]: docs/rules/CI114.md
+[CI115]: docs/rules/CI115.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
 [CMAKE103]: docs/rules/CMAKE103.md

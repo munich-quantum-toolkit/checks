@@ -77,7 +77,7 @@ fn publish(
         let Some(uses) = call.calls(DOCS) else {
             continue;
         };
-        let (raw, bytes) = match &call.with.build_workflows {
+        let (raw, bytes) = match call.with.get("build-workflows") {
             Some(input) => (
                 input.value.as_str().unwrap_or_default(),
                 yaml_range(input, source)?,

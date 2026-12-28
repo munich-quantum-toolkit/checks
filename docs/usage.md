@@ -72,7 +72,8 @@ the MQT C++ workflows against `CMakePresets.json`. [CI111](rules/CI111.md) and
 [CI112](rules/CI112.md) check the changelog and upgrade guide linked from GitHub
 releases. [CI113](rules/CI113.md) checks the builder paths used for
 documentation publication. [CI114](rules/CI114.md) checks the builder's Nox
-session.
+session. [CI115](rules/CI115.md) removes explicit C++ inputs that match the MQT
+Workflows defaults.
 
 ### CMAKE · Native dependencies
 

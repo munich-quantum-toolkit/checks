@@ -96,6 +96,7 @@ pub const RULES: &[Rule] = &[
     ci::notes::GUIDE,
     ci::docs::PUBLISH,
     ci::docs::BUILD,
+    ci::defaults::REDUNDANT,
     cmake::MINIMUM,
     cmake::VERSION,
     presets::DOCUMENTED,
