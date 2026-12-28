@@ -29,41 +29,35 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub const VERSION: Rule = Rule {
-    code: "VENDOR101",
-    name: "snapshot-version",
-    default: false,
-    fix: Fix::None,
-    explanation: include_str!("../../docs/rules/VENDOR101.md"),
-    check: Check::Snapshot {
+pub const VERSION: Rule = rule!(
+    "VENDOR101",
+    "snapshot-version",
+    Fix::None,
+    Check::Snapshot {
         contents: false,
         run: version,
     },
-};
+);
 
-pub const MEMBERS: Rule = Rule {
-    code: "VENDOR102",
-    name: "snapshot-files",
-    default: false,
-    fix: Fix::None,
-    explanation: include_str!("../../docs/rules/VENDOR102.md"),
-    check: Check::Snapshot {
+pub const MEMBERS: Rule = rule!(
+    "VENDOR102",
+    "snapshot-files",
+    Fix::None,
+    Check::Snapshot {
         contents: true,
         run: members,
     },
-};
+);
 
-pub const HASHES: Rule = Rule {
-    code: "VENDOR103",
-    name: "snapshot-digest",
-    default: false,
-    fix: Fix::None,
-    explanation: include_str!("../../docs/rules/VENDOR103.md"),
-    check: Check::Snapshot {
+pub const HASHES: Rule = rule!(
+    "VENDOR103",
+    "snapshot-digest",
+    Fix::None,
+    Check::Snapshot {
         contents: true,
         run: hashes,
     },
-};
+);
 
 fn member(name: &str) -> bool {
     name == "LICENSE"

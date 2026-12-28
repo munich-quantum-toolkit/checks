@@ -29,23 +29,19 @@ use std::{
     path::Path,
 };
 
-pub const SHADOWED: Rule = Rule {
-    code: "BIND105",
-    name: "shadowed-stub-pattern",
-    explanation: include_str!("../../../docs/rules/BIND105.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::StubPatterns(shadowed),
-};
+pub const SHADOWED: Rule = rule!(
+    "BIND105",
+    "shadowed-stub-pattern",
+    Fix::Migration,
+    Check::StubPatterns(shadowed),
+);
 
-pub const MISSING: Rule = Rule {
-    code: "BIND107",
-    name: "missing-stub-pattern-file",
-    explanation: include_str!("../../../docs/rules/BIND107.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::PatternPaths(missing),
-};
+pub const MISSING: Rule = rule!(
+    "BIND107",
+    "missing-stub-pattern-file",
+    Fix::Migration,
+    Check::PatternPaths(missing),
+);
 
 fn configured<'a>(file: &'a NoxFile) -> &'a [(String, Range<usize>)] {
     file.patterns.get_or_init(|| {

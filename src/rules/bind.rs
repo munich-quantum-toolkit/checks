@@ -29,50 +29,40 @@ use tree_sitter::Node;
 
 pub(super) const STUBS: &str = "mqt.nox.stubs";
 
-pub const DEPENDENCY: Rule = Rule {
-    code: "BIND101",
-    name: "missing-nanobind",
-    explanation: include_str!("../../docs/rules/BIND101.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::NoxProject(|project, file| Ok(dependency(project, file).into_iter().collect())),
-};
+pub const DEPENDENCY: Rule = rule!(
+    "BIND101",
+    "missing-nanobind",
+    Fix::Migration,
+    Check::NoxProject(|project, file| Ok(dependency(project, file).into_iter().collect())),
+);
 
-pub const MODULES: Rule = Rule {
-    code: "BIND102",
-    name: "stubs-module-list",
-    explanation: include_str!("../../docs/rules/BIND102.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: Check::Script(|file| Ok(modules(file))),
-};
+pub const MODULES: Rule = rule!(
+    "BIND102",
+    "stubs-module-list",
+    Fix::Safe,
+    Check::Script(|file| Ok(modules(file))),
+);
 
-pub const COLLISION: Rule = Rule {
-    code: "BIND103",
-    name: "stub-output-collision",
-    explanation: include_str!("../../docs/rules/BIND103.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Script(|file| Ok(collisions(file))),
-};
+pub const COLLISION: Rule = rule!(
+    "BIND103",
+    "stub-output-collision",
+    Fix::None,
+    Check::Script(|file| Ok(collisions(file))),
+);
 
-pub const COVERAGE: Rule = Rule {
-    code: "BIND104",
-    name: "missing-extension-stub",
-    explanation: include_str!("../../docs/rules/BIND104.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::StubLayout(coverage),
-};
+pub const COVERAGE: Rule = rule!(
+    "BIND104",
+    "missing-extension-stub",
+    Fix::None,
+    Check::StubLayout(coverage),
+);
 
-pub const OUTPUT: Rule = Rule {
-    code: "BIND106",
-    name: "stubgen-output-option",
-    explanation: include_str!("../../docs/rules/BIND106.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Script(|file| Ok(output(file))),
-};
+pub const OUTPUT: Rule = rule!(
+    "BIND106",
+    "stubgen-output-option",
+    Fix::Migration,
+    Check::Script(|file| Ok(output(file))),
+);
 
 fn dependency(project: &Project, file: &NoxFile) -> Option<Finding> {
     let call = file.calls(STUBS).next()?;

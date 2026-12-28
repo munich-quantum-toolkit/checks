@@ -21,41 +21,35 @@ use regex::Regex;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-pub const RELEASE: Rule = Rule {
-    code: "QISKIT102",
-    name: "adapter-header-version",
-    explanation: include_str!("../../docs/rules/QISKIT102.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Cpp {
+pub const RELEASE: Rule = rule!(
+    "QISKIT102",
+    "adapter-header-version",
+    Fix::None,
+    Check::Cpp {
         applies,
         run: |file| check(file, &RELEASE),
     },
-};
+);
 
-pub const DUPLICATE: Rule = Rule {
-    code: "QISKIT103",
-    name: "duplicate-adapter-minor",
-    explanation: include_str!("../../docs/rules/QISKIT103.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Cpp {
+pub const DUPLICATE: Rule = rule!(
+    "QISKIT103",
+    "duplicate-adapter-minor",
+    Fix::None,
+    Check::Cpp {
         applies,
         run: |file| check(file, &DUPLICATE),
     },
-};
+);
 
-pub const RANGE: Rule = Rule {
-    code: "QISKIT104",
-    name: "adapter-test-minimum",
-    explanation: include_str!("../../docs/rules/QISKIT104.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Cpp {
+pub const RANGE: Rule = rule!(
+    "QISKIT104",
+    "adapter-test-minimum",
+    Fix::Migration,
+    Check::Cpp {
         applies,
         run: |file| check(file, &RANGE),
     },
-};
+);
 
 fn applies(path: &str, source: &str) -> bool {
     path.ends_with(".inc") && source.contains("MQT_QISKIT_VERSION(")

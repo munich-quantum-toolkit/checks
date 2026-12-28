@@ -21,29 +21,25 @@ use regex::Regex;
 use serde::de::{Deserializer, Error, MapAccess, Visitor};
 use std::{collections::BTreeSet, fmt, sync::LazyLock};
 
-pub const FORMAT: Rule = Rule {
-    code: "CI106",
-    name: "invalid-change-filters",
-    explanation: include_str!("../../../docs/rules/CI106.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: Check::Workflow {
+pub const FORMAT: Rule = rule!(
+    "CI106",
+    "invalid-change-filters",
+    Fix::Safe,
+    Check::Workflow {
         configs: &[],
         run: check_maps,
     },
-};
+);
 
-pub const MISSING: Rule = Rule {
-    code: "CI107",
-    name: "unknown-change-filter",
-    explanation: include_str!("../../../docs/rules/CI107.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const MISSING: Rule = rule!(
+    "CI107",
+    "unknown-change-filter",
+    Fix::None,
+    Check::Workflow {
         configs: &[],
         run: check_conditions,
     },
-};
+);
 
 const DETECTOR: &str = "reusable-change-detection.yml@";
 const BUILTINS: [&str; 6] = [

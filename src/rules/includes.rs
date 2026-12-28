@@ -19,60 +19,52 @@ use super::{Check, CppFile, Fix, Rule, nodes};
 use crate::diagnostic::Finding;
 use tree_sitter::Node;
 
-pub const PARENT: Rule = Rule {
-    code: "CPP104",
-    name: "parent-relative-include",
-    explanation: include_str!("../../docs/rules/CPP104.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Cpp {
+pub const PARENT: Rule = rule!(
+    "CPP104",
+    "parent-relative-include",
+    Fix::None,
+    Check::Cpp {
         applies: |_, source| source.contains("../") || source.contains("..\\"),
         run: |file| check(file, &PARENT),
     },
-};
+);
 
-pub const TEST: Rule = Rule {
-    code: "CPP105",
-    name: "test-framework-include",
-    explanation: include_str!("../../docs/rules/CPP105.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Cpp {
+pub const TEST: Rule = rule!(
+    "CPP105",
+    "test-framework-include",
+    Fix::None,
+    Check::Cpp {
         applies: |path, source| {
             (source.contains("gtest/") || source.contains("gmock/")) && production(path)
         },
         run: |file| check(file, &TEST),
     },
-};
+);
 
-pub const QISKIT: Rule = Rule {
-    code: "QISKIT101",
-    name: "quoted-qiskit-c-header",
-    explanation: include_str!("../../docs/rules/QISKIT101.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Cpp {
+pub const QISKIT: Rule = rule!(
+    "QISKIT101",
+    "quoted-qiskit-c-header",
+    Fix::Migration,
+    Check::Cpp {
         applies: |_, source| {
             source.contains("\"qiskit.h\"") || source.contains("\"qiskit/funcs_py.h\"")
         },
         run: |file| check(file, &QISKIT),
     },
-};
+);
 
-pub const ORDER: Rule = Rule {
-    code: "QISKIT105",
-    name: "qiskit-function-table-order",
-    explanation: include_str!("../../docs/rules/QISKIT105.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Cpp {
+pub const ORDER: Rule = rule!(
+    "QISKIT105",
+    "qiskit-function-table-order",
+    Fix::Migration,
+    Check::Cpp {
         applies: |_, s| {
             s.split_once("<qiskit/funcs")
                 .is_some_and(|(_, tail)| tail.contains("<qiskit.h>"))
         },
         run: order,
     },
-};
+);
 
 fn production(path: &str) -> bool {
     [

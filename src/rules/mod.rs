@@ -15,6 +15,24 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+macro_rules! rule {
+    ($code:literal, $name:literal, $fix:expr, $check:expr $(,)?) => {
+        $crate::rules::Rule {
+            code: $code,
+            name: $name,
+            explanation: include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/docs/rules/",
+                $code,
+                ".md"
+            )),
+            default: false,
+            fix: $fix,
+            check: $check,
+        }
+    };
+}
+
 mod bind;
 mod ci;
 pub use ci::Workflow;

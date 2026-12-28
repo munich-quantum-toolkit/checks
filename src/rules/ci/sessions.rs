@@ -19,29 +19,25 @@ use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, location, yaml_
 use anyhow::Result;
 use std::{collections::BTreeSet, ops::Range};
 
-pub const FORMAT: Rule = Rule {
-    code: "CI104",
-    name: "invalid-nox-session-list",
-    explanation: include_str!("../../../docs/rules/CI104.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Workflow {
+pub const FORMAT: Rule = rule!(
+    "CI104",
+    "invalid-nox-session-list",
+    Fix::Migration,
+    Check::Workflow {
         configs: &[],
         run: |wf, path, inputs, skipped| check(wf, path, inputs, skipped, &FORMAT),
     },
-};
+);
 
-pub const MISSING: Rule = Rule {
-    code: "CI105",
-    name: "missing-test-session",
-    explanation: include_str!("../../../docs/rules/CI105.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const MISSING: Rule = rule!(
+    "CI105",
+    "missing-test-session",
+    Fix::None,
+    Check::Workflow {
         configs: &["noxfile.py"],
         run: |wf, path, inputs, skipped| check(wf, path, inputs, skipped, &MISSING),
     },
-};
+);
 
 fn session_list(value: &str) -> Option<Vec<String>> {
     let names = serde_json::from_str::<Vec<String>>(value).ok()?;

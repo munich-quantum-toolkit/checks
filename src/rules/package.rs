@@ -24,68 +24,54 @@ use std::{
 };
 use toml_edit::{Document, Item, Key, TableLike, Value};
 
-pub const MISSING: Rule = Rule {
-    code: "PKG101",
-    name: "unknown-package-group",
-    explanation: include_str!("../../docs/rules/PKG101.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Project(|project| project.check(&MISSING)),
-};
+pub const MISSING: Rule = rule!(
+    "PKG101",
+    "unknown-package-group",
+    Fix::None,
+    Check::Project(|project| project.check(&MISSING)),
+);
 
-pub const SPELLING: Rule = Rule {
-    code: "PKG102",
-    name: "group-reference-spelling",
-    explanation: include_str!("../../docs/rules/PKG102.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: Check::Project(|project| project.check(&SPELLING)),
-};
+pub const SPELLING: Rule = rule!(
+    "PKG102",
+    "group-reference-spelling",
+    Fix::Safe,
+    Check::Project(|project| project.check(&SPELLING)),
+);
 
-pub const INVALID: Rule = Rule {
-    code: "PKG103",
-    name: "invalid-group-name",
-    explanation: include_str!("../../docs/rules/PKG103.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Project(|project| project.declarations(&INVALID)),
-};
+pub const INVALID: Rule = rule!(
+    "PKG103",
+    "invalid-group-name",
+    Fix::None,
+    Check::Project(|project| project.declarations(&INVALID)),
+);
 
-pub const DUPLICATE: Rule = Rule {
-    code: "PKG104",
-    name: "duplicate-dependency-group",
-    explanation: include_str!("../../docs/rules/PKG104.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Project(|project| project.declarations(&DUPLICATE)),
-};
+pub const DUPLICATE: Rule = rule!(
+    "PKG104",
+    "duplicate-dependency-group",
+    Fix::None,
+    Check::Project(|project| project.declarations(&DUPLICATE)),
+);
 
-pub const CYCLE: Rule = Rule {
-    code: "PKG105",
-    name: "cyclic-group-include",
-    explanation: include_str!("../../docs/rules/PKG105.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Project(|project| project.cycles()),
-};
+pub const CYCLE: Rule = rule!(
+    "PKG105",
+    "cyclic-group-include",
+    Fix::None,
+    Check::Project(|project| project.cycles()),
+);
 
-pub const EXTRA: Rule = Rule {
-    code: "PKG106",
-    name: "unknown-package-extra",
-    explanation: include_str!("../../docs/rules/PKG106.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Project(|project| project.extra_references()),
-};
+pub const EXTRA: Rule = rule!(
+    "PKG106",
+    "unknown-package-extra",
+    Fix::None,
+    Check::Project(|project| project.extra_references()),
+);
 
-pub const CLASSIFIER: Rule = Rule {
-    code: "PKG107",
-    name: "unsupported-python-classifier",
-    explanation: include_str!("../../docs/rules/PKG107.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Project(|project| project.classifiers()),
-};
+pub const CLASSIFIER: Rule = rule!(
+    "PKG107",
+    "unsupported-python-classifier",
+    Fix::Migration,
+    Check::Project(|project| project.classifiers()),
+);
 
 pub(super) const PATH: &str = "pyproject.toml";
 

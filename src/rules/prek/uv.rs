@@ -22,18 +22,16 @@ use anyhow::Result;
 const CONFIGS: &[&str] = &["uv.toml", PATH];
 const REPO: &str = "https://github.com/astral-sh/uv-pre-commit";
 
-pub const LOCK: Rule = Rule {
-    code: "PREK104",
-    name: "outdated-uv-lock-hook",
-    explanation: include_str!("../../../docs/rules/PREK104.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Configured {
+pub const LOCK: Rule = rule!(
+    "PREK104",
+    "outdated-uv-lock-hook",
+    Fix::Migration,
+    Check::Configured {
         primary: &HOOK_CONFIGS,
         configs: CONFIGS,
         run: check,
     },
-};
+);
 
 fn project_lock(hook: &Hook) -> bool {
     hook.id.value == "uv-lock"

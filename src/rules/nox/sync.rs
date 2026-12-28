@@ -24,14 +24,12 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
-pub const SELECTOR: Rule = Rule {
-    code: "NOX107",
-    name: "unknown-sync-selector",
-    explanation: include_str!("../../../docs/rules/NOX107.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Nox(|file, project, _| check(file, project)),
-};
+pub const SELECTOR: Rule = rule!(
+    "NOX107",
+    "unknown-sync-selector",
+    Fix::Migration,
+    Check::Nox(|file, project, _| check(file, project)),
+);
 
 fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
     let source = file.source;
@@ -66,14 +64,12 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
     findings
 }
 
-pub const PYTEST_COV: Rule = Rule {
-    code: "NOX108",
-    name: "missing-pytest-cov",
-    explanation: include_str!("../../../docs/rules/NOX108.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::NoxProject(|project, file| Ok(coverage(project, file))),
-};
+pub const PYTEST_COV: Rule = rule!(
+    "NOX108",
+    "missing-pytest-cov",
+    Fix::Migration,
+    Check::NoxProject(|project, file| Ok(coverage(project, file))),
+);
 
 pub(super) fn test_calls<'a>(
     file: &'a NoxFile,

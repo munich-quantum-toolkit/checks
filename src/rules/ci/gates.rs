@@ -23,29 +23,25 @@ use serde_json::Value;
 use serde_saphyr::Spanned;
 use std::{collections::BTreeSet, ops::Range, sync::LazyLock};
 
-pub const CONDITION: Rule = Rule {
-    code: "CI108",
-    name: "implicit-success-gate",
-    explanation: include_str!("../../../docs/rules/CI108.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Workflow {
+pub const CONDITION: Rule = rule!(
+    "CI108",
+    "implicit-success-gate",
+    Fix::Migration,
+    Check::Workflow {
         configs: &[],
         run: |wf, path, inputs, _| check(wf, path, inputs, &CONDITION),
     },
-};
+);
 
-pub const EXCEPTIONS: Rule = Rule {
-    code: "CI109",
-    name: "unknown-gate-job",
-    explanation: include_str!("../../../docs/rules/CI109.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const EXCEPTIONS: Rule = rule!(
+    "CI109",
+    "unknown-gate-job",
+    Fix::None,
+    Check::Workflow {
         configs: &[],
         run: |wf, path, inputs, _| check(wf, path, inputs, &EXCEPTIONS),
     },
-};
+);
 
 pub(super) const ACTION: &str = "re-actors/alls-green@";
 

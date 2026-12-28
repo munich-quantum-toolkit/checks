@@ -19,17 +19,15 @@ use super::{Analysis, Check, Finding, Fix, Rule, Workflow, location};
 use crate::rules::presets::PATH;
 use anyhow::Result;
 
-pub const MISSING: Rule = Rule {
-    code: "CI110",
-    name: "missing-cmake-preset",
-    explanation: include_str!("../../../docs/rules/CI110.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Workflow {
+pub const MISSING: Rule = rule!(
+    "CI110",
+    "missing-cmake-preset",
+    Fix::Migration,
+    Check::Workflow {
         configs: &[PATH],
         run: check,
     },
-};
+);
 
 fn check(
     workflow: &Workflow,

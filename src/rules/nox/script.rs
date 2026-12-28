@@ -21,38 +21,32 @@ use anyhow::{Context, Result, ensure};
 use std::ops::Range;
 use tree_sitter::Node;
 
-pub const DEPENDENCY: Rule = Rule {
-    code: "NOX102",
-    name: "missing-mqt-nox-dependency",
-    explanation: include_str!("../../../docs/rules/NOX102.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Script(check_dependency),
-};
+pub const DEPENDENCY: Rule = rule!(
+    "NOX102",
+    "missing-mqt-nox-dependency",
+    Fix::None,
+    Check::Script(check_dependency),
+);
 
-pub const VERSIONS: Rule = Rule {
-    code: "NOX104",
-    name: "incompatible-mqt-nox-lines",
-    explanation: include_str!("../../../docs/rules/NOX104.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::NoxProject(|project, file| {
+pub const VERSIONS: Rule = rule!(
+    "NOX104",
+    "incompatible-mqt-nox-lines",
+    Fix::Migration,
+    Check::NoxProject(|project, file| {
         let pin = file.script()?.and_then(Script::pin);
         Ok(pin
             .and_then(|script| version_mismatch(project, file, script))
             .into_iter()
             .collect())
     }),
-};
+);
 
-pub const GROUPS: Rule = Rule {
-    code: "NOX105",
-    name: "unsupported-test-groups",
-    explanation: include_str!("../../../docs/rules/NOX105.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Script(check_test_groups),
-};
+pub const GROUPS: Rule = rule!(
+    "NOX105",
+    "unsupported-test-groups",
+    Fix::None,
+    Check::Script(check_test_groups),
+);
 
 pub(super) struct Script {
     import: Range<usize>,

@@ -38,13 +38,11 @@ const HANDLES: &[&str] = &[
     "ModuleOp",
 ];
 
-pub const CONST: Rule = Rule {
-    code: "MLIR102",
-    name: "const-mlir-handle",
-    explanation: include_str!("../../docs/rules/MLIR102.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Cpp {
+pub const CONST: Rule = rule!(
+    "MLIR102",
+    "const-mlir-handle",
+    Fix::Migration,
+    Check::Cpp {
         applies: |_, source| {
             static CANDIDATE: LazyLock<Regex> = LazyLock::new(|| {
                 let handles = HANDLES.join("|");
@@ -64,15 +62,13 @@ pub const CONST: Rule = Rule {
                 .collect()
         },
     },
-};
+);
 
-pub const MODULE: Rule = Rule {
-    code: "MLIR103",
-    name: "module-handle-name",
-    explanation: include_str!("../../docs/rules/MLIR103.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Cpp {
+pub const MODULE: Rule = rule!(
+    "MLIR103",
+    "module-handle-name",
+    Fix::Migration,
+    Check::Cpp {
         applies: |_, source| {
             static NAME: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(r"(?-u)\bModuleOp\b(?:\s|const\b|[&*])*(?:module\b|/)").unwrap()
@@ -101,7 +97,7 @@ pub const MODULE: Rule = Rule {
                 .collect()
         },
     },
-};
+);
 
 #[derive(Default)]
 struct Visibility {

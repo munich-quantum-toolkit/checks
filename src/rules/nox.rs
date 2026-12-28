@@ -31,31 +31,28 @@ use std::{
 use tree_sitter::Node;
 
 pub const RULE: Rule = Rule {
-    code: "NOX101",
-    name: "missing-dependency-group",
-    explanation: include_str!("../../docs/rules/NOX101.md"),
     default: true,
-    fix: Fix::None,
-    check: Check::Nox(|file, project, skipped| check(file, project, skipped, &RULE)),
+    ..rule!(
+        "NOX101",
+        "missing-dependency-group",
+        Fix::None,
+        Check::Nox(|file, project, skipped| check(file, project, skipped, &RULE)),
+    )
 };
 
-pub const SPELLING: Rule = Rule {
-    code: "NOX103",
-    name: "nox-group-spelling",
-    explanation: include_str!("../../docs/rules/NOX103.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: Check::Nox(|file, project, skipped| check(file, project, skipped, &SPELLING)),
-};
+pub const SPELLING: Rule = rule!(
+    "NOX103",
+    "nox-group-spelling",
+    Fix::Safe,
+    Check::Nox(|file, project, skipped| check(file, project, skipped, &SPELLING)),
+);
 
-pub const SEQUENCE: Rule = Rule {
-    code: "NOX106",
-    name: "string-session-argument",
-    explanation: include_str!("../../docs/rules/NOX106.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Script(|file| Ok(sequences(file))),
-};
+pub const SEQUENCE: Rule = rule!(
+    "NOX106",
+    "string-session-argument",
+    Fix::Migration,
+    Check::Script(|file| Ok(sequences(file))),
+);
 
 fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, &'a str, Node<'a>)> {
     let source = file.source;

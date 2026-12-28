@@ -24,31 +24,27 @@ use regex::Regex;
 use std::{collections::BTreeMap, sync::LazyLock};
 use tree_sitter::Node;
 
-pub const ANNOTATION: Rule = Rule {
-    code: "REN101",
-    name: "unmatched-cmake-pin",
-    explanation: include_str!("../../../docs/rules/REN101.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Configured {
+pub const ANNOTATION: Rule = rule!(
+    "REN101",
+    "unmatched-cmake-pin",
+    Fix::Migration,
+    Check::Configured {
         primary: &[PATH],
         configs: RENOVATE_CONFIGS,
         run: |inputs| Ok(check(inputs, &ANNOTATION)),
     },
-};
+);
 
-pub const REPOSITORY: Rule = Rule {
-    code: "REN102",
-    name: "cmake-repository-mismatch",
-    explanation: include_str!("../../../docs/rules/REN102.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Configured {
+pub const REPOSITORY: Rule = rule!(
+    "REN102",
+    "cmake-repository-mismatch",
+    Fix::Migration,
+    Check::Configured {
         primary: &[PATH],
         configs: RENOVATE_CONFIGS,
         run: |inputs| Ok(check(inputs, &REPOSITORY)),
     },
-};
+);
 
 fn check(inputs: &Analysis, rule: &Rule) -> Vec<Finding> {
     let Some(Dependencies {

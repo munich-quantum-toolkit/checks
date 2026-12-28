@@ -23,18 +23,16 @@ use crate::rules::{
 use anyhow::Result;
 use std::ops::Range;
 
-pub const RUFF: Rule = Rule {
-    code: "PREK103",
-    name: "ruff-hook-order",
-    explanation: include_str!("../../../docs/rules/PREK103.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Configured {
+pub const RUFF: Rule = rule!(
+    "PREK103",
+    "ruff-hook-order",
+    Fix::Migration,
+    Check::Configured {
         primary: &HOOK_CONFIGS,
         configs: RUFF_CONFIGS,
         run: order,
     },
-};
+);
 
 fn fixes(inputs: &Analysis, hook: &Hook) -> Result<bool> {
     let has = |flags: &[&str]| hook.args().any(|arg| flags.contains(&arg));

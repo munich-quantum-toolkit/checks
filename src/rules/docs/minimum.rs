@@ -32,13 +32,11 @@ fn guide(path: &str) -> bool {
     )
 }
 
-pub const CMAKE: Rule = Rule {
-    code: "CMAKE104",
-    name: "documented-cmake-minimum",
-    explanation: include_str!("../../../docs/rules/CMAKE104.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::ProjectDocs {
+pub const CMAKE: Rule = rule!(
+    "CMAKE104",
+    "documented-cmake-minimum",
+    Fix::Migration,
+    Check::ProjectDocs {
         applies: guide,
         metadata: CMAKE_ROOT,
         run: |path, source, inputs| {
@@ -49,15 +47,13 @@ pub const CMAKE: Rule = Rule {
             Ok(check(path, source, &CMAKE, metadata, minimum))
         },
     },
-};
+);
 
-pub const PYTHON: Rule = Rule {
-    code: "DOC105",
-    name: "documented-python-minimum",
-    explanation: include_str!("../../../docs/rules/DOC105.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::ProjectDocs {
+pub const PYTHON: Rule = rule!(
+    "DOC105",
+    "documented-python-minimum",
+    Fix::Migration,
+    Check::ProjectDocs {
         applies: guide,
         metadata: package::PATH,
         run: |path, source, inputs| {
@@ -71,7 +67,7 @@ pub const PYTHON: Rule = Rule {
             ))
         },
     },
-};
+);
 
 fn check(
     path: &str,

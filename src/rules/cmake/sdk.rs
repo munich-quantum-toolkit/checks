@@ -27,13 +27,11 @@ use tree_sitter::Tree;
 pub const SETUP: &str = "cmake/SetupMLIR.cmake";
 const GUIDE: &str = "docs/installation.md";
 
-pub const SERIES: Rule = Rule {
-    code: "CORE104",
-    name: "mlir-sdk-series",
-    explanation: include_str!("../../../docs/rules/CORE104.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Sdk {
+pub const SERIES: Rule = rule!(
+    "CORE104",
+    "mlir-sdk-series",
+    Fix::None,
+    Check::Sdk {
         target: SETUP,
         run: |sdk, _| {
             if sdk.compatible() {
@@ -54,19 +52,17 @@ pub const SERIES: Rule = Rule {
             }]
         },
     },
-};
+);
 
-pub const DEFAULT: Rule = Rule {
-    code: "CORE105",
-    name: "documented-mlir-sdk",
-    explanation: include_str!("../../../docs/rules/CORE105.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: Check::Sdk {
+pub const DEFAULT: Rule = rule!(
+    "CORE105",
+    "documented-mlir-sdk",
+    Fix::Safe,
+    Check::Sdk {
         target: GUIDE,
         run: documented,
     },
-};
+);
 
 pub struct Sdk<'a> {
     source: &'a str,
@@ -193,17 +189,15 @@ fn documented(sdk: &Sdk, source: &str) -> Vec<Finding> {
 const DOCKERFILE: &str = ".devcontainer/Dockerfile";
 const ARCHIVE: &str = "https://github.com/munich-quantum-software/setup-mlir/archive/";
 
-pub const CONTAINER: Rule = Rule {
-    code: "CORE106",
-    name: "devcontainer-mlir-sdk",
-    explanation: include_str!("../../../docs/rules/CORE106.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Sdk {
+pub const CONTAINER: Rule = rule!(
+    "CORE106",
+    "devcontainer-mlir-sdk",
+    Fix::Migration,
+    Check::Sdk {
         target: DOCKERFILE,
         run: container,
     },
-};
+);
 
 fn installer(tree: &Tree, source: &str) -> Option<Range<usize>> {
     let mut revision = None;
