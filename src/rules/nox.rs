@@ -41,6 +41,89 @@ pub const SPELLING: Rule = Rule {
     check: Check::Nox(|file, project, skipped| check(file, project, skipped, &SPELLING)),
 };
 
+pub const SEQUENCE: Rule = Rule {
+    code: "NOX106",
+    name: "string-session-argument",
+    explanation: include_str!("../../docs/rules/NOX106.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::Script(|file| Ok(sequences(file))),
+};
+
+fn sequences(file: &NoxFile) -> Vec<Finding> {
+    let source = file.source;
+    let mut findings = Vec::new();
+    for call in nodes(&file.tree).filter(|n| n.kind() == "call") {
+        let Some(helper) = call
+            .child_by_field_name("function")
+            .and_then(|f| source[f.byte_range()].strip_prefix("mqt.nox."))
+        else {
+            continue;
+        };
+        let Some(args) = call.child_by_field_name("arguments") else {
+            continue;
+        };
+        for arg in args.named_children(&mut args.walk()) {
+            let Some((name, value)) = keyword(arg, source) else {
+                continue;
+            };
+            let accepts_sequence = matches!(
+                (helper, name),
+                ("tests" | "utils.install", "groups")
+                    | ("tests" | "utils.run_pytest", "extra_deps")
+                    | (
+                        "tests" | "minimums" | "qiskit" | "docs" | "utils.install",
+                        "install_args"
+                    )
+                    | (
+                        "tests" | "minimums" | "qiskit" | "utils.run_pytest",
+                        "pytest_args"
+                    )
+                    | ("docs" | "utils.run_sphinx", "sphinx_args")
+                    | ("stubs", "stubgen_args")
+            );
+            let raw = &source[value.byte_range()];
+            if !accepts_sequence || value.kind() != "string" || !raw.starts_with(['\'', '"']) {
+                continue;
+            }
+            let replacement = literal(value, source)
+                .filter(|s| !s.is_empty() && !s.contains(char::is_whitespace))
+                .filter(|s| name != "groups" || super::package::valid_name(s))
+                .map(|_| format!("[{raw}]"));
+            findings.push(Finding {
+                code: SEQUENCE.code,
+                severity: Default::default(),
+                primary: Span::new("noxfile.py", source, value.byte_range()),
+                message: format!("MQT Nox expands `{name}` one character at a time"),
+                help: "Pass a list with one item per argument".into(),
+                related: None,
+                replacement,
+            });
+        }
+    }
+    findings
+}
+
+pub(super) fn keyword<'s, 't>(arg: Node<'t>, source: &'s str) -> Option<(&'s str, Node<'t>)> {
+    if arg.kind() != "keyword_argument" {
+        return None;
+    }
+    let name = arg.child_by_field_name("name")?;
+    Some((
+        &source[name.byte_range()],
+        arg.child_by_field_name("value")?,
+    ))
+}
+
+pub(super) fn literal<'a>(node: Node, source: &'a str) -> Option<&'a str> {
+    let raw = &source[node.byte_range()];
+    if node.kind() != "string" || !raw.starts_with(['\'', '"']) || raw.len() < 2 {
+        return None;
+    }
+    let value = raw.get(1..raw.len() - 1)?;
+    (!value.contains(['\\', '\'', '"'])).then_some(value)
+}
+
 fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usize>)>> {
     let function = call.child_by_field_name("function")?.byte_range();
     let helper = &source[function.clone()];
@@ -57,11 +140,10 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
         if arg.kind() == "dictionary_splat" {
             return None;
         }
-        if arg.kind() != "keyword_argument" {
+        let Some((name, value)) = keyword(arg, source) else {
             continue;
-        }
-        let value = arg.child_by_field_name("value")?;
-        match &source[arg.child_by_field_name("name")?.byte_range()] {
+        };
+        match name {
             "build_isolation" => match value.kind() {
                 "false" => build = Some(("build", value.byte_range())),
                 "true" => (),
@@ -78,17 +160,11 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
                     if s.kind() == "comment" {
                         continue;
                     }
-                    if s.kind() != "string" {
-                        return None;
-                    }
-                    let raw = &source[s.byte_range()];
-                    if !raw.starts_with(['\'', '"']) || raw.len() < 3 {
-                        return None;
-                    }
-                    let name = &raw[1..raw.len() - 1];
-                    if !name
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+                    let name = literal(s, source)?;
+                    if name.is_empty()
+                        || !name
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
                     {
                         return None;
                     }
@@ -265,23 +341,13 @@ fn session_name<'a>(node: Node, expr: Node, source: &'a str) -> Option<&'a str> 
             if arg.kind() == "dictionary_splat" {
                 return None;
             }
-            if arg.kind() != "keyword_argument"
-                || &source[arg.child_by_field_name("name")?.byte_range()] != "name"
-            {
+            let Some(("name", value)) = keyword(arg, source) else {
                 continue;
-            }
-            let value = arg.child_by_field_name("value")?;
+            };
             if value.kind() == "none" {
                 return Some(default);
             }
-            let raw = &source[value.byte_range()];
-            if value.kind() != "string" || !raw.starts_with(['\'', '"']) {
-                return None;
-            }
-            let name = &raw[1..raw.len() - 1];
-            if name.contains(['\\', '\'', '"']) {
-                return None;
-            }
+            let name = literal(value, source)?;
             return Some(if name.is_empty() { default } else { name });
         }
     }

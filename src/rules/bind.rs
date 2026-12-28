@@ -19,6 +19,7 @@ pub(super) mod patterns;
 
 use super::{
     Check, Fix, NoxFile, Project, Rule,
+    nox::{keyword, literal},
     package::{PATH, canonical, distribution, module_name, valid_name},
 };
 use crate::diagnostic::{Finding, Severity, Span};
@@ -157,11 +158,10 @@ fn arguments<'a>(call: Node<'a>, source: &str) -> Option<StubCall<'a>> {
     let mut result = StubCall::default();
     for arg in args.named_children(&mut args.walk()) {
         result.splat |= arg.kind() == "dictionary_splat";
-        if arg.kind() != "keyword_argument" {
+        let Some((name, value)) = keyword(arg, source) else {
             continue;
-        }
-        let value = arg.child_by_field_name("value")?;
-        match &source[arg.child_by_field_name("name")?.byte_range()] {
+        };
+        match name {
             "modules" => result.modules = Some(value),
             "output_dir" => result.custom_output |= value.kind() != "none",
             "stubgen_args" => {
@@ -178,15 +178,6 @@ fn arguments<'a>(call: Node<'a>, source: &str) -> Option<StubCall<'a>> {
         }
     }
     Some(result)
-}
-
-fn literal<'a>(node: Node, source: &'a str) -> Option<&'a str> {
-    let raw = &source[node.byte_range()];
-    if node.kind() != "string" || !raw.starts_with(['\'', '"']) || raw.len() < 2 {
-        return None;
-    }
-    let value = raw.get(1..raw.len() - 1)?;
-    (!value.contains(['\\', '\'', '"'])).then_some(value)
 }
 
 fn modules(file: &NoxFile) -> Vec<Finding> {
