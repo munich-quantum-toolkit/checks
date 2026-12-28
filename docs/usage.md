@@ -137,7 +137,9 @@ either `noxfile.py` or `pyproject.toml` checks both files.
 [NOX104](rules/NOX104.md) compares `mqt-nox` versions in the script and the
 development group. [NOX105](rules/NOX105.md) checks support for custom test
 groups. [NOX106](rules/NOX106.md) catches single strings expanded into
-individual characters. Python is parsed without executing it.
+individual characters. [NOX107](rules/NOX107.md) checks the groups and extras
+passed to `uv sync` through `install_args`. Python is parsed without executing
+it.
 
 ### PKG · Python packaging
 

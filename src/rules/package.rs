@@ -160,6 +160,27 @@ impl<'a> Project<'a> {
             .try_fold(self.doc.as_item(), |item, &part| item.get(part))
     }
 
+    pub(super) fn extras(&self) -> Option<(&str, Vec<String>)> {
+        let name = self.get(&["project", "name"])?.as_str()?;
+        if self
+            .get(&["project", "dynamic"])
+            .and_then(|v| v.as_array())
+            .is_some_and(|a| {
+                a.iter()
+                    .any(|v| v.as_str() == Some("optional-dependencies"))
+            })
+        {
+            return None;
+        }
+        let known = self
+            .get(&["project", "optional-dependencies"])
+            .and_then(|v| v.as_table_like())
+            .into_iter()
+            .flat_map(|t| t.iter().map(|(key, _)| canonical(key)))
+            .collect();
+        Some((name, known))
+    }
+
     pub(super) fn has_group(&self, name: &str) -> bool {
         self.names.contains_key(&canonical(name))
     }

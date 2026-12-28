@@ -121,26 +121,10 @@ fn missing(path: &str, source: &str, project: &Project) -> Vec<Finding> {
     if requirements.is_empty() {
         return findings;
     }
-    let Some(name) = project.get(&["project", "name"]).and_then(|v| v.as_str()) else {
+    let Some((name, known)) = project.extras() else {
         return findings;
     };
-    if project
-        .get(&["project", "dynamic"])
-        .and_then(|v| v.as_array())
-        .is_some_and(|a| {
-            a.iter()
-                .any(|v| v.as_str() == Some("optional-dependencies"))
-        })
-    {
-        return findings;
-    }
     let package = canonical(name);
-    let known: Vec<_> = project
-        .get(&["project", "optional-dependencies"])
-        .and_then(|v| v.as_table_like())
-        .into_iter()
-        .flat_map(|t| t.iter().map(|(key, _)| canonical(key)))
-        .collect();
     let file = Source::new(path, source);
     for req in requirements {
         if canonical(req.package) != package {

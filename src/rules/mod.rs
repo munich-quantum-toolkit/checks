@@ -97,6 +97,7 @@ pub const RULES: &[Rule] = &[
     nox::script::VERSIONS,
     nox::script::GROUPS,
     nox::SEQUENCE,
+    nox::SELECTOR,
     package::MISSING,
     package::SPELLING,
     package::INVALID,
