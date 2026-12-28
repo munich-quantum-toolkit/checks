@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[BIND107]** · `missing-stub-pattern-file` · Opt-in migration\
   Reconnect a moved nanobind pattern file to its stub session when the name has
-  one match. ([**@burgholzer**])
+  one match. ([#59]) ([**@burgholzer**])
 - **[PREK103]** · `ruff-hook-order` · Opt-in migration\
   Run Ruff fixes before formatting by exchanging reversed prek priorities.
   ([#57]) ([**@burgholzer**])
@@ -280,6 +280,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#59]: https://github.com/munich-quantum-toolkit/checks/pull/59
 [#58]: https://github.com/munich-quantum-toolkit/checks/pull/58
 [#57]: https://github.com/munich-quantum-toolkit/checks/pull/57
 [#56]: https://github.com/munich-quantum-toolkit/checks/pull/56
