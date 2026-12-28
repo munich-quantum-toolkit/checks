@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[QISKIT105]** · `qiskit-function-table-order` · Opt-in migration\
   Keep the Qiskit API header before its function table and swap adjacent
-  directives on request. ([**@burgholzer**])
+  directives on request. ([#63]) ([**@burgholzer**])
 - **[DOC103]** · `unquoted-install-extra` · Safe fix\
   Quote literal extras in Markdown installation commands to prevent shell
   expansion. ([#61]) ([**@burgholzer**])
@@ -295,6 +295,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#63]: https://github.com/munich-quantum-toolkit/checks/pull/63
 [#62]: https://github.com/munich-quantum-toolkit/checks/pull/62
 [#61]: https://github.com/munich-quantum-toolkit/checks/pull/61
 [#60]: https://github.com/munich-quantum-toolkit/checks/pull/60
