@@ -206,44 +206,41 @@ pub struct NoxFile<'a> {
 
 impl<'a> NoxFile<'a> {
     pub(super) fn calls(&self, helper: &'static str) -> impl Iterator<Item = Node<'_>> {
-        nodes(&self.tree).filter(move |node| {
-            node.kind() == "call"
-                && node
-                    .child_by_field_name("function")
-                    .is_some_and(|f| &self.source[f.byte_range()] == helper)
-        })
+        self.source
+            .contains(helper)
+            .then_some(&self.tree)
+            .into_iter()
+            .flat_map(nodes)
+            .filter(move |node| {
+                node.kind() == "call"
+                    && node
+                        .child_by_field_name("function")
+                        .is_some_and(|f| &self.source[f.byte_range()] == helper)
+            })
     }
 
     pub(super) fn has_session(&self, selector: &str) -> Option<bool> {
         let sessions = self.sessions.get_or_init(|| session_names(self));
         let name = selector.split('(').next()?;
-        let base = name
-            .rsplit_once('-')
-            .filter(|(_, version)| {
-                version
-                    .trim_start_matches("pypy")
-                    .starts_with(|c: char| c.is_ascii_digit())
-            })
-            .map_or(name, |(base, _)| base);
-        // Keep literal names such as project-3.14 ahead of the versioned form.
-        if !sessions.dynamic
-            && !sessions.names.contains(name)
-            && !sessions.names.contains(selector)
-            && !sessions.imports.contains(base)
-            && let Some(versions) = sessions.versions.get(base)
-            && let Some(minor) = name
-                .strip_prefix(base)
-                .and_then(|v| v.strip_prefix('-'))
-                .and_then(super::package::python_minor)
-        {
-            return Some(versions.contains(&minor));
-        }
-        let candidates = [selector, name, base];
-        if candidates.iter().any(|key| sessions.names.contains(key)) {
+        // A literal registration such as project-3.14 wins over a versioned name.
+        if sessions.names.contains_key(selector) || sessions.names.contains_key(name) {
             return Some(true);
         }
-        (!sessions.dynamic && !candidates.iter().any(|key| sessions.imports.contains(key)))
-            .then_some(false)
+        let mut unknown = sessions.dynamic
+            || sessions.imports.contains(name)
+            || sessions.imports.contains(selector);
+        // Both the session and the interpreter can contain hyphens.
+        for (sep, _) in name.match_indices('-') {
+            let base = &name[..sep];
+            let version = &name[sep + 1..];
+            unknown |= sessions.imports.contains(base);
+            if let Some(versions) = sessions.names.get(base)
+                && versions.as_ref().is_none_or(|v| v.contains(&version))
+            {
+                return Some(true);
+            }
+        }
+        (!unknown).then_some(false)
     }
 
     pub fn parse(source: &'a str) -> Result<Self> {
@@ -311,8 +308,8 @@ fn check(
 
 #[derive(Default)]
 struct Sessions<'a> {
-    names: BTreeSet<&'a str>,
-    versions: BTreeMap<&'a str, Vec<u32>>,
+    // None means computed interpreters. An empty list means the base name only.
+    names: BTreeMap<&'a str, Option<Vec<&'a str>>>,
     imports: BTreeSet<&'a str>,
     dynamic: bool,
 }
@@ -355,7 +352,7 @@ fn session_names<'a>(file: &NoxFile<'a>) -> Sessions<'a> {
         }
         match session_name(node, expr, source) {
             Some(name) => {
-                if !sessions.names.insert(name) {
+                if sessions.names.insert(name, Some(vec![])).is_some() {
                     sessions.dynamic = true;
                 }
                 if let Some(value) = matrix::python(expr, source) {
@@ -365,18 +362,23 @@ fn session_names<'a>(file: &NoxFile<'a>) -> Sessions<'a> {
             None => sessions.dynamic = true,
         }
     }
-    let values: Vec<_> = matrices.iter().map(|(_, node)| *node).collect();
-    let resolved = matrix::resolve(file, &values);
+    let resolved = matrix::resolve(file, matrices.iter().map(|(_, node)| *node));
     for (name, node) in matrices {
         let value = resolved[&node.start_byte()];
-        if matches!(value.kind(), "list" | "tuple")
-            && let Some(versions) = value
+        let versions = match value.kind() {
+            "true" | "false" | "none" => continue,
+            "string" => literal(value, source).map(|name| vec![name]),
+            "list" | "tuple" => value
                 .named_children(&mut value.walk())
-                .map(|v| super::package::python_minor(literal(v, source)?))
-                .collect::<Option<Vec<_>>>()
-            && !versions.is_empty()
-        {
-            sessions.versions.insert(name, versions);
+                .filter(|v| v.kind() != "comment")
+                .map(|v| literal(v, source))
+                .collect::<Option<Vec<_>>>(),
+            _ => None,
+        };
+        if versions.as_ref().is_some_and(Vec::is_empty) {
+            sessions.names.remove(name);
+        } else {
+            sessions.names.insert(name, versions);
         }
     }
     sessions

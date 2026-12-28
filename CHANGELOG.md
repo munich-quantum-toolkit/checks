@@ -336,6 +336,10 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- [CI104] flags null session lists. [CI105] matches literal Nox interpreter
+  names exactly, including PyPy and free-threaded builds, and distinguishes a
+  session without an interpreter from an empty matrix. ([#92])
+  ([**@burgholzer**])
 - [MLIR102] and [MLIR103] respect local and class aliases that hide MLIR
   handles, including in out-of-line methods. Both checks reuse name lookup
   results within each scope. ([#91]) ([**@burgholzer**])
@@ -377,6 +381,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#92]: https://github.com/munich-quantum-toolkit/checks/pull/92
 [#91]: https://github.com/munich-quantum-toolkit/checks/pull/91
 [#90]: https://github.com/munich-quantum-toolkit/checks/pull/90
 [#88]: https://github.com/munich-quantum-toolkit/checks/pull/88
