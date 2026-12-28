@@ -415,7 +415,7 @@ impl Plan {
                         }
                         let file = match &cpp {
                             Some(file) => file,
-                            None => cpp.insert(CppFile::parse(path, source)?),
+                            None => cpp.insert(CppFile::parse(path, source, rules)?),
                         };
                         run(file)
                     }

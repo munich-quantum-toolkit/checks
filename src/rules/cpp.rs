@@ -246,14 +246,25 @@ impl<'a> CppFile<'a> {
         })
     }
 
-    pub fn parse(path: &'a str, source: &'a str) -> Result<Self> {
+    pub(crate) fn parse(path: &'a str, source: &'a str, rules: &[&Rule]) -> Result<Self> {
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_cpp::LANGUAGE.into())?;
-        let tree = parser.parse(source, None).context("Failed to parse C++")?;
+        // A documentation-only scan needs lexical context up to the last possible block.
+        let input = if let Some((_, tail)) = source.rsplit_once("/**")
+            && let Some((_, rest)) = tail.split_once("*/")
+            && !rules.iter().any(|r| {
+                r.code != BLOCK.code
+                    && matches!(r.check, Check::Cpp { applies, .. } if applies(path, source))
+            }) {
+            &source[..source.len() - rest.len()]
+        } else {
+            source
+        };
+        let tree = parser.parse(input, None).context("Failed to parse C++")?;
         let mut comments = Suppressions::default();
         let root = tree.root_node();
         let mut end = 0;
-        for start in candidates(source) {
+        for start in candidates(input) {
             if start >= end
                 && let Some(node) = root.named_descendant_for_byte_range(start, start + 1)
                 && node.kind() == "comment"
