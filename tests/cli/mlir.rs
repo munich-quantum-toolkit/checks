@@ -21,7 +21,8 @@ use std::fs;
 const TEST: &str = r#"TEST_F(Parse, Module) {
   auto ir = mlir::parseSourceString<mlir::ModuleOp>(R"mlir(
     module {}
-  )mlir", compilerContext.get());
+  )mlir", compilerContext.get()\
+  );
   ASSERT_TRUE(ir);
   ASSERT_TRUE(succeeded(verify(*ir)));
   ASSERT_TRUE(succeeded(qco::verifyLinearity(*ir)));
@@ -38,7 +39,7 @@ fn removes_only_the_immediate_verification_after_review() {
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0]["related"]["line"], 2);
-    assert_eq!(found[0]["primary"]["line"], 6);
+    assert_eq!(found[0]["primary"]["line"], 7);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     let expected = source.replace("  ASSERT_TRUE(succeeded(verify(*ir)));\r\n", "");
     for _ in 0..2 {

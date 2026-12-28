@@ -239,6 +239,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Skip parsing C++ files for [MLIR101] when the assertion follows a builder
+  or conversion without a parser context. ([**@burgholzer**])
 - ⚡ Build each batch of edits in source order. When a recheck blocks an edit,
   the error identifies the affected rule and location. ([#60])
   ([**@burgholzer**])
