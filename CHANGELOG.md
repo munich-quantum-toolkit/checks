@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[REN101]** · `unmatched-cmake-pin` · Opt-in migration\
+  Report annotations the MQT Renovate preset would miss and repair spacing
+  around supported CMake pins on request. ([**@burgholzer**])
 - **[PKG106]** · `unknown-package-extra` · Diagnostic only\
   Catch undeclared extras requested by cibuildwheel or another extra in the same
   distribution. ([#72]) ([**@burgholzer**])
@@ -460,6 +463,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [REL104]: docs/rules/REL104.md
 [REL105]: docs/rules/REL105.md
 [REL106]: docs/rules/REL106.md
+[REN101]: docs/rules/REN101.md
 [REV101]: docs/rules/REV101.md
 [REV102]: docs/rules/REV102.md
 [VENDOR101]: docs/rules/VENDOR101.md
