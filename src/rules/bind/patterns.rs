@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{STUBS, arguments, literal};
+use super::{STUBS, arguments, literal, option};
 use crate::{
     diagnostic::{Finding, Span},
     relative,
@@ -53,10 +53,7 @@ fn configured(file: &NoxFile, path: &str) -> bool {
             let name = if next {
                 Some(arg)
             } else {
-                arg.strip_prefix("--pattern-file=").or_else(|| {
-                    arg.strip_prefix("-p")
-                        .map(|s| s.strip_prefix('=').unwrap_or(s))
-                })
+                option(arg, "-p", "--pattern-file")
             };
             if name.is_some_and(|s| relative(Path::new(s)).as_deref().is_ok_and(|p| p == path)) {
                 return true;

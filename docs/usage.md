@@ -43,7 +43,8 @@ a `.pyi` file there rechecks the layout. Only filenames are needed for this
 check. [BIND105](rules/BIND105.md) reports repeated nanobind patterns in `.txt`
 files under `bindings/` selected by a literal `--pattern-file` or `-p`. Review
 the first replacement before removing unreachable blocks with
-`--fix --allow-migration BIND105`.
+`--fix --allow-migration BIND105`. [BIND106](rules/BIND106.md) keeps stub
+generation and formatting in the same directory.
 
 ### CI · MQT Workflows
 
