@@ -114,7 +114,7 @@ a release and select individual rule codes to control adoption.
 ### Changed
 
 - ⚡ Skip parsing C++ files when [CPP101], [CPP102] and [CPP103] only encounter
-  ordinary scoped suppressions. ([**@burgholzer**])
+  ordinary scoped suppressions. ([#28]) ([**@burgholzer**])
 - [BIND102] now accepts Unicode identifiers in module names and leaves
   non-identifiers unchanged. ([#25]) ([**@burgholzer**])
 - ✨ Extend [NOX101] to the minimums, Qiskit, docs and stubs sessions and
@@ -147,6 +147,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#28]: https://github.com/munich-quantum-toolkit/checks/pull/28
 [#27]: https://github.com/munich-quantum-toolkit/checks/pull/27
 [#25]: https://github.com/munich-quantum-toolkit/checks/pull/25
 [#23]: https://github.com/munich-quantum-toolkit/checks/pull/23
