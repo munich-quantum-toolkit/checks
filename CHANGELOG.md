@@ -125,7 +125,7 @@ a release and select individual rule codes to control adoption.
 - **[MLIR102]** · `const-mlir-handle` · Opt-in migration\
   Check explicit MLIR handles and views for `const` and offer to update
   initialized local copies. ([#32]) ([**@burgholzer**])
-- **[MLIR103]** · `module-handle-name` · Diagnostic only\
+- **[MLIR103]** · `module-handle-name` · Opt-in migration\
   Recommend `moduleOp` for MLIR module handles named `module`. ([#32])
   ([**@burgholzer**])
 - **[CI108]** · `implicit-success-gate` · Opt-in migration\
@@ -251,6 +251,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [MLIR103] can rename a `ModuleOp` parameter and its direct uses in a function
+  or lambda with `--fix --allow-migration MLIR103`. ([**@burgholzer**])
 - [PKG101] and [PKG102] check dependency groups in direct `uv pip install`
   commands in cibuildwheel's `before-build` and `before-test` hooks. Equivalent
   spellings can be fixed automatically. ([#69]) ([**@burgholzer**])
