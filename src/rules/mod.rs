@@ -108,6 +108,7 @@ pub const RULES: &[Rule] = &[
     nox::SEQUENCE,
     nox::SELECTOR,
     nox::PYTEST_COV,
+    nox::matrix::VERSION,
     package::MISSING,
     package::SPELLING,
     package::INVALID,

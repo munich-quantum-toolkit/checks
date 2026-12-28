@@ -89,6 +89,12 @@ pub const CLASSIFIER: Rule = Rule {
 
 pub(super) const PATH: &str = "pyproject.toml";
 
+pub(super) fn python_minor(version: &str) -> Option<u32> {
+    let text = version.strip_prefix("3.")?;
+    let minor = text.parse::<u32>().ok()?;
+    (minor.to_string() == text).then_some(minor)
+}
+
 pub(super) fn valid_name(name: &str) -> bool {
     static VALID: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$").unwrap());
@@ -229,9 +235,8 @@ impl<'a> Project<'a> {
             list.iter().filter_map(|item| {
                 let text = item
                     .as_str()?
-                    .strip_prefix("Programming Language :: Python :: 3.")?;
-                let minor = text.parse::<u32>().ok()?;
-                (minor.to_string() == text).then_some((minor, item))
+                    .strip_prefix("Programming Language :: Python :: ")?;
+                Some((python_minor(text)?, item))
             })
         };
         // Nox needs at least one version classifier to build its default matrix.

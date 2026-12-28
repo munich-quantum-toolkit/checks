@@ -155,6 +155,9 @@ it.
 Nox's coverage options. Review the dependency and run `uv lock` after applying
 the migration.
 
+[NOX109](rules/NOX109.md) checks explicit test interpreters against the minimum
+Python version.
+
 ### PKG · Python packaging
 
 [PKG101](rules/PKG101.md) checks references to dependency groups in

@@ -412,3 +412,60 @@ plugins = ["Pytest.Cov>=7.1"]
         assert_eq!(out["diagnostics"], serde_json::json!([]));
     }
 }
+
+#[test]
+fn interpreter_edits_keep_a_supported_version_and_skip_shared_non_test_lists() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("noxfile.py");
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nrequires-python='>=3.11.5'\n",
+    )
+    .unwrap();
+    let script = "VERSIONS = ['3.9', '3.10', '3.11']
+@nox.session(python=VERSIONS)
+def tests(s):
+    mqt.nox.tests(s)
+@nox.session(python=VERSIONS)
+def minimums(s):
+    mqt.nox.minimums(s)
+";
+    let args = [
+        "--select",
+        "NOX109",
+        "--json",
+        "--strict",
+        "--fix",
+        "--allow-migration",
+        "NOX109",
+    ];
+    fs::write(&path, script).unwrap();
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        script.replace("'3.9', '3.10', ", "")
+    );
+    for dynamic in [
+        format!("{script}other = VERSIONS\n"),
+        script.replace("'3.10'", "newest()"),
+        script.replace("mqt.nox.tests(s)", "other.tests(s)"),
+        script.replace("mqt.nox.tests(s)", "mqt.nox.tests(s, **options)"),
+        script.replace("@nox.session", "VERSIONS.pop()\n@nox.session"),
+    ] {
+        fs::write(&path, &dynamic).unwrap();
+        check(root, &args, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), dynamic);
+    }
+    for (value, count) in [
+        ("'3.10'", 1),
+        ("['3.9', '3.10']", 2),
+        ("('3.10', '3.12')", 1),
+    ] {
+        let manual = script.replace("['3.9', '3.10', '3.11']", value);
+        fs::write(&path, &manual).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&check(root, &args, 1)).unwrap();
+        assert_eq!(parsed["diagnostics"].as_array().unwrap().len(), count);
+        assert_eq!(fs::read_to_string(&path).unwrap(), manual);
+    }
+}

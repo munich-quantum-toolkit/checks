@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[NOX109]** · `unsupported-test-python` · Opt-in migration\
+  Compare MQT Nox test interpreters with the Python minimum and offer to remove
+  unsupported versions from literal matrices. ([#85]) ([**@burgholzer**])
 - **[NOX108]** · `missing-pytest-cov` · Opt-in migration\
   Check the groups selected by MQT Nox test sessions and offer to add pytest-cov
   for the helper's coverage options. ([#84]) ([**@burgholzer**])
@@ -364,6 +367,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#85]: https://github.com/munich-quantum-toolkit/checks/pull/85
 [#84]: https://github.com/munich-quantum-toolkit/checks/pull/84
 [#83]: https://github.com/munich-quantum-toolkit/checks/pull/83
 [#82]: https://github.com/munich-quantum-toolkit/checks/pull/82
@@ -495,6 +499,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [NOX106]: docs/rules/NOX106.md
 [NOX107]: docs/rules/NOX107.md
 [NOX108]: docs/rules/NOX108.md
+[NOX109]: docs/rules/NOX109.md
 [PKG101]: docs/rules/PKG101.md
 [PKG102]: docs/rules/PKG102.md
 [PKG103]: docs/rules/PKG103.md
