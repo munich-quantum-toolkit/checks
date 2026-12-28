@@ -499,6 +499,45 @@ before-test = "uv pip install --only-binary cryptography --group TEST.BASE"
 }
 
 #[test]
+fn python_classifiers_keep_supported_minors_and_review_ambiguous_edits() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = "[project]
+requires-python = '>=3.11.5'
+classifiers = [
+    'Programming Language :: Python :: 3.8', # explain
+    'Programming Language :: Python :: 3.9',
+    'Programming Language :: Python :: 3.10',
+    'Programming Language :: Python :: 3.11',
+]
+"
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = [
+        "--select",
+        "PKG107",
+        "--json",
+        "--fix",
+        "--allow-migration",
+        "PKG107",
+    ];
+    let result = check(dir.path(), &args, 1);
+    let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let issues = parsed["diagnostics"].as_array().unwrap();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(issues[0]["related"]["line"], 2);
+    assert!(issues[0]["replacement"].is_null());
+    let expected=source.replace("    'Programming Language :: Python :: 3.9',\r\n    'Programming Language :: Python :: 3.10',\r\n","");
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    let unsupported = source.replace("3.11.5", "3.12");
+    fs::write(&path, &unsupported).unwrap();
+    check(dir.path(), &args, 1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), unsupported);
+    fs::write(&path, source.replace("3.11.5", "3.11.5,<4")).unwrap();
+    check(dir.path(), &args, 0);
+}
+
+#[test]
 fn wheel_and_self_extras_resolve_only_against_static_project_metadata() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pyproject.toml");

@@ -78,6 +78,15 @@ pub const EXTRA: Rule = Rule {
     check: Check::Project(|project| project.extra_references()),
 };
 
+pub const CLASSIFIER: Rule = Rule {
+    code: "PKG107",
+    name: "unsupported-python-classifier",
+    explanation: include_str!("../../docs/rules/PKG107.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::Project(|project| project.classifiers()),
+};
+
 pub(super) const PATH: &str = "pyproject.toml";
 
 pub(super) fn valid_name(name: &str) -> bool {
@@ -190,6 +199,63 @@ impl<'a> Project<'a> {
     pub(super) fn get(&self, path: &[&str]) -> Option<&Item> {
         path.iter()
             .try_fold(self.doc.as_item(), |item, &part| item.get(part))
+    }
+
+    pub(super) fn python_minimum(&self) -> Option<(&str, std::ops::Range<usize>)> {
+        let v = self.get(&["project", "requires-python"])?;
+        Some((v.as_str()?.trim().strip_prefix(">=")?.trim(), v.span()?))
+    }
+
+    fn classifiers(&self) -> Vec<Finding> {
+        let Some((floor, requirement)) = self.python_minimum() else {
+            return vec![];
+        };
+        let Some([3, minimum, ..]) = super::numeric_version(floor) else {
+            return vec![];
+        };
+        let Some(list) = self
+            .get(&["project", "classifiers"])
+            .and_then(Item::as_array)
+        else {
+            return vec![];
+        };
+        let versions = || {
+            list.iter().filter_map(|item| {
+                let text = item
+                    .as_str()?
+                    .strip_prefix("Programming Language :: Python :: 3.")?;
+                let minor = text.parse::<u32>().ok()?;
+                (minor.to_string() == text).then_some((minor, item))
+            })
+        };
+        // Nox needs at least one version classifier to build its default matrix.
+        let can_remove = versions().any(|(minor, _)| minor >= minimum);
+        let source = self.doc.raw();
+        let mut findings = Vec::new();
+        for (minor, item) in versions().filter(|(minor, _)| *minor < minimum) {
+            let mut range = item.span().unwrap();
+            let start = source[..range.start].rfind('\n').map_or(0, |p| p + 1);
+            let mut replacement = None;
+            if can_remove
+                && self.literal(item).is_some()
+                && source[start..range.start].trim().is_empty()
+                && let Some((tail, _)) = source[range.end..].split_once('\n')
+                && tail.trim() == ","
+            {
+                range = start..range.end + tail.len() + 1;
+                replacement = Some(String::new());
+            }
+            findings.push(Finding {
+                code: CLASSIFIER.code,
+                severity: Default::default(),
+                primary: Span::new(PATH, source, range),
+                related: Some(Span::new(PATH, source, requirement.clone())),
+                message: format!("Python 3.{minor} is below the required minimum of {floor}"),
+                help: "Remove the outdated classifier or revise the Python requirement".into(),
+                replacement,
+            });
+        }
+        findings
     }
 
     pub(super) fn extras(&self) -> Option<(&str, Vec<String>)> {

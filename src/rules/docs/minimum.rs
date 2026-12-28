@@ -62,12 +62,13 @@ pub const PYTHON: Rule = Rule {
         metadata: package::PATH,
         run: |path, source, inputs| {
             let project = inputs.project()?;
-            let minimum = project
-                .doc
-                .get("project")
-                .and_then(|p| p.get("requires-python"))
-                .and_then(|v| Some((v.as_str()?.trim().strip_prefix(">=")?.trim(), v.span()?)));
-            Ok(check(path, source, &PYTHON, project.doc.raw(), minimum))
+            Ok(check(
+                path,
+                source,
+                &PYTHON,
+                project.doc.raw(),
+                project.python_minimum(),
+            ))
         },
     },
 };
