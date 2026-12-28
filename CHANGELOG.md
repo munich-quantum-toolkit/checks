@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[BIND105]** · `shadowed-stub-pattern` · Opt-in migration\
+  Remove unreachable repeated nanobind queries after checking which replacement
+  to keep. ([#49]) ([**@burgholzer**])
 - **[VENDOR101]** · `snapshot-version` · Diagnostic only\
   Check the embedded version of a vendored SDK against its directory. ([#48])
   ([**@burgholzer**])
@@ -238,6 +241,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#49]: https://github.com/munich-quantum-toolkit/checks/pull/49
 [#48]: https://github.com/munich-quantum-toolkit/checks/pull/48
 [#47]: https://github.com/munich-quantum-toolkit/checks/pull/47
 [#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
@@ -287,6 +291,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [BIND102]: docs/rules/BIND102.md
 [BIND103]: docs/rules/BIND103.md
 [BIND104]: docs/rules/BIND104.md
+[BIND105]: docs/rules/BIND105.md
 [CI101]: docs/rules/CI101.md
 [CI102]: docs/rules/CI102.md
 [CI103]: docs/rules/CI103.md

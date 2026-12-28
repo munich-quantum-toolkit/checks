@@ -219,6 +219,13 @@ impl Plan {
                 .iter()
                 .any(|name| paths.iter().any(|path| Path::new(path).starts_with(name)))
         };
+        let in_tree = |dir: &str, extension: &str| {
+            requested.iter().any(|name| {
+                let path = Path::new(name);
+                path.starts_with(dir)
+                    && (path.extension().is_some_and(|ext| ext == extension) || path.is_dir())
+            })
+        };
         let mut stubs = BTreeSet::new();
         for &rule in &settings.rules {
             let paths = match rule.check {
@@ -287,15 +294,34 @@ impl Plan {
                     }
                     continue;
                 }
+                Check::StubPatterns(_) => {
+                    let script = "noxfile.py";
+                    let all = root || requested.contains(script);
+                    let dir = Path::new("bindings");
+                    if !(all || in_tree("bindings", "txt"))
+                        || !settings.allows(rule, script)
+                        || !Path::new(script).try_exists()?
+                    {
+                        continue;
+                    }
+                    let mut paths = BTreeSet::new();
+                    collect_paths(dir, "txt", &mut paths)?;
+                    for path in paths {
+                        if !path.ends_with("/CMakeLists.txt")
+                            && settings.allows(rule, &path)
+                            && (all || requested.iter().any(|p| Path::new(&path).starts_with(p)))
+                        {
+                            tasks.entry(script.into()).or_default();
+                            tasks.entry(path).or_default().push(rule);
+                        }
+                    }
+                    continue;
+                }
                 Check::NoxProject(_) | Check::StubLayout(_) => {
                     let layout = matches!(rule.check, Check::StubLayout(_));
-                    let stub_input = || {
-                        requested.iter().any(|name| {
-                            (name == "python" || name.starts_with("python/"))
-                                && (name.ends_with(".pyi") || Path::new(name).is_dir())
-                        })
-                    };
-                    if (project || requested.contains("noxfile.py") || (layout && stub_input()))
+                    if (project
+                        || requested.contains("noxfile.py")
+                        || (layout && in_tree("python", "pyi")))
                         && settings.allows(rule, "pyproject.toml")
                         && settings.allows(rule, "noxfile.py")
                         && Path::new("pyproject.toml").try_exists()?
@@ -485,6 +511,7 @@ impl Plan {
                     }
                     Check::Review { run, .. } => run(project.as_ref().unwrap(), &inputs)?,
                     Check::Project(check) => check(project.as_ref().unwrap()),
+                    Check::StubPatterns(check) => check(inputs.nox()?.unwrap(), path, source),
                     Check::StubLayout(check) => check(
                         inputs.nox()?.unwrap(),
                         project.as_ref().unwrap(),

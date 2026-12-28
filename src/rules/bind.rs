@@ -15,6 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod patterns;
+
 use super::{
     Check, Fix, NoxFile, Project, Rule,
     package::{PATH, canonical, distribution, module_name, valid_name},
@@ -145,6 +147,7 @@ fn add_requirement(project: &Project, build: &Array) -> Option<String> {
 #[derive(Default)]
 struct StubCall<'a> {
     modules: Option<Node<'a>>,
+    stubgen: Option<Node<'a>>,
     splat: bool,
     custom_output: bool,
 }
@@ -162,6 +165,7 @@ fn arguments<'a>(call: Node<'a>, source: &str) -> Option<StubCall<'a>> {
             "modules" => result.modules = Some(value),
             "output_dir" => result.custom_output |= value.kind() != "none",
             "stubgen_args" => {
+                result.stubgen = Some(value);
                 result.custom_output |= !matches!(value.kind(), "list" | "tuple")
                     || value.named_children(&mut value.walk()).any(|n| {
                         n.kind() != "comment"
@@ -295,6 +299,7 @@ fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<
             modules: Some(list),
             custom_output: false,
             splat: false,
+            ..
         }) = arguments(call, file.source)
         else {
             continue;
