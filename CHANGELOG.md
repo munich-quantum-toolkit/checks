@@ -13,14 +13,14 @@ a release and select individual rule codes to control adoption.
 ### New rules
 
 - **[VENDOR101]** · `snapshot-version` · Diagnostic only\
-  Check the embedded version of a vendored SDK against its directory.
+  Check the embedded version of a vendored SDK against its directory. ([#48])
   ([**@burgholzer**])
 - **[VENDOR102]** · `snapshot-files` · Diagnostic only\
-  Report missing or unrecorded headers and licenses in SDK snapshots.
+  Report missing or unrecorded headers and licenses in SDK snapshots. ([#48])
   ([**@burgholzer**])
 - **[VENDOR103]** · `snapshot-digest` · Diagnostic only\
   Verify recorded SHA-256 digests of vendored headers and licenses offline.
-  ([**@burgholzer**])
+  ([#48]) ([**@burgholzer**])
 - **[REL106]** · `invalid-pr-path` · Safe fix\
   Correct `/pulls/NUMBER` in GitHub PR definitions and report missing repository
   names. ([#46]) ([**@burgholzer**])
@@ -238,6 +238,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#48]: https://github.com/munich-quantum-toolkit/checks/pull/48
 [#47]: https://github.com/munich-quantum-toolkit/checks/pull/47
 [#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
 [#45]: https://github.com/munich-quantum-toolkit/checks/pull/45
