@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[PREK105]** · `unknown-ty-selector` · Opt-in migration\
+  Check the ty hook's groups and extras against project metadata and offer to
+  correct swapped flags. ([#79]) ([**@burgholzer**])
+- **[PREK106]** · `ty-pass-filenames` · Opt-in migration\
+  Restore the ty hook's project-wide invocation when filenames are forwarded to
+  `uv check`. ([#79]) ([**@burgholzer**])
 - **[CMAKE104]** · `documented-cmake-minimum` · Opt-in migration\
   Warn when setup instructions recommend an older CMake than the root build
   accepts and offer to align the version. ([#78]) ([**@burgholzer**])
@@ -344,6 +350,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#79]: https://github.com/munich-quantum-toolkit/checks/pull/79
 [#78]: https://github.com/munich-quantum-toolkit/checks/pull/78
 [#77]: https://github.com/munich-quantum-toolkit/checks/pull/77
 [#76]: https://github.com/munich-quantum-toolkit/checks/pull/76
@@ -483,6 +490,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md
 [PREK104]: docs/rules/PREK104.md
+[PREK105]: docs/rules/PREK105.md
+[PREK106]: docs/rules/PREK106.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md

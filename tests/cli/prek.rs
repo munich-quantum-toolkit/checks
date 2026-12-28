@@ -178,3 +178,77 @@ fn uv_lock_uses_the_effective_project_minimum_and_skips_custom_commands() {
     fs::write(uv, "required-version = '>=0.10.0,<0.11'").unwrap();
     assert_eq!(run(".")["changed"], serde_json::json!([]));
 }
+
+#[test]
+fn ty_migrations_respect_hook_arguments_and_the_selected_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let repo = "https://github.com/astral-sh/ty-pre-commit";
+    let project = "[project]\nname = 'probe'\n[project.optional-dependencies]\ndocs = []\n";
+    let args = [
+        "--select",
+        "PREK105,PREK106",
+        "--strict",
+        "--fix",
+        "--allow-migration",
+        "PREK105,PREK106",
+        "pyproject.toml",
+    ];
+    for config in ["prek.toml", "pyproject.toml", ".pre-commit-config.yaml"] {
+        let path = root.join(config);
+        fs::write(root.join("pyproject.toml"), project).unwrap();
+        let data = if config.ends_with(".toml") {
+            let prefix = if config == "pyproject.toml" { format!("{project}[tool.prek]\n") } else { String::new() };
+            format!(r#"{prefix}repos = [{{repo="{repo}",hooks=[{{id="ty",pass_filenames=true,args=["--group", "docs"]}}]}}]"#)
+        } else {
+            format!("repos:\n  - repo: {repo}\n    hooks:\n      - id: ty\n        pass_filenames: true\n        args: ['--group', 'docs'] # π\n")
+        }.replace('\n',"\r\n");
+        fs::write(&path, &data).unwrap();
+        check(root, &args, 0);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            data.replace("true", "false").replace("--group", "--extra")
+        );
+        fs::remove_file(path).unwrap();
+    }
+}
+
+#[test]
+fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nname='probe'\n[dependency-groups]\ntyping=[]\n",
+    )
+    .unwrap();
+    let path = root.join(".pre-commit-config.yaml");
+    let source = r"repos:
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    hooks:
+      - {id: ty, args: [--no-project, --extra=typing]}
+      - {id: ty, entry: custom, pass_filenames: true}
+      - {id: ty, args: [--only-dev, --extra=typing]}
+      - {id: ty, args: [--only-group=typo]}
+  - repo: local
+    hooks:
+      - {id: ty, pass_filenames: true}
+";
+    fs::write(&path, source).unwrap();
+    let out = check(
+        root,
+        &[
+            "--select",
+            "PREK105,PREK106",
+            "--strict",
+            "--json",
+            "--fix",
+            "--allow-migration",
+            "PREK105,PREK106",
+        ],
+        1,
+    );
+    let r: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(r["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+}

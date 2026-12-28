@@ -41,7 +41,7 @@ fn project_lock(hook: &Hook) -> bool {
     hook.id.value == "uv-lock"
         && hook.entry.is_none()
         && matches!(hook.language.as_deref(), None | Some("python"))
-        && !hook.args.iter().any(|arg| {
+        && !hook.args().any(|arg| {
             matches!(
                 arg.split('=').next(),
                 Some("--directory" | "--project" | "--no-config" | "--config-file" | "--script")

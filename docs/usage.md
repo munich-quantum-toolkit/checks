@@ -166,7 +166,9 @@ tests and by the project's own optional dependencies.
 prevent those hooks from processing generated stubs. [PREK103](rules/PREK103.md)
 checks that Ruff fixes run before formatting when priorities are explicit.
 [PREK104](rules/PREK104.md) checks that the uv version pinned by the lock hook
-meets the project minimum.
+meets the project minimum. [PREK105](rules/PREK105.md) checks the groups and
+extras passed to the ty hook. [PREK106](rules/PREK106.md) catches filename
+arguments that prevent the project check from running.
 
 ### QDMI · Device discovery
 

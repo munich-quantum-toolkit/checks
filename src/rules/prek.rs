@@ -16,6 +16,7 @@
 // limitations under the License.
 
 pub(super) mod order;
+pub(super) mod ty;
 pub(super) mod uv;
 
 use super::{Analysis, Check, Fix, Rule, bind::STUBS};
@@ -48,7 +49,8 @@ struct Hook {
     language: Option<String>,
     priority: Option<serde_saphyr::Spanned<serde_json::Value>>,
     #[serde(default)]
-    args: Vec<String>,
+    args: Vec<serde_saphyr::Spanned<String>>,
+    pass_filenames: Option<serde_saphyr::Spanned<bool>>,
     files: Option<String>,
     exclude: Option<String>,
     #[serde(default)]
@@ -118,6 +120,10 @@ impl Analysis<'_> {
 }
 
 impl Hook {
+    fn args(&self) -> impl Iterator<Item = &str> {
+        self.args.iter().map(|arg| arg.value.as_str())
+    }
+
     fn runs_at(&self, stage: &str) -> bool {
         self.stages.is_empty()
             || self
