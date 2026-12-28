@@ -261,21 +261,33 @@ fn check_ty(
     if calls.is_empty() {
         return Ok(vec![]);
     }
-    if inputs.has_hook("ty")? {
+    let selection = inputs.select_hook("ty", None)?;
+    if selection.runnable {
         return Ok(vec![]);
     }
     let name = inputs.hook_config().unwrap_or(".pre-commit-config.yaml");
+    let (reason, action) = if selection.first.is_some() {
+        (
+            "no matching hook runs at the pre-commit or manual stage",
+            "Enable the pre-commit or manual stage",
+        )
+    } else {
+        (
+            "no root hook has that ID or alias",
+            "Configure the `ty` hook",
+        )
+    };
     let mut findings = Vec::new();
     for (job, uses) in calls {
         findings.push(Finding {
             code: TY_HOOK.code,
             severity: Default::default(),
             primary: location(path, source, uses)?,
-            related: None,
-            message: format!("Job `{job}` requests `ty` but no root hook has that ID or alias"),
-            help: format!(
-                "Configure the `ty` hook in {name} or set `enable-ty: false` for this job"
-            ),
+            related: selection
+                .first
+                .and_then(|id| location(name, &files[name], id).ok()),
+            message: format!("Job `{job}` requests `ty` but {reason}"),
+            help: format!("{action} in {name} or set `enable-ty: false` for this job"),
             replacement: None,
         });
     }

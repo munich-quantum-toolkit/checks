@@ -30,6 +30,8 @@ use serde::Deserialize;
 #[derive(Default, Deserialize)]
 pub(super) struct Hooks {
     repos: Vec<Repo>,
+    #[serde(default)]
+    default_stages: Vec<String>,
     #[serde(skip)]
     has_anchors: bool,
 }
@@ -85,6 +87,12 @@ impl Hooks {
     }
 }
 
+#[derive(Default)]
+pub(super) struct Selection<'a> {
+    pub(super) first: Option<&'a serde_saphyr::Spanned<String>>,
+    pub(super) runnable: bool,
+}
+
 impl Analysis<'_> {
     pub(super) fn hook_config(&self) -> Option<&'static str> {
         HOOK_CONFIGS
@@ -103,33 +111,45 @@ impl Analysis<'_> {
         Ok(self.hooks.get_or_init(|| config))
     }
 
-    fn matching_hooks<'a>(&'a self, selector: &'a str) -> Result<impl Iterator<Item = &'a Hook>> {
-        Ok(self
-            .hooks()?
-            .repos
-            .iter()
-            .flat_map(|repo| &repo.hooks)
-            .filter(move |hook| {
-                hook.id.value == selector || hook.alias.as_deref() == Some(selector)
-            }))
+    pub(super) fn select_hook(&self, selector: &str, kind: Option<&str>) -> Result<Selection<'_>> {
+        let config = self.hooks()?;
+        let mut selection = Selection::default();
+        for repo in &config.repos {
+            for hook in &repo.hooks {
+                if hook.id.value != selector && hook.alias.as_deref() != Some(selector) {
+                    continue;
+                }
+                selection.first.get_or_insert(&hook.id);
+                // Other remote manifests can supply stages that override the root defaults.
+                let stages = if hook.stages.is_empty()
+                    && (repo.repo.as_deref() == Some("local") || repo.is_ty())
+                {
+                    &config.default_stages
+                } else {
+                    &hook.stages
+                };
+                if (runs_at(stages, "pre-commit") || runs_at(stages, "manual"))
+                    && kind.is_none_or(|tag| hook.accepts(tag))
+                {
+                    selection.runnable = true;
+                    return Ok(selection);
+                }
+            }
+        }
+        Ok(selection)
     }
+}
 
-    pub(super) fn has_hook(&self, selector: &str) -> Result<bool> {
-        Ok(self.matching_hooks(selector)?.next().is_some())
-    }
+fn runs_at(stages: &[String], stage: &str) -> bool {
+    stages.is_empty()
+        || stages
+            .iter()
+            .any(|s| s == stage || (s == "commit" && stage == "pre-commit"))
 }
 
 impl Hook {
     fn args(&self) -> impl Iterator<Item = &str> {
         self.args.iter().map(|arg| arg.value.as_str())
-    }
-
-    fn runs_at(&self, stage: &str) -> bool {
-        self.stages.is_empty()
-            || self
-                .stages
-                .iter()
-                .any(|s| s == stage || (s == "commit" && stage == "pre-commit"))
     }
 
     fn accepts(&self, kind: &str) -> bool {
@@ -177,12 +197,9 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
     };
     let mut findings = Vec::new();
     for selector in ["license-tools", "ruff-check", "ruff-format"] {
-        let mut hooks = inputs.matching_hooks(selector)?.peekable();
-        let first = hooks.peek().copied();
+        let Selection { first, runnable } = inputs.select_hook(selector, Some("pyi"))?;
         let missing = first.is_none();
-        if missing != (rule.code == MISSING.code)
-            || hooks.any(|h| (h.runs_at("pre-commit") || h.runs_at("manual")) && h.accepts("pyi"))
-        {
+        if missing != (rule.code == MISSING.code) || runnable {
             continue;
         }
         let (message, help) = if missing {
@@ -197,12 +214,12 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
             )
         };
         let hook = match (first, selector) {
-            (None, "ruff-format") => inputs.matching_hooks("ruff-check")?.next(),
-            (None, "ruff-check") => inputs.matching_hooks("ruff-format")?.next(),
+            (None, "ruff-format") => inputs.select_hook("ruff-check", None)?.first,
+            (None, "ruff-check") => inputs.select_hook("ruff-format", None)?.first,
             _ => first,
         };
         let path = inputs.hook_config().unwrap_or(".pre-commit-config.yaml");
-        let related = hook.and_then(|h| super::ci::location(path, &inputs.files[path], &h.id).ok());
+        let related = hook.and_then(|h| super::ci::location(path, &inputs.files[path], h).ok());
         findings.push(Finding {
             code: rule.code,
             severity: Severity::Warning,

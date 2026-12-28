@@ -21,6 +21,14 @@ use anyhow::Result;
 
 const REPO: &str = "https://github.com/astral-sh/ty-pre-commit";
 
+impl super::Repo {
+    pub(super) fn is_ty(&self) -> bool {
+        self.repo
+            .as_deref()
+            .is_some_and(|url| url.trim_end_matches(".git") == REPO)
+    }
+}
+
 pub const SELECTOR: Rule = Rule {
     code: "PREK105",
     name: "unknown-ty-selector",
@@ -62,11 +70,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
         .transpose()?;
     let mut findings = Vec::new();
     for (i, repo) in hooks.repos.iter().enumerate() {
-        if repo
-            .repo
-            .as_deref()
-            .is_none_or(|url| url.trim_end_matches(".git") != REPO)
-        {
+        if !repo.is_ty() {
             continue;
         }
         for (j, hook) in repo.hooks.iter().enumerate() {

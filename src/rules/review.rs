@@ -113,7 +113,7 @@ fn check(project: &Project, inputs: &Analysis, rule: &Rule) -> Result<Vec<Findin
     let present = if rule.code == RENOVATE.code {
         has_renovate(inputs)?
     } else {
-        inputs.has_hook(tool)?
+        inputs.select_hook(tool, None)?.first.is_some()
     };
     if present {
         return Ok(vec![]);

@@ -107,9 +107,9 @@ fn order(inputs: &Analysis) -> Result<Vec<Finding>> {
             || [check, format]
                 .iter()
                 .any(|h| h.files.is_some() || h.exclude.is_some())
-            || !["pre-commit", "manual"]
-                .iter()
-                .any(|stage| check.runs_at(stage) && format.runs_at(stage))
+            || !["pre-commit", "manual"].iter().any(|stage| {
+                super::runs_at(&check.stages, stage) && super::runs_at(&format.stages, stage)
+            })
             || !["python", "pyi"]
                 .iter()
                 .any(|tag| check.accepts(tag) && format.accepts(tag))

@@ -230,6 +230,39 @@ ignore = ["NOX", "BIND", "PREK"]
 }
 
 #[test]
+fn ci101_requires_a_runnable_ty_hook() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = ".github/workflows/lint.yml";
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    fs::write(root.join(path), "jobs:\n  lint:\n    uses: munich-quantum-toolkit/workflows/.github/workflows/reusable-python-linter.yml@v3.1.2\n").unwrap();
+    let hooks = ".pre-commit-config.yaml";
+    let config = "default_stages: [pre-push]
+repos:
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.5.0
+    hooks: [{id: ty}]
+  - repo: local
+    hooks: [{id: types, alias: ty, stages: [commit-msg]}]
+";
+    fs::write(root.join(hooks), config).unwrap();
+    let result = check(root, &["--select", "CI101", "--json", hooks], 1);
+    let json: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(json["diagnostics"][0]["related"]["line"], 5);
+    assert!(result.contains("manual stage"));
+    for stage in ["manual", "pre-commit", "commit"] {
+        fs::write(root.join(hooks), config.replace("commit-msg", stage)).unwrap();
+        check(root, &["--select", "CI101", path], 0);
+    }
+    fs::write(
+        root.join(hooks),
+        config.replace("astral-sh/ty-pre-commit", "example/other"),
+    )
+    .unwrap();
+    check(root, &["--select", "CI101", hooks], 0);
+}
+
+#[test]
 fn ci101_checks_both_sides_of_the_workflow_contract() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

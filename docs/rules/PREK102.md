@@ -29,7 +29,7 @@ repos:
         types_or: [python, pyi]
 ```
 
-This warning checks explicit hook stages and type filters for ordinary
-non-executable text stubs. It leaves filename patterns and upstream hook
-defaults to prek. Run `prek run ruff-format --files path/to/example.pyi` with a
-real stub and check that the hook ran.
+This warning checks stages and type filters for ordinary non-executable text
+stubs. Local hooks inherit `default_stages`. prek resolves filename patterns and
+upstream hook defaults. Run `prek run ruff-format --files path/to/example.pyi`
+with a real stub and check that the hook ran.

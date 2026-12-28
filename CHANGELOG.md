@@ -283,6 +283,9 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [CI101] reports hooks that let the Python lint workflow pass without running
+  ty. [CI101] and [PREK102] now account for local hook stage defaults.
+  ([**@burgholzer**])
 - ⚡ Skip parsing C++ code after the last candidate suppression when only
   comment checks apply. Skip an already ordered Qiskit header pair before
   parsing. ([#81]) ([**@burgholzer**])
