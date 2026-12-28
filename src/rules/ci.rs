@@ -17,6 +17,7 @@
 
 pub(super) mod filters;
 pub(super) mod gates;
+pub(super) mod presets;
 pub(super) mod sessions;
 
 use super::{Analysis, Check, Fix, Rule};
@@ -25,6 +26,7 @@ use crate::{
     diagnostic::{Finding, Span},
 };
 use anyhow::{Context, Result};
+use regex::Regex;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_saphyr::Spanned;
@@ -32,6 +34,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
     rc::Rc,
+    sync::LazyLock,
 };
 
 pub const TY_HOOK: Rule = Rule {
@@ -105,6 +108,7 @@ fn condition<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Spanned<V
 struct Inputs {
     enable_ty: Option<String>,
     check_stubs: Option<String>,
+    preset_name: Option<Spanned<String>>,
     sessions: Option<Spanned<Value>>,
     draft_sessions: Option<Spanned<Value>>,
     extend_default_filters: Option<Spanned<Value>>,
@@ -112,6 +116,61 @@ struct Inputs {
 }
 
 impl Job {
+    /// Enumerate literal choices only when the whole matrix axis is known.
+    fn choices<'a>(&'a self, input: &'a str) -> Option<Vec<&'a str>> {
+        if !input.contains("${{") {
+            return Some(vec![input]);
+        }
+        let expr = input
+            .trim()
+            .strip_prefix("${{")?
+            .strip_suffix("}}")?
+            .trim()
+            .strip_prefix("matrix.")?;
+        let matrix = self.strategy.as_ref()?.get("matrix")?.as_object()?;
+        static BRANCH: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"^([a-zA-Z_][\w-]*)\s*==\s*'([^']+)'\s*&&\s*'([^']+)'\s*\|\|\s*'([^']+)'$")
+                .unwrap()
+        });
+        let branch = BRANCH.captures(expr).map(|c| c.extract::<4>().1);
+        let key = branch.map_or(expr, |[key, ..]| key);
+        if matrix.contains_key("exclude") {
+            return None;
+        }
+        let mut values = Vec::new();
+        if let Some(axis) = matrix.get(key) {
+            for value in axis.as_array()? {
+                values.push(value.as_str()?);
+            }
+        } else if matrix.len() != 1 || !matrix.contains_key("include") {
+            return None;
+        }
+        if let Some(rows) = matrix.get("include") {
+            for row in rows.as_array()? {
+                match row.as_object()?.get(key) {
+                    Some(value) => values.push(value.as_str()?),
+                    None if matrix.contains_key(key) => (),
+                    None => return None,
+                }
+            }
+        }
+        if values.is_empty() || values.iter().any(|s| s.contains("${{")) {
+            return None;
+        }
+        if let Some([_, target, yes, no]) = branch {
+            for value in &mut values {
+                *value = if value.eq_ignore_ascii_case(target) {
+                    yes
+                } else {
+                    no
+                };
+            }
+        }
+        values.sort_unstable();
+        values.dedup();
+        Some(values)
+    }
+
     fn calls(&self, workflow: &str) -> Option<&Spanned<String>> {
         let uses = self.uses.as_ref()?;
         uses.value
@@ -217,6 +276,10 @@ pub(super) fn yaml_range<T>(value: &Spanned<T>, source: &str) -> Result<std::ops
     let end = start + span.byte_len().context("missing YAML byte length")? as usize;
     source.get(start..end).context("invalid YAML span")?;
     Ok(start..end)
+}
+
+fn literal(raw: &str, value: &str) -> bool {
+    raw == value || raw == format!("'{value}'") || raw == format!("\"{value}\"")
 }
 
 pub(super) fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {

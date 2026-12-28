@@ -209,6 +209,17 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
             output = run(runner, "run", "mqt-checks", "--files", path, status=1)
             assert "CI101" in output, output
 
+        presets = "CMakePresets.json"
+        (root / presets).write_text('{"version":3}', encoding="utf-8")
+        (root / workflow).write_text(
+            "jobs:\n  lint:\n    uses: munich-quantum-toolkit/workflows/"
+            ".github/workflows/reusable-cpp-linter.yml@v3.1.2\n",
+            encoding="utf-8",
+        )
+        run("git", "add", "--", presets, workflow.as_posix())
+        output = run(runner, "run", "mqt-checks", "--files", presets, status=1)
+        assert "CI110" in output, output
+
 
 if __name__ == "__main__":
     main(Path(sys.argv[1]))

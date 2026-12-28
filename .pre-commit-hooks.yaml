@@ -10,6 +10,7 @@
     | ^docs?/.*\.rst$
     | ^(?:
         (?:bindings/)?mlir/\.clang-tidy
+        | CMakePresets\.json
         | cmake/(?:ExternalDependencies|SetupMLIR)\.cmake
         | \.devcontainer/Dockerfile
         | vendor/[^/]+/[^/]+/(?:PROVENANCE\.json|LICENSE)

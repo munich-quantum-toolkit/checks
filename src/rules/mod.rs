@@ -64,6 +64,7 @@ pub const RULES: &[Rule] = &[
     ci::filters::MISSING,
     ci::gates::CONDITION,
     ci::gates::EXCEPTIONS,
+    ci::presets::MISSING,
     cmake::MINIMUM,
     cmake::VERSION,
     core::REQUIREMENTS,
