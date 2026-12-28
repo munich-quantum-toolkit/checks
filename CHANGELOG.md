@@ -14,9 +14,9 @@ a release and select individual rule codes to control adoption.
 
 - **[CI106]** · `invalid-change-filters` · Safe fix\
   Validate change detection inputs and correct capitalization of built-in filter
-  names. ([**@burgholzer**])
+  names. ([#29]) ([**@burgholzer**])
 - **[CI107]** · `unknown-change-filter` · Diagnostic only\
-  Report job conditions that check for undeclared additional filters.
+  Report job conditions that check for undeclared additional filters. ([#29])
   ([**@burgholzer**])
 - **[CPP104]** · `parent-relative-include` · Diagnostic only\
   Report literal includes that traverse parent directories. ([#27])
@@ -120,7 +120,7 @@ a release and select individual rule codes to control adoption.
 ### Changed
 
 - [CI104] now avoids editing inputs shared through a YAML anchor on a job or its
-  input mapping. ([**@burgholzer**])
+  input mapping. ([#29]) ([**@burgholzer**])
 - ⚡ Skip parsing C++ files when [CPP101], [CPP102] and [CPP103] only encounter
   ordinary scoped suppressions. ([#28]) ([**@burgholzer**])
 - [BIND102] now accepts Unicode identifiers in module names and leaves
@@ -155,6 +155,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#29]: https://github.com/munich-quantum-toolkit/checks/pull/29
 [#28]: https://github.com/munich-quantum-toolkit/checks/pull/28
 [#27]: https://github.com/munich-quantum-toolkit/checks/pull/27
 [#25]: https://github.com/munich-quantum-toolkit/checks/pull/25
