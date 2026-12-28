@@ -23,7 +23,9 @@ uv run --locked --only-dev prek run --all-files
    writes and command execution.
 3. Write the rule page in `docs/rules`. Include an example, a correction and any
    cases where an automatic edit could change intent. The CLI embeds this page.
-   `cargo test --test catalog` checks the fenced examples and exact edit.
+   Link it from the [rule families](usage.md#rule-families). Put each input in a
+   fenced block under **Example** and the corrected file under **Correction**.
+   `cargo test --test catalog` runs both through the CLI and checks exact edits.
 4. Exercise edge cases with `cargo test --test cli`. Test unrelated content,
    already-correct inputs and repeated fixes. Use a diagnostic alone whenever
    the intended repair is ambiguous.

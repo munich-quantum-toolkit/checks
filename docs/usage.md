@@ -12,26 +12,45 @@ mqt-checks check --select DOC102 --diff README.md
 mqt-checks check --select DOC102 --fix --allow-migration DOC102 README.md
 ```
 
-[NOX101](rules/NOX101.md) checks MQT Nox dependency groups by default. Passing
-either `noxfile.py` or `pyproject.toml` checks both files.
-[NOX102](rules/NOX102.md) checks inline dependencies in `noxfile.py`.
-[NOX103](rules/NOX103.md) fixes the spelling of explicit group references.
-Python is parsed without executing it.
+Directory scans respect Git ignore files and skip common build, vendor and
+environment directories.
 
-For projects using `mqt.nox.stubs`, [BIND101](rules/BIND101.md) checks that the
-build group includes nanobind. [BIND102](rules/BIND102.md) checks the module
-list. The dependency migration can update `pyproject.toml` when you pass
-`noxfile.py`. Review the diff and run `uv lock` after applying it.
+## Rule families
+
+Use `--select` with the family prefix or follow a code to see an example and its
+correction. The list below tracks the development version. Run
+`mqt-checks rule --all` for the rules available in your installation.
+
+### BIND · Python bindings
+
+For `mqt.nox.stubs`, [BIND101](rules/BIND101.md) checks that the build group
+includes nanobind. [BIND102](rules/BIND102.md) checks the module list. The
+dependency migration can update `pyproject.toml` when you pass `noxfile.py`.
+Review the diff and run `uv lock` after applying it.
+
+### CI · MQT Workflows
+
+[CI101](rules/CI101.md) checks that the MQT Python lint workflow can select a
+root `ty` hook. [CI102](rules/CI102.md) checks the minimum version of reusable
+MQT workflows. [CI103](rules/CI103.md) checks that requests for stub
+regeneration have a `stubs` session. Passing a hook configuration or
+`noxfile.py` rechecks the corresponding requirement across workflows.
+
+### CMAKE · Native dependencies
 
 [CMAKE101](rules/CMAKE101.md) checks that the default fetch in
 `cmake/ExternalDependencies.cmake` meets its minimum version.
 [CMAKE102](rules/CMAKE102.md) detects a stale version declaration. After
 verifying the pin, opt in with `--fix --allow-migration CMAKE102`.
 
+### CORE · MQT Core
+
 [CORE101](rules/CORE101.md) compares MQT Core release lines used to build and
 run native wheels. [CORE102](rules/CORE102.md) checks versioned Linux library
 exclusions in cibuildwheel. Verify the provider wheel's filenames before opting
 in with `--fix --allow-migration CORE102`.
+
+### CPP · C and C++
 
 [CPP101](rules/CPP101.md) flags blanket clang-tidy suppressions.
 [CPP102](rules/CPP102.md) fixes whitespace before a named list and
@@ -39,25 +58,42 @@ in with `--fix --allow-migration CORE102`.
 C and C++ source comments without a compilation database. Exclude additional
 generated or third-party trees using `exclude`.
 
+### DOC · Documentation
+
+[DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
+pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
+
+### MLIR · Compiler tests
+
 [MLIR101](rules/MLIR101.md) identifies verification that immediately repeats the
 default MLIR parser's work in C++ tests. Use `--select MLIR101 --diff` to review
 the proposed removals before opting into the migration.
 
+### NOX · MQT Nox sessions
+
+[NOX101](rules/NOX101.md) checks MQT Nox dependency groups by default. Passing
+either `noxfile.py` or `pyproject.toml` checks both files.
+[NOX102](rules/NOX102.md) checks inline dependencies in `noxfile.py`.
+[NOX103](rules/NOX103.md) fixes the spelling of explicit group references.
+Python is parsed without executing it.
+
+### PKG · Python packaging
+
+[PKG101](rules/PKG101.md) checks references to dependency groups in
+`pyproject.toml`. [PKG102](rules/PKG102.md) fixes equivalent spellings.
+
+### REL · Release notes
+
+[REL102](rules/REL102.md) sorts PR definitions by descending number and
+[REL103](rules/REL103.md) sorts contributor definitions by login. The visible
+credits stay in place. If [REL101](rules/REL101.md) finds a PR number mismatch,
+the command reports it for review even after fixing other issues in that file.
+
+### REV · repo-review waivers
+
 [REV101](rules/REV101.md) and [REV102](rules/REV102.md) check repo-review
 waivers that name Renovate or typos. Both warn by default. Projects with central
 configuration can ignore these checks.
-
-[DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
-pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
-[CI101](rules/CI101.md) checks that the MQT Python lint workflow can select a
-root `ty` hook. [CI103](rules/CI103.md) checks that requests for stub
-regeneration have a `stubs` session. Passing a hook configuration or
-`noxfile.py` rechecks the corresponding requirement across workflows.
-[CI102](rules/CI102.md) checks the minimum version of reusable MQT workflows.
-[PKG101](rules/PKG101.md) checks references to dependency groups in
-`pyproject.toml`. [PKG102](rules/PKG102.md) fixes equivalent spellings.
-Directory scans respect Git ignore files and skip common build, vendor and
-environment directories.
 
 ## Configuration
 
@@ -96,11 +132,6 @@ Preview release note edits before applying them.
 mqt-checks check --select REL --diff
 mqt-checks check --select REL --fix
 ```
-
-[REL102](rules/REL102.md) sorts PR definitions by descending number and
-[REL103](rules/REL103.md) sorts contributor definitions by login. The visible
-credits stay in place. If [REL101](rules/REL101.md) finds a PR number mismatch,
-the command reports it for review even after fixing other issues in that file.
 
 `--diff` previews all proposed edits, including migrations. `--fix` applies safe
 edits. Add `--allow-migration DOC102` to apply the arXiv migration too. The

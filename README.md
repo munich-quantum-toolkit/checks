@@ -52,36 +52,20 @@ mqt-checks rule --all
 mqt-checks check --select DOC102 --diff README.md
 ```
 
+Browse the
+[rule families](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/usage.md#rule-families)
+for worked examples and corrections. To inspect the rules available in your
+installed version, use `mqt-checks rule --all`. Select a family by its prefix,
+or use individual codes.
+
+```sh
+mqt-checks rule NOX101
+mqt-checks check --select NOX
+```
+
 The
 [usage guide](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/usage.md)
-covers configuration, Git hooks, JSON reports and automatic fixes. Each rule
-page includes a failing example and a correction.
-
-- [BIND101 · Missing stub generator](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/BIND101.md)
-- [BIND102 · Stub module list](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/BIND102.md)
-- [CI101 · Missing ty hook](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI101.md)
-- [CI102 · Outdated MQT Workflows](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI102.md)
-- [CI103 · Missing stubs session](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CI103.md)
-- [CMAKE101 · Fetch below the minimum](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CMAKE101.md)
-- [CMAKE102 · Stale fetch version](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CMAKE102.md)
-- [CORE101 · Incompatible Core requirements](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CORE101.md)
-- [CORE102 · Stale Core library exclusion](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CORE102.md)
-- [CPP101 · Unscoped clang-tidy suppression](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP101.md)
-- [CPP102 · Whitespace before a clang-tidy check list](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP102.md)
-- [CPP103 · Suppression in a documentation comment](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/CPP103.md)
-- [MLIR101 · Redundant verification after MLIR parsing](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/MLIR101.md)
-- [NOX101 · Missing dependency group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX101.md)
-- [NOX102 · Missing mqt-nox dependency](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX102.md)
-- [NOX103 · Nox group spelling](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/NOX103.md)
-- [PKG101 · Unknown package group](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/PKG101.md)
-- [PKG102 · Group reference spelling](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/PKG102.md)
-- [DOC101 · reStructuredText review waiver](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/DOC101.md)
-- [DOC102 · arXiv abstract links](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/DOC102.md)
-- [REL101 · Mismatched PR links](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL101.md)
-- [REL102 · PR link order](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL102.md)
-- [REL103 · Contributor link order](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REL103.md)
-- [REV101 · Missing Renovate configuration](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REV101.md)
-- [REV102 · Missing typos hook](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/rules/REV102.md)
+covers project configuration, Git hooks, JSON reports and automatic fixes.
 
 See the
 [contributor guide](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/development.md)

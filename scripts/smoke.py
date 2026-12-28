@@ -50,21 +50,14 @@ def main(directory: Path) -> None:
 
         assert run("--version").strip() == f"mqt-checks {version}"
         rules = json.loads(run("rule", "--all", "--json"))
-        fixes = {r["code"]: r["fix"] for r in rules}
-        assert fixes["BIND101"] == "migration"
-        assert fixes["BIND102"] == "safe"
-        assert fixes["REV101"] == fixes["REV102"] == "none"
-        assert fixes["CI101"] == fixes["CI102"] == fixes["CI103"] == "none"
-        assert fixes["CMAKE101"] == fixes["CORE101"] == "none"
-        assert fixes["CMAKE102"] == fixes["MLIR101"] == fixes["CORE102"] == "migration"
-        assert fixes["CPP101"] == "none"
-        assert fixes["CPP102"] == fixes["CPP103"] == "safe"
-        assert fixes["NOX101"] == fixes["NOX102"] == fixes["REL101"] == "none"
-        assert fixes["REL102"] == fixes["REL103"] == "safe"
-        assert fixes["PKG101"] == "none"
-        assert fixes["PKG102"] == fixes["NOX103"] == "safe"
-        assert fixes["DOC101"] == "none"
-        assert fixes["DOC102"] == "migration"
+        pages = {p.stem: p.read_text(encoding="utf-8") for p in Path("docs/rules").glob("*.md")}
+        policies = {"safe": "Safe fix", "migration": "Opt-in migration", "none": "Diagnostic only"}
+        changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+        for rule in rules:
+            assert rule["explanation"] == pages.pop(rule["code"]), rule["code"]
+            entry = f"**[{rule['code']}]** · `{rule['name']}` · {policies[rule['fix']]}"
+            assert entry in changelog, entry
+        assert not pages, pages.keys()
         run("check", "--select", "INVALID", status=2)
         note = Path(work) / "note.md"
         note.write_bytes(b"[a](https://arxiv.org/pdf/2311.03454v2.pdf)\r\n")
