@@ -21,7 +21,7 @@ use crate::{
     rules::Fix,
 };
 use anyhow::{Result, bail, ensure};
-use std::{collections::BTreeMap, fs, io::Write, path::Path};
+use std::{collections::BTreeMap, fmt::Write as _, fs, io::Write, path::Path};
 
 fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
     let mut next = String::with_capacity(source.len());
@@ -93,6 +93,24 @@ fn check_preserved(
     }
 }
 
+// Git reads a tab as a timestamp separator and CR/LF as the end of the header.
+fn patch_path(side: char, path: &str) -> String {
+    let special = |c: char| c.is_ascii_control() || matches!(c, '"' | '\\');
+    if !path.contains(special) {
+        return format!("{side}/{path}");
+    }
+    let mut quoted = format!("\"{side}/");
+    for c in path.chars() {
+        if special(c) {
+            write!(quoted, "\\{:03o}", u32::from(c)).unwrap();
+        } else {
+            quoted.push(c);
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
 fn checked_permissions(path: &str, original: &str) -> Result<fs::Permissions> {
     let meta = fs::symlink_metadata(path)?;
     ensure!(
@@ -155,12 +173,13 @@ pub fn apply(
     for (path, original) in originals {
         let next = files.get_mut(&path).unwrap();
         if preview {
-            patch.push_str(
-                &similar::TextDiff::from_lines(&original, next.as_str())
-                    .unified_diff()
-                    .header(&format!("a/{path}"), &format!("b/{path}"))
-                    .to_string(),
-            );
+            let diff = similar::TextDiff::from_lines(&original, next.as_str());
+            write!(
+                patch,
+                "{}",
+                diff.unified_diff()
+                    .header(&patch_path('a', &path), &patch_path('b', &path))
+            )?;
             *next = original;
             continue;
         }

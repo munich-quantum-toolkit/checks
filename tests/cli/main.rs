@@ -103,6 +103,26 @@ fn migration_approval_requires_a_write() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn a_patch_header_cannot_truncate_a_filename() {
+    let dir = tempfile::tempdir().unwrap();
+    let name = "guide.md\tπ\n\"x\\.md";
+    fs::write(
+        dir.path().join(name),
+        "[a](https://arxiv.org/pdf/2311.03454)",
+    )
+    .unwrap();
+    let patch = check(dir.path(), &["--select", "DOC102", "--diff"], 1);
+    assert_eq!(
+        patch.lines().take(2).collect::<Vec<_>>(),
+        [
+            r#"--- "a/guide.md\011π\012\042x\134.md""#,
+            r#"+++ "b/guide.md\011π\012\042x\134.md""#
+        ]
+    );
+}
+
 #[test]
 fn a_read_only_destination_prevents_the_entire_batch() {
     let dir = tempfile::tempdir().unwrap();
