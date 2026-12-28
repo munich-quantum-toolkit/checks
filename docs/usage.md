@@ -148,7 +148,8 @@ it.
 `pyproject.toml`. [PKG102](rules/PKG102.md) fixes equivalent spellings.
 [PKG103](rules/PKG103.md) and [PKG104](rules/PKG104.md) check names for invalid
 characters and collisions. [PKG105](rules/PKG105.md) detects cycles in group
-includes.
+includes. [PKG106](rules/PKG106.md) checks the extras selected by the wheel
+tests and by the project's own optional dependencies.
 
 ### PREK · Git hooks
 

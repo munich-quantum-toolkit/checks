@@ -464,6 +464,42 @@ before-test = "uv pip install --only-binary cryptography --group TEST.BASE"
 }
 
 #[test]
+fn wheel_and_self_extras_resolve_only_against_static_project_metadata() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = r#"[project]
+name = "mqt.example"
+[project.optional-dependencies]
+use-qpu = ["other[ignored]"]
+all = ["MQT_example[Use.QPU, absent] ; python_version >= '3.11'", "mqt-example[elsewhere] @ file:///other"]
+[tool.cibuildwheel]
+test-extras = ["use_qpu"]
+[tool.cibuildwheel.linux]
+test-extras = "use-qpu,missing"
+[[tool.cibuildwheel.overrides]]
+select = "cp313-*"
+test-extras = ["old"]
+"#;
+    fs::write(&path, source).unwrap();
+    let result = check(dir.path(), &["--select", "PKG106", "--fix", "--json"], 1);
+    let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let names: Vec<_> = parsed["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let span = &d["primary"]["bytes"];
+            &source
+                [span["start"].as_u64().unwrap() as usize..span["end"].as_u64().unwrap() as usize]
+        })
+        .collect();
+    assert_eq!(names, ["absent", "missing", "old"]);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    fs::write(&path, "[project]\nname='mqt-example'\ndynamic=['optional-dependencies']\n[tool.cibuildwheel]\ntest-extras=['generated']").unwrap();
+    check(dir.path(), &["--select", "PKG106"], 0);
+}
+
+#[test]
 fn group_cycles_resolve_aliases_but_allow_repeated_includes_and_diamonds() {
     let dir = tempfile::tempdir().unwrap();
     let source = r#"[dependency-groups]

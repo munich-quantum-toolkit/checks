@@ -69,6 +69,15 @@ pub const CYCLE: Rule = Rule {
     check: Check::Project(|project| project.cycles()),
 };
 
+pub const EXTRA: Rule = Rule {
+    code: "PKG106",
+    name: "unknown-package-extra",
+    explanation: include_str!("../../docs/rules/PKG106.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Project(|project| project.extra_references()),
+};
+
 pub(super) const PATH: &str = "pyproject.toml";
 
 pub(super) fn valid_name(name: &str) -> bool {
@@ -391,21 +400,77 @@ impl<'a> Project<'a> {
         }
     }
 
+    // Escapes and multiline strings do not have a one-to-one byte mapping.
+    fn literal(&self, value: &Value) -> Option<&str> {
+        let raw = value.as_str()?;
+        let span = value.span()?;
+        let text = self.doc.raw().get(span.start + 1..span.end - 1)?;
+        (text == raw).then_some(text)
+    }
+
+    fn extra_references(&self) -> Vec<Finding> {
+        let Some((name, known)) = self.extras() else {
+            return vec![];
+        };
+        let package = canonical(name);
+        let source = self.doc.raw();
+        let mut findings = Vec::new();
+        let mut visit = |extras: &str| {
+            for extra in extras.split(',').map(str::trim) {
+                if valid_name(extra) && !known.contains(&canonical(extra)) {
+                    findings.push(Finding {
+                        code: EXTRA.code,
+                        severity: Default::default(),
+                        primary: Span::new(
+                            PATH,
+                            source,
+                            source.substr_range(extra).unwrap().into(),
+                        ),
+                        related: None,
+                        message: format!("`{name}` does not declare the `{extra}` extra"),
+                        help: "Check the name against `project.optional-dependencies`".into(),
+                        replacement: None,
+                    });
+                }
+            }
+        };
+        self.wheel_values("test-extras", |value| {
+            if let Some(raw) = self.literal(value) {
+                visit(raw);
+            }
+        });
+        let Some(table) = self
+            .get(&["project", "optional-dependencies"])
+            .and_then(Item::as_table_like)
+        else {
+            return findings;
+        };
+        let requirements = table
+            .iter()
+            .filter_map(|(_, deps)| deps.as_array())
+            .flatten()
+            .filter_map(|value| self.literal(value));
+        for raw in requirements {
+            if let Some(spec) = specifier(raw, &package)
+                && let Some((extras, tail)) = spec.strip_prefix('[').and_then(|s| s.split_once(']'))
+                && (tail.trim().is_empty() || tail.trim_start().starts_with(';'))
+            {
+                visit(extras);
+            }
+        }
+        findings
+    }
+
     fn reference(&self, value: &Value, field: &str, rule: &Rule, findings: &mut Vec<Finding>) {
-        let (Some(raw), Some(span)) = (value.as_str(), value.span()) else {
+        let Some(raw) = self.literal(value) else {
             return;
         };
         let source = self.doc.raw();
-        // Escapes and multiline strings do not have a one-to-one byte mapping.
-        if source.get(span.start + 1..span.end - 1) != Some(raw) {
-            return;
-        }
         let mut visit = |name: &str| {
             if !valid_name(name) {
                 return;
             }
-            let start = span.start + 1 + raw.substr_range(name).unwrap().start;
-            let primary = || Span::new(PATH, source, start..start + name.len());
+            let primary = || Span::new(PATH, source, source.substr_range(name).unwrap().into());
             if rule.code == SPELLING.code {
                 findings.extend(self.spelling(rule, name, primary));
             } else if !self.has_group(name) {

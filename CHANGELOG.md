@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[PKG106]** · `unknown-package-extra` · Diagnostic only\
+  Catch undeclared extras requested by cibuildwheel or another extra in the same
+  distribution. ([**@burgholzer**])
 - **[PREK104]** · `outdated-uv-lock-hook` · Opt-in migration\
   Check the uv version in the lock hook against the project minimum and raise
   outdated tags on request. ([#70]) ([**@burgholzer**])
@@ -433,6 +436,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG103]: docs/rules/PKG103.md
 [PKG104]: docs/rules/PKG104.md
 [PKG105]: docs/rules/PKG105.md
+[PKG106]: docs/rules/PKG106.md
 [DOC101]: docs/rules/DOC101.md
 [DOC102]: docs/rules/DOC102.md
 [DOC103]: docs/rules/DOC103.md
