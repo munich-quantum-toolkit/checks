@@ -280,3 +280,46 @@ fn shadowed_patterns_require_a_literal_nox_reference_and_review() {
     .unwrap();
     check(root, &apply, 0);
 }
+
+#[test]
+fn stub_output_migration_only_replaces_an_unambiguous_directory_keyword() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("noxfile.py");
+    let source = r#"mqt.nox.stubs(s, stubgen_args=('--output-dir=generated/π',))
+mqt.nox.stubs(s, stubgen_args=['--output-file', 'a.pyi'])
+mqt.nox.stubs(s, stubgen_args=['-oother.pyi'])
+mqt.nox.stubs(s, output_dir=None, stubgen_args=['-Oelsewhere'])
+mqt.nox.stubs(s, stubgen_args=['-O', # keep
+    'generated'])
+mqt.nox.stubs(s, stubgen_args=['-O', 'generated', '-q'])
+mqt.nox.stubs(s, stubgen_args=['-O../shared'])
+mqt.nox.stubs(s, stubgen_args=['-O', directory], **opts)
+mqt.nox.stubs(s, stubgen_args=['--pattern-file', 'bindings/options.txt'])
+other.stubs(s, stubgen_args=['-O', 'ignored'])
+"#;
+    fs::write(&path, source).unwrap();
+    let report: serde_json::Value = serde_json::from_str(&check(
+        dir.path(),
+        &[
+            "--select",
+            "BIND106",
+            "--fix",
+            "--allow-migration",
+            "BIND106",
+            "--json",
+        ],
+        1,
+    ))
+    .unwrap();
+    let issues = report["diagnostics"].as_array().unwrap();
+    assert_eq!(issues.len(), 7);
+    assert!(issues.iter().all(|i| i["replacement"].is_null()));
+    assert_eq!(issues[2]["related"]["line"], 4);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        source.replace(
+            "stubgen_args=('--output-dir=generated/π',)",
+            r#"output_dir="generated/π""#
+        )
+    );
+}

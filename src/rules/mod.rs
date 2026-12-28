@@ -51,6 +51,7 @@ pub const RULES: &[Rule] = &[
     bind::COLLISION,
     bind::COVERAGE,
     bind::patterns::SHADOWED,
+    bind::OUTPUT,
     ci::TY_HOOK,
     ci::VERSION,
     ci::STUBS,

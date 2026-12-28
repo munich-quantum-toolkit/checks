@@ -65,6 +65,15 @@ pub const COVERAGE: Rule = Rule {
     check: Check::StubLayout(coverage),
 };
 
+pub const OUTPUT: Rule = Rule {
+    code: "BIND106",
+    name: "stubgen-output-option",
+    explanation: include_str!("../../docs/rules/BIND106.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::Script(|file| Ok(output(file))),
+};
+
 fn nanobind(value: &Value) -> bool {
     value
         .as_str()
@@ -149,8 +158,24 @@ fn add_requirement(project: &Project, build: &Array) -> Option<String> {
 struct StubCall<'a> {
     modules: Option<Node<'a>>,
     stubgen: Option<Node<'a>>,
+    output_dir: Option<Node<'a>>,
     splat: bool,
-    custom_output: bool,
+}
+
+impl StubCall<'_> {
+    fn custom_output(&self, source: &str) -> bool {
+        self.splat
+            || self.output_dir.is_some_and(|n| n.kind() != "none")
+            || self.stubgen.is_some_and(|args| {
+                !matches!(args.kind(), "list" | "tuple")
+                    || args.named_children(&mut args.walk()).any(|n| {
+                        n.kind() != "comment"
+                            && literal(n, source).is_none_or(|s| {
+                                s.starts_with("-O") || s.starts_with("-o") || s.starts_with("--out")
+                            })
+                    })
+            })
+    }
 }
 
 fn arguments<'a>(call: Node<'a>, source: &str) -> Option<StubCall<'a>> {
@@ -163,17 +188,8 @@ fn arguments<'a>(call: Node<'a>, source: &str) -> Option<StubCall<'a>> {
         };
         match name {
             "modules" => result.modules = Some(value),
-            "output_dir" => result.custom_output |= value.kind() != "none",
-            "stubgen_args" => {
-                result.stubgen = Some(value);
-                result.custom_output |= !matches!(value.kind(), "list" | "tuple")
-                    || value.named_children(&mut value.walk()).any(|n| {
-                        n.kind() != "comment"
-                            && literal(n, source).is_none_or(|s| {
-                                s.starts_with("-O") || s.starts_with("-o") || s.starts_with("--out")
-                            })
-                    });
-            }
+            "output_dir" => result.output_dir = Some(value),
+            "stubgen_args" => result.stubgen = Some(value),
             _ => (),
         }
     }
@@ -271,6 +287,79 @@ fn collisions(file: &NoxFile) -> Vec<Finding> {
     findings
 }
 
+fn option<'a>(arg: &'a str, short: &str, long: &str) -> Option<&'a str> {
+    if let Some(value) = arg.strip_prefix(short) {
+        return Some(value.strip_prefix('=').unwrap_or(value));
+    }
+    let rest = arg.strip_prefix(long)?;
+    if rest.is_empty() {
+        Some("")
+    } else {
+        rest.strip_prefix('=')
+    }
+}
+
+fn output(file: &NoxFile) -> Vec<Finding> {
+    let source = file.source;
+    let span = |n: Node| Span::new("noxfile.py", source, n.byte_range());
+    let mut findings = Vec::new();
+    for call in file.calls(STUBS) {
+        let Some(StubCall {
+            stubgen: Some(args),
+            output_dir,
+            splat,
+            ..
+        }) = arguments(call, source)
+        else {
+            continue;
+        };
+        if !matches!(args.kind(), "list" | "tuple") {
+            continue;
+        }
+        for node in args.named_children(&mut args.walk()) {
+            let Some(flag) = literal(node, source) else {
+                continue;
+            };
+            let dir = option(flag, "-O", "--output-dir");
+            if dir.is_none() && option(flag, "-o", "--output-file").is_none() {
+                continue;
+            }
+            let keyword = args.parent().unwrap();
+            let replacement = dir
+                .filter(|_| {
+                    !splat && output_dir.is_none() && !source[keyword.byte_range()].contains('#')
+                })
+                .and_then(|attached| match (flag, args.named_child_count()) {
+                    ("-O" | "--output-dir", 2) => literal(args.named_child(1)?, source),
+                    (_, 1) => Some(attached),
+                    _ => None,
+                })
+                .filter(|s| {
+                    !s.starts_with('-')
+                        && !s.contains(':')
+                        && crate::relative(std::path::Path::new(s)).is_ok_and(|p| !p.is_empty())
+                })
+                .map(|s| format!(r#"output_dir="{s}""#));
+            let message = if dir.is_some() {
+                "Overriding the stub directory can leave Nox formatting a different directory"
+            } else {
+                "A single output file is incompatible with recursive stub generation"
+            };
+            findings.push(Finding {
+                code: OUTPUT.code,
+                severity: Default::default(),
+                primary: span(if replacement.is_some() { keyword } else { node }),
+                related: output_dir.map(span),
+                message: message.into(),
+                help: "Use `output_dir` on `mqt.nox.stubs` to generate and format the same files"
+                    .into(),
+                replacement,
+            });
+        }
+    }
+    findings
+}
+
 fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<Finding> {
     let Some(dist) = project
         .get(&["project", "name"])
@@ -286,12 +375,9 @@ fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<
         .join("/");
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
-        let Some(StubCall {
-            modules: Some(list),
-            custom_output: false,
-            splat: false,
-            ..
-        }) = arguments(call, file.source)
+        let Some(list) = arguments(call, file.source)
+            .filter(|a| !a.custom_output(file.source))
+            .and_then(|a| a.modules)
         else {
             continue;
         };
