@@ -57,7 +57,7 @@ pub const SEQUENCE: Rule = Rule {
     check: Check::Script(|file| Ok(sequences(file))),
 };
 
-fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, Node<'a>)> {
+fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, &'a str, Node<'a>)> {
     let source = file.source;
     let mut arguments = Vec::new();
     for call in nodes(&file.tree).filter(|n| n.kind() == "call") {
@@ -90,7 +90,7 @@ fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, Node<'a>)> {
                     | ("stubs", "stubgen_args")
             );
             if accepts_sequence {
-                arguments.push((name, value));
+                arguments.push((helper, name, value));
             }
         }
     }
@@ -100,7 +100,7 @@ fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, Node<'a>)> {
 fn sequences(file: &NoxFile) -> Vec<Finding> {
     let source = file.source;
     let mut findings = Vec::new();
-    for (name, value) in sequence_arguments(file) {
+    for (_, name, value) in sequence_arguments(file) {
         let raw = &source[value.byte_range()];
         if value.kind() != "string" || !raw.starts_with(['\'', '"']) {
             continue;

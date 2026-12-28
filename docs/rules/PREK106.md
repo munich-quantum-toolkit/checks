@@ -29,6 +29,6 @@ The migration restores the hook default. Configure the files checked by ty in
 its own settings. The rule leaves local hooks, custom entries and shared YAML
 values alone.
 
-Review the change with `--diff --allow-migration PREK106`.
+Review the change with `--select PREK106 --diff`.
 
 [Astral ty hook]: https://github.com/astral-sh/ty-pre-commit/tree/v1.5.0

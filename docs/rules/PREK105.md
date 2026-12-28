@@ -35,9 +35,10 @@ repos:
 
 The migration swaps `--group` and `--extra` only when the name exists in the
 other table and the other options permit the change. Review the resulting
-environment. Exclusions and `--only-group` need manual review.
-[NOX107](NOX107.md) applies the same checks to MQT Nox install arguments.
+environment. Exclusions and `--only-group` need manual review. In particular,
+`--no-dev` takes precedence over `--group dev`. [NOX107](NOX107.md) applies the
+same checks to MQT Nox install arguments.
 
-Review the change with `--diff --allow-migration PREK105`.
+Review the change with `--select PREK105 --diff`.
 
 [Astral ty hook]: https://github.com/astral-sh/ty-pre-commit/tree/v1.5.0

@@ -39,11 +39,11 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
         return vec![];
     }
     let mut findings = Vec::new();
-    for (key, value) in sequence_arguments(file) {
+    for (helper, key, value) in sequence_arguments(file) {
         if key != "install_args" || !matches!(value.kind(), "tuple" | "list") {
             continue;
         }
-        let Some(args) = value
+        let Some(mut args) = value
             .named_children(&mut value.walk())
             .filter(|node| node.kind() != "comment")
             .map(|node| literal(node, source))
@@ -51,6 +51,10 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
         else {
             continue;
         };
+        // All helpers except minimums go through mqt.nox.utils.install.
+        if helper != "minimums" {
+            args.push("--no-dev");
+        }
         findings.extend(super::super::selectors::check(
             &SELECTOR,
             "noxfile.py",

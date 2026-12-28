@@ -30,7 +30,7 @@ The check reads inline code and shell blocks with direct `cmake --preset`,
 variables, wrapper scripts and repositories with included preset files alone.
 Hidden presets cannot be selected. Platform conditions stay with CMake.
 
-Use `--diff --allow-migration CMAKE103` to review case changes when exactly one
-visible name matches the command's stage.
+Use `--select CMAKE103 --diff` to review case changes when exactly one visible
+name matches the command's stage.
 
 [presets]: https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html

@@ -88,8 +88,9 @@ pub(super) fn check(
             }
             _ => continue,
         };
+        let excluded = key == "dev" && args.contains(&"--no-dev");
         let replacement = match flag {
-            "--extra" if !mixed && project.group(name).is_some() => Some("--group"),
+            "--extra" if !mixed && !excluded && project.group(name).is_some() => Some("--group"),
             "--group" if !mixed && extras.iter().filter(|s| **s == key).count() == 1 => {
                 Some("--extra")
             }

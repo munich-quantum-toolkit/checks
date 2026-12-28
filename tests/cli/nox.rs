@@ -315,7 +315,7 @@ fn sync_selectors_require_local_names_and_an_unambiguous_flag_change() {
     let dir = tempfile::tempdir().unwrap();
     let script = dir.path().join("noxfile.py");
     let project = dir.path().join("pyproject.toml");
-    let metadata = "[project]\nname='sample'\n[project.optional-dependencies]\ngpu_tools=[]\n[dependency-groups]\nbuild=[]\n";
+    let metadata = "[project]\nname='sample'\n[project.optional-dependencies]\ngpu_tools=[]\n[dependency-groups]\nbuild=[]\ndev=[]\n";
     fs::write(&project, metadata).unwrap();
     let source = r#"mqt.nox.tests(s, install_args=['--no-editable', '--extra=build'])
 mqt.nox.utils.install(s, install_args=('--group', 'GPU-tools'))
@@ -326,12 +326,14 @@ mqt.nox.tests(s, install_args=['--project=other', '--group=other'])
 mqt.nox.tests(s, install_args=['--extra', choose()])
 mqt.nox.tests(s, pytest_args=['--group=unknown'])
 other.tests(s, install_args=['--extra', 'build'])
+mqt.nox.tests(s, install_args=['--extra', 'DEV'])
+mqt.nox.minimums(s, install_args=['--extra=dev'])
 "#;
     fs::write(&script, source).unwrap();
     let args = ["--select", "NOX107", "--json", "--fix", "pyproject.toml"];
     let result = check(dir.path(), &args, 1);
     let diagnostics: serde_json::Value = serde_json::from_str(&result).unwrap();
-    assert_eq!(diagnostics["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(diagnostics["diagnostics"].as_array().unwrap().len(), 6);
     assert_eq!(fs::read_to_string(&script).unwrap(), source);
     check(
         dir.path(),
@@ -349,6 +351,7 @@ other.tests(s, install_args=['--extra', 'build'])
         fs::read_to_string(&script).unwrap(),
         source
             .replace("--extra=build", "--group=build")
+            .replace("--extra=dev", "--group=dev")
             .replace("'--group', 'GPU-tools'", "'--extra', 'GPU-tools'")
     );
     fs::write(

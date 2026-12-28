@@ -336,6 +336,9 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- `--diff` and `--show-plan` reject `--allow-migration`. [NOX107] and [PREK105]
+  no longer suggest `--group dev` when `--no-dev` would prevent installation.
+  ([#93]) ([**@burgholzer**])
 - [CI104] flags null session lists. [CI105] matches literal Nox interpreter
   names exactly, including PyPy and free-threaded builds, and distinguishes a
   session without an interpreter from an empty matrix. ([#92])
@@ -381,6 +384,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#93]: https://github.com/munich-quantum-toolkit/checks/pull/93
 [#92]: https://github.com/munich-quantum-toolkit/checks/pull/92
 [#91]: https://github.com/munich-quantum-toolkit/checks/pull/91
 [#90]: https://github.com/munich-quantum-toolkit/checks/pull/90

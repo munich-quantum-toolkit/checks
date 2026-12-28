@@ -70,6 +70,18 @@ fn selection_precedes_input_reads() {
 }
 
 #[test]
+fn migration_approval_requires_a_write() {
+    let dir = tempfile::tempdir().unwrap();
+    for option in ["--diff", "--show-plan"] {
+        check(
+            dir.path(),
+            &["--select", "DOC102", option, "--allow-migration", "DOC102"],
+            2,
+        );
+    }
+}
+
+#[test]
 fn a_read_only_destination_prevents_the_entire_batch() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

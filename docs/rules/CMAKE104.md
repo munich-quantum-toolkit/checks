@@ -20,8 +20,8 @@ Building from source requires CMake 3.24 or newer.
 Building from source requires CMake 3.28 or newer.
 ```
 
-Review `--diff --allow-migration CMAKE104` before applying the migration. The
-warning covers explicit lower bounds in project setup prose in the root README
-and installation and dependency guides. A guide may describe a published release
+Review `--select CMAKE104 --diff` before applying the migration. The warning
+covers explicit lower bounds in project setup prose in the root README and
+installation and dependency guides. A guide may describe a published release
 with different requirements. Higher recommendations, quoted examples and code
 blocks stay unchanged.
