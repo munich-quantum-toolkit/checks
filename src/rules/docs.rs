@@ -18,7 +18,7 @@
 pub(super) mod install;
 pub(super) mod minimum;
 
-use super::{Check, Fix, Project, Rule};
+use super::{Check, Fix, Project, Rule, package};
 use crate::diagnostic::{Finding, Source, Span};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 use regex::Regex;
@@ -37,6 +37,19 @@ pub(super) fn outside_alt_text() -> impl FnMut(&(Event<'_>, Range<usize>)) -> bo
         }
         visible
     }
+}
+
+fn events(source: &str) -> impl Iterator<Item = (Event<'_>, Range<usize>)> {
+    Parser::new(source)
+        .into_offset_iter()
+        .filter(outside_alt_text())
+}
+
+fn inline_destination(source: &str, span: Range<usize>, url: &str) -> Option<Range<usize>> {
+    let label = source[span.clone()].strip_suffix(')')?.strip_suffix(url)?;
+    label
+        .ends_with("](")
+        .then(|| span.end - 1 - url.len()..span.end - 1)
 }
 
 pub const WAIVER: Rule = rule!(
@@ -79,10 +92,7 @@ fn check(path: &str, source: &str) -> Vec<Finding> {
     }
     let file = Source::new(path, source);
     let mut findings = Vec::new();
-    for (event, range) in Parser::new(source)
-        .into_offset_iter()
-        .filter(outside_alt_text())
-    {
+    for (event, range) in events(source) {
         let Event::Start(Tag::Link {
             link_type: LinkType::Inline,
             dest_url,
@@ -95,22 +105,21 @@ fn check(path: &str, source: &str) -> Vec<Finding> {
             continue;
         };
         // Require an exact inline destination. Leave titles, escaping and download labels alone.
-        let Some(label) = source[range.clone()].strip_suffix(&format!("]({dest_url})")) else {
+        let Some(dest) = inline_destination(source, range.clone(), &dest_url) else {
             continue;
         };
-        let lower = label.to_ascii_lowercase();
+        let lower = source[range.start..dest.start].to_ascii_lowercase();
         if ["pdf", "html", "download", "arxiv.org/"]
             .iter()
             .any(|s| lower.contains(s))
         {
             continue;
         }
-        let end = range.end - 1;
         findings.push(Finding {
             code: RULE.code,
             severity: Default::default(),
             help: "Review the destination and preserve intentional download links".into(),
-            primary: file.span(end - dest_url.len()..end),
+            primary: file.span(dest),
             related: None,
             message: "Use the arXiv abstract for this citation".into(),
             replacement: Some(format!("https://arxiv.org/abs/{}", &id[1])),
@@ -119,12 +128,92 @@ fn check(path: &str, source: &str) -> Vec<Finding> {
     findings
 }
 
+pub const BADGE: Rule = rule!(
+    "DOC106",
+    "readthedocs-badge-project",
+    Fix::Migration,
+    Check::ProjectDocs {
+        applies: |path| path == "README.md",
+        metadata: package::PATH,
+        run: |path, source, inputs| Ok(badges(path, source, inputs.project()?)),
+    },
+);
+
+fn badge_project(url: &str, package: Option<&str>) -> Option<String> {
+    let (host, path) = url
+        .strip_prefix("https://")?
+        .split_once(".readthedocs.io")?;
+    if host.contains('.')
+        || !package::valid_name(host)
+        || !(path.is_empty() || path.starts_with('/'))
+    {
+        return None;
+    }
+    if let Some(sub) = path.strip_prefix("/projects/") {
+        let slug = format!("{host}-{}", sub.split(['/', '?', '#']).next()?);
+        return (Some(slug.as_str()) == package).then_some(slug);
+    }
+    Some(host.to_owned())
+}
+
+fn badges(path: &str, source: &str, project: &Project) -> Vec<Finding> {
+    const PREFIX: &str = "https://img.shields.io/readthedocs/";
+    if !source.contains(PREFIX) {
+        return Vec::new();
+    }
+    let package = project
+        .get(&["project", "name"])
+        .and_then(|v| v.as_str())
+        .filter(|s| package::valid_name(s))
+        .map(package::canonical);
+    let file = Source::new(path, source);
+    let mut findings = Vec::new();
+    let mut linked = None;
+    for (event, span) in events(source) {
+        match event {
+            Event::Start(Tag::Link { dest_url, .. }) => {
+                linked = badge_project(&dest_url, package.as_deref());
+            }
+            Event::End(TagEnd::Link) => linked = None,
+            Event::Start(Tag::Image { dest_url, .. }) => {
+                let Some(expected) = &linked else {
+                    continue;
+                };
+                let Some(badge) = dest_url
+                    .strip_prefix(PREFIX)
+                    .and_then(|s| s.split(['?', '/', '#', '.']).next())
+                else {
+                    continue;
+                };
+                if badge == expected || !package::valid_name(badge) {
+                    continue;
+                }
+                let edit = inline_destination(source, span.clone(), &dest_url).map(|dest| {
+                    let start = dest.start + PREFIX.len();
+                    start..start + badge.len()
+                });
+                findings.push(Finding {
+                    code: BADGE.code,
+                    severity: Default::default(),
+                    primary: file.span(edit.clone().unwrap_or(span)),
+                    related: None,
+                    message: format!(
+                        "Read the Docs badge shows `{badge}` but links to `{expected}`"
+                    ),
+                    help: format!("Confirm the linked project and use the slug `{expected}`"),
+                    replacement: edit.map(|_| expected.clone()),
+                });
+            }
+            _ => {}
+        }
+    }
+    findings
+}
+
 /// Yield literal shell lines from fenced blocks and single-line code spans.
 pub(super) fn commands(source: &str) -> impl Iterator<Item = &str> {
     let mut shell = false;
-    Parser::new(source)
-        .into_offset_iter()
-        .filter(outside_alt_text())
+    events(source)
         .filter_map(move |(event, range)| {
             match event {
                 Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(language))) => {
