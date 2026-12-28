@@ -17,6 +17,12 @@ that select `ALL`.
   Raise a stale uv image tag in the dev container to the project's required
   minimum. ([#103]) ([**@burgholzer**])
 
+### Changed
+
+- [CPP106] now preserves a preceding `///<` member summary when converting the
+  next block. It also recognizes `@name` groups and declarations with a trailing
+  suppression. ([#105]) ([**@burgholzer**])
+
 ## [0.0.2] - 2026-12-28
 
 _This release adds 89 rules. The [upgrade guide](UPGRADING.md#002) explains how
@@ -406,6 +412,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#105]: https://github.com/munich-quantum-toolkit/checks/pull/105
 [#103]: https://github.com/munich-quantum-toolkit/checks/pull/103
 [#101]: https://github.com/munich-quantum-toolkit/checks/pull/101
 [#100]: https://github.com/munich-quantum-toolkit/checks/pull/100
