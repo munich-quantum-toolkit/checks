@@ -804,3 +804,49 @@ fn doc101_warns_once_and_obeys_both_file_selections() {
     fs::write(root.join(config), source.replace("PC170", "PC160")).unwrap();
     check(root, &["--select", "DOC101", "--isolated", "--fix"], 0);
 }
+
+#[test]
+fn only_a_generated_patch_replaces_migration_diagnostics() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = r#"/** @brief A documented operation.
+ * Keep this text.
+ */
+void build(mlir::Value input) {
+    const mlir::Value local = input;
+}
+"#;
+    fs::write(root.join("op.cpp"), source).unwrap();
+    fs::write(
+        root.join("README.md"),
+        "[paper](https://arxiv.org/pdf/2311.03454)\n",
+    )
+    .unwrap();
+    fs::create_dir(root.join("cmake")).unwrap();
+    let dependencies = r#"set(DEP_MINIMUM_VERSION 2.0)
+set(DEP_REV main)
+FetchContent_Declare(dep GIT_TAG ${DEP_REV})
+"#;
+    fs::write(root.join("cmake/ExternalDependencies.cmake"), dependencies).unwrap();
+    let mut cli = Command::new(env!("CARGO_BIN_EXE_mqt-checks"));
+    cli.current_dir(root).args([
+        "check",
+        "--select",
+        "DOC102,MLIR102,CPP106,CMAKE101",
+        "--diff",
+    ]);
+    let preview = cli.output().unwrap();
+    assert_eq!(preview.status.code(), Some(1));
+    assert!(!preview.stdout.is_empty());
+    assert!(!String::from_utf8_lossy(&preview.stderr).contains("error["));
+    let strict = cli.arg("--strict").output().unwrap();
+    assert_eq!(strict.status.code(), Some(2));
+    assert!(strict.stdout.is_empty());
+    let text = String::from_utf8(strict.stderr).unwrap();
+    assert!(text.contains("Replace with https://arxiv.org/abs/2311.03454"));
+    assert!(text.contains("Remove the highlighted text with --fix --allow-migration MLIR102"));
+    assert!(text.contains("Preview with --diff and apply with --fix --allow-migration CPP106"));
+    assert_eq!(text.matches("Keep this text.").count(), 1);
+    assert!(text.contains("No edits produced"));
+    assert_eq!(fs::read_to_string(root.join("op.cpp")).unwrap(), source);
+}

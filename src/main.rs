@@ -94,10 +94,10 @@ struct Check {
     paths: Vec<PathBuf>,
 }
 
-fn render(report: &Report, files: &Sources, diff: bool) {
+fn render(report: &Report, files: &Sources, previewed: bool) {
     let renderer = Renderer::plain().decor_style(DecorStyle::Unicode);
     for f in &report.diagnostics {
-        if diff && f.replacement.is_some() {
+        if previewed && f.replacement.is_some() {
             continue;
         }
         let level = match f.severity {
@@ -123,10 +123,15 @@ fn render(report: &Report, files: &Sources, diff: bool) {
         if f.fix() == Fix::Safe {
             group = group.element(Level::HELP.message("Apply automatically with --fix"));
         } else if let Some(text) = &f.replacement {
-            group = group.element(Level::HELP.message(format!(
-                "Replace with {text} (--fix --allow-migration {})",
-                f.code
-            )));
+            let apply = format!("--fix --allow-migration {}", f.code);
+            let hint = if text.is_empty() {
+                format!("Remove the highlighted text with {apply}")
+            } else if text.len() <= 64 && text.trim() == text && !text.contains(char::is_control) {
+                format!("Replace with {text} ({apply})")
+            } else {
+                format!("Preview with --diff and apply with {apply}")
+            };
+            group = group.element(Level::HELP.message(hint));
         }
         group = group.element(Level::HELP.message(&f.help));
         eprintln!("{}", renderer.render(&[group]));
@@ -179,7 +184,10 @@ fn check(args: Check, json: bool) -> Result<u8> {
     if json {
         println!("{}", serde_json::to_string(&report)?);
     } else {
-        render(&report, &files, args.diff);
+        render(&report, &files, args.diff && !incomplete);
+        if incomplete && (args.diff || args.fix) {
+            eprintln!("No edits produced because --strict found skipped inputs");
+        }
     }
     if incomplete {
         return Ok(2);
