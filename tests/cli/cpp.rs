@@ -305,3 +305,67 @@ int value = 42;
         source.replace("NOLINT (", "NOLINT(")
     );
 }
+
+#[test]
+fn qiskit_checks_distinct_consumers_before_aligning_python_tests() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("SupportedVersions.inc");
+    let source = r#"// π
+MQT_QISKIT_VERSION(5, 0, 2.5.0, ">=2.5.0,<2.6.0")
+MQT_QISKIT_VERSION(6, 1, 2.6.1, ">=2.6.0,<3.0.0")
+MQT_QISKIT_VERSION(7, 0, 2.7.1, ">=2.7.2,<3.0.0")
+MQT_QISKIT_VERSION(8, 0, 2.8.0, ">=2.8.1,<3.0.0")
+MQT_QISKIT_VERSION(8, 1, 2.8.1, ">=2.8.1,<3.0.0")
+MQT_QISKIT_VERSION(9, 0, 2.9.0, ">=2.9.1,!=2.9.2,<3.0.0")
+MQT_QISKIT_VERSION(256, 0, 2.256.0, ">=2.256.0,<3.0.0")
+MQT_QISKIT_VERSION(10, 01, 2.10.01, ">=2.10.0,<3.0.0")
+/*
+MQT_QISKIT_VERSION(6, 0, 2.5.0, ">=2.5.0,<3.0.0")
+*/
+const char *literal = R"q(
+MQT_QISKIT_VERSION(6, 0, 2.5.0, ">=2.5.0,<3.0.0")
+)q";
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let result = check(dir.path(), &["--select", "QISKIT", "--fix", "--json"], 1);
+    let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let issues = parsed["diagnostics"].as_array().unwrap();
+    let found: Vec<_> = issues
+        .iter()
+        .map(|f| {
+            (
+                f["code"].as_str().unwrap(),
+                f["primary"]["line"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("QISKIT104", 3),
+            ("QISKIT102", 4),
+            ("QISKIT103", 6),
+            ("QISKIT102", 8),
+            ("QISKIT102", 9)
+        ]
+    );
+    assert_eq!(issues[2]["related"]["line"], 5);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(
+        dir.path(),
+        &[
+            "--select",
+            "QISKIT",
+            "--fix",
+            "--allow-migration",
+            "QISKIT104",
+        ],
+        1,
+    );
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source.replace(">=2.6.0", ">=2.6.1")
+    );
+    check(dir.path(), &["--select", "QISKIT104", "--strict"], 0);
+}

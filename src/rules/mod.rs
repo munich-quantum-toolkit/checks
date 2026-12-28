@@ -35,6 +35,7 @@ pub use nox::NoxFile;
 mod package;
 pub use package::Project;
 mod qdmi;
+mod qiskit;
 mod release;
 pub use release::Release;
 mod review;
@@ -93,6 +94,9 @@ pub const RULES: &[Rule] = &[
     qdmi::LAYOUT,
     qdmi::OVERLAP,
     includes::QISKIT,
+    qiskit::RELEASE,
+    qiskit::DUPLICATE,
+    qiskit::RANGE,
     release::TARGET,
     release::PULL_REQUESTS,
     release::CONTRIBUTORS,

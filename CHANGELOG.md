@@ -12,6 +12,15 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[QISKIT102]** · `adapter-header-version` · Diagnostic only\
+  Check the vendored Qiskit release against the C++ dispatch minimum. ([#50])
+  ([**@burgholzer**])
+- **[QISKIT103]** · `duplicate-adapter-minor` · Diagnostic only\
+  Flag two registrations sharing the same Qiskit translation unit. ([#50])
+  ([**@burgholzer**])
+- **[QISKIT104]** · `adapter-test-minimum` · Opt-in migration\
+  Align the Python test minimum with an unambiguous Qiskit adapter release.
+  ([#50]) ([**@burgholzer**])
 - **[BIND105]** · `shadowed-stub-pattern` · Opt-in migration\
   Remove unreachable repeated nanobind queries after checking which replacement
   to keep. ([#49]) ([**@burgholzer**])
@@ -241,6 +250,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#50]: https://github.com/munich-quantum-toolkit/checks/pull/50
 [#49]: https://github.com/munich-quantum-toolkit/checks/pull/49
 [#48]: https://github.com/munich-quantum-toolkit/checks/pull/48
 [#47]: https://github.com/munich-quantum-toolkit/checks/pull/47
@@ -335,6 +345,9 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md
 [QISKIT101]: docs/rules/QISKIT101.md
+[QISKIT102]: docs/rules/QISKIT102.md
+[QISKIT103]: docs/rules/QISKIT103.md
+[QISKIT104]: docs/rules/QISKIT104.md
 [REL101]: docs/rules/REL101.md
 [REL102]: docs/rules/REL102.md
 [REL103]: docs/rules/REL103.md
