@@ -159,6 +159,8 @@ pub const RULES: &[Rule] = &[
     release::MISSING_PR,
     release::MISSING_USER,
     release::PR_PATH,
+    release::MISSING_RELEASE,
+    release::SINGLE_TAG,
     cmake::renovate::ANNOTATION,
     cmake::renovate::REPOSITORY,
     review::RENOVATE,

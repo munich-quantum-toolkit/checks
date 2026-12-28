@@ -209,7 +209,9 @@ the command reports it for review even after fixing other issues in that file.
 emphasis when one existing GitHub profile identifies the same login.
 [REL106](rules/REL106.md) corrects `/pulls/NUMBER` in GitHub PR links. If a
 correction enables sorting, the same `--fix` or `--diff` includes both edits
-when both rules are selected.
+when both rules are selected. [REL107](rules/REL107.md) flags release headings
+with no matching link definition. [REL108](rules/REL108.md) can switch a
+single-tag comparison to the matching GitHub release.
 
 ### REN · Renovate
 

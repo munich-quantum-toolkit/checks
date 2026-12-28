@@ -249,3 +249,69 @@ fn rel106_preserves_unrelated_urls_and_ambiguous_destinations() {
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
 }
+
+#[test]
+fn release_headings_need_definitions_only_for_shortcuts() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = r#"## [Unreleased]
+
+See [2.4.0] in the example.
+
+### [2.3.0]
+## [2.2.0](https://example.org)
+## [2.1.0][old]
+## [2.0.1] - 2026-12-24
+## [2.0.0]
+## [1.9.9]: First patch
+##[1.9.8]
+
+```markdown
+## [1.0.0]
+```
+
+[unreleased]: https://example.org
+[old]: https://example.org
+[2.0.0]: https://example.org
+"#
+    .replace('\n', "\r\n");
+    fs::write(dir.path().join("UPGRADING.md"), source).unwrap();
+    let report = check_json(dir.path(), &["--select", "REL"], 1);
+    let findings = report["diagnostics"].as_array().unwrap();
+    assert_eq!(findings.len(), 2);
+    for (finding, line) in findings.iter().zip([8, 10]) {
+        assert_eq!(finding["code"], "REL107");
+        assert_eq!(finding["primary"]["line"], line);
+    }
+}
+
+#[test]
+fn single_tag_comparisons_require_a_matching_version_and_explicit_migration() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("UPGRADING.md");
+    let source = r#"[Unreleased]: https://github.com/mqt/demo/compare/v1.3.0
+[1.3.0]: https://github.com/mqt/demo/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/mqt/demo/compare/v1.1.0
+[1.1.0]: https://github.com/mqt/demo/compare/1.1.0
+[1.0.0]: https://example.com/mqt/demo/compare/v1.0.0
+
+```markdown
+[0.1.0]: https://github.com/mqt/demo/compare/v0.1.0
+```
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = ["--select", "REL108", "--fix", "--allow-migration", "REL108"];
+    let result = check_json(dir.path(), &args[..3], 1);
+    assert_eq!(result["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(result["diagnostics"][0]["primary"]["line"], 4);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source.replace("/compare/1.1.0", "/releases/tag/1.1.0")
+    );
+    assert_eq!(
+        check_json(dir.path(), &args, 0)["changed"],
+        serde_json::json!([])
+    );
+}

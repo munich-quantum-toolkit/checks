@@ -15,9 +15,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule};
+use super::{Check, Fix, Rule, version_triplet};
 use crate::diagnostic::{Finding, Source};
-use pulldown_cmark::{BrokenLink, CowStr, Event, LinkType, OffsetIter, Options, Parser, Tag};
+use pulldown_cmark::{
+    BrokenLink, CowStr, Event, HeadingLevel, LinkType, OffsetIter, Options, Parser, Tag,
+};
 use regex::Regex;
 use std::ops::Range;
 use std::sync::LazyLock;
@@ -30,29 +32,49 @@ pub struct Release<'a> {
     missing: Vec<Range<usize>>,
 }
 
+fn release_label(label: &str) -> bool {
+    label.eq_ignore_ascii_case("unreleased") || version_triplet(label).is_some()
+}
+
 impl<'a> Release<'a> {
     pub fn parse(path: &'a str, source: &'a str) -> Self {
         // Surface unresolved shortcuts as link events, preserving literal examples and images.
         let resolve: Resolver = |link| {
             (link.link_type == LinkType::Shortcut
-                && (link.reference.starts_with('#') || link.reference.contains('@')))
+                && (link.reference.starts_with('#')
+                    || link.reference.contains('@')
+                    || release_label(&link.reference)))
             .then_some(("".into(), "".into()))
         };
         let mut parser =
             Parser::new_with_broken_link_callback(source, Options::empty(), Some(resolve))
                 .into_offset_iter();
+        let mut heading = false;
         let missing = parser
             .by_ref()
             .filter_map(|(event, span)| {
-                (matches!(
+                let starts_heading = heading;
+                heading = matches!(
                     event,
-                    Event::Start(Tag::Link {
-                        link_type: LinkType::ShortcutUnknown,
+                    Event::Start(Tag::Heading {
+                        level: HeadingLevel::H2,
                         ..
                     })
-                ) && !source[span.end..].starts_with(':')
-                    && !source[..span.start].ends_with('['))
-                .then_some(span)
+                );
+                let Event::Start(Tag::Link {
+                    link_type: LinkType::ShortcutUnknown,
+                    id,
+                    ..
+                }) = event
+                else {
+                    return None;
+                };
+                let relevant = if release_label(&id) {
+                    starts_heading
+                } else {
+                    !source[span.end..].starts_with(':') && !source[..span.start].ends_with('[')
+                };
+                relevant.then_some(span)
             })
             .collect();
         Self {
@@ -353,6 +375,67 @@ pub const PR_PATH: Rule = rule!(
                     help: "Use https://github.com/OWNER/REPOSITORY/pull/NUMBER".into(),
                     replacement: (!missing && parts["label"] == parts["number"])
                         .then(|| "pull".into()),
+                })
+            })
+            .collect()
+    }),
+);
+
+pub const MISSING_RELEASE: Rule = rule!(
+    "REL107",
+    "missing-release-reference",
+    Fix::None,
+    Check::Release(|file| {
+        let text = file.source.text;
+        file.missing
+            .iter()
+            .filter_map(|span| {
+                let label = &text[span.start + 1..span.end - 1];
+                release_label(label).then(|| Finding {
+                    code: MISSING_RELEASE.code,
+                    severity: Default::default(),
+                    primary: file.source.span(span.clone()),
+                    related: None,
+                    message: format!("Missing release link definition for [{label}]"),
+                    help: "Link the heading to the release tag or comparison".into(),
+                    replacement: None,
+                })
+            })
+            .collect()
+    }),
+);
+
+pub const SINGLE_TAG: Rule = rule!(
+    "REL108",
+    "single-tag-comparison",
+    Fix::Migration,
+    Check::Release(|file| {
+        static SINGLE: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(concat!(
+                r"^\[[0-9.]+\]:[ \t]+https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/",
+                r"(?<path>compare)/v?(?<tag>[0-9.]+)/?$"
+            ))
+            .unwrap()
+        });
+        file.parser
+            .reference_definitions()
+            .iter()
+            .filter_map(|(label, def)| {
+                version_triplet(label)?;
+                let parts = SINGLE.captures(&file.source.text[def.span.clone()])?;
+                if label != &parts["tag"] {
+                    return None;
+                }
+                let path = parts.name("path")?;
+                let start = def.span.start + path.start();
+                Some(Finding {
+                    code: SINGLE_TAG.code,
+                    severity: Default::default(),
+                    primary: file.source.span(start..start + path.len()),
+                    related: None,
+                    message: format!("Release [{label}] links to a comparison with a single tag"),
+                    help: "Link to the release or compare two explicit tags".into(),
+                    replacement: Some("releases/tag".into()),
                 })
             })
             .collect()
