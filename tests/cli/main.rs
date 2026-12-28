@@ -735,7 +735,7 @@ void build(mlir::Value input) {
     fs::write(root.join("op.cpp"), source).unwrap();
     fs::write(
         root.join("README.md"),
-        "[paper](https://arxiv.org/pdf/2311.03454)\n",
+        "Intro\r\n📎 [paper](https://arxiv.org/pdf/2311.03454)\r\n",
     )
     .unwrap();
     fs::create_dir(root.join("cmake")).unwrap();
@@ -759,6 +759,8 @@ FetchContent_Declare(dep GIT_TAG ${DEP_REV})
     assert_eq!(strict.status.code(), Some(2));
     assert!(strict.stdout.is_empty());
     let text = String::from_utf8(strict.stderr).unwrap();
+    assert!(text.contains("README.md:2:11"));
+    assert!(text.contains("op.cpp:5:5"));
     assert!(text.contains("Replace with https://arxiv.org/abs/2311.03454"));
     assert!(text.contains("Remove the highlighted text with --fix --allow-migration MLIR102"));
     assert!(text.contains("Preview with --diff and apply with --fix --allow-migration CPP106"));
