@@ -220,6 +220,8 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- Preserve command exit codes when a pipe closes early. Stream JSON reports
+  without building a second copy in memory. ([#51]) ([**@burgholzer**])
 - Prepare all `--fix` replacements before changing any files. A read-only
   destination now leaves earlier files untouched. ([#47]) ([**@burgholzer**])
 
@@ -250,6 +252,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#51]: https://github.com/munich-quantum-toolkit/checks/pull/51
 [#50]: https://github.com/munich-quantum-toolkit/checks/pull/50
 [#49]: https://github.com/munich-quantum-toolkit/checks/pull/49
 [#48]: https://github.com/munich-quantum-toolkit/checks/pull/48

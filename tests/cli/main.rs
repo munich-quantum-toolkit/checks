@@ -728,3 +728,30 @@ FetchContent_Declare(dep GIT_TAG ${DEP_REV})
     assert!(text.contains("No edits produced"));
     assert_eq!(fs::read_to_string(root.join("op.cpp")).unwrap(), source);
 }
+
+#[test]
+fn closed_output_pipes_preserve_the_command_status() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("paper.md"),
+        "[a](https://arxiv.org/pdf/2311.03454)",
+    )
+    .unwrap();
+    for (args, code) in [
+        (vec!["rule", "--all"], 0),
+        (vec!["schema", "config"], 0),
+        (vec!["check", "--select", "DOC102", "--json"], 1),
+        (vec!["check", "--select", "DOC102", "--diff"], 1),
+    ] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let output = Command::new(env!("CARGO_BIN_EXE_mqt-checks"))
+            .current_dir(dir.path())
+            .args(&args)
+            .stdout(writer)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(code), "{args:?}: {output:?}");
+        assert!(output.stderr.is_empty(), "{output:?}");
+    }
+}
