@@ -171,3 +171,30 @@ fn checks_reachable_matrix_choices_and_skips_unresolved_expressions() {
         assert_eq!(fs::read_to_string(&path).unwrap(), source);
     }
 }
+
+#[test]
+fn versioned_requests_follow_only_static_session_matrices() {
+    let source = "PY = ['3.11', '3.12']
+@nox.session(python=PY)
+def tests(s): pass
+@nox.session(python=PY)
+def minimums(s): pass
+";
+    let dir = project(source);
+    let root = dir.path();
+    let workflow = format!(
+        "jobs:\n  test:\n{CALL}\n    with:\n      sessions: '[\"tests-3.12\"]'\n      draft-sessions: '[\"minimums-3.10\"]'\n"
+    );
+    fs::write(root.join(PATH), workflow).unwrap();
+    let args = ["--select", "CI105", "--strict", "--json"];
+    assert!(check(root, &args, 1).contains("minimums-3.10"));
+    for valid in [
+        source.replace("'3.11'", "'3.10'"),
+        source.replace("['3.11', '3.12']", "nox.project.python_versions(project)"),
+        format!("{source}@nox.session(name='minimums-3.10')\ndef explicit(s): pass\n"),
+        format!("PY = versions()\n{source}"),
+    ] {
+        fs::write(root.join("noxfile.py"), valid).unwrap();
+        check(root, &args, 0);
+    }
+}

@@ -292,6 +292,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [CI105] checks versioned session names against literal Nox interpreter lists,
+  including shared matrices. ([#86]) ([**@burgholzer**])
 - [CI101] reports hooks that let the Python lint workflow pass without running
   ty. [CI101] and [PREK102] now account for local hook stage defaults. ([#82])
   ([**@burgholzer**])
@@ -367,6 +369,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#86]: https://github.com/munich-quantum-toolkit/checks/pull/86
 [#85]: https://github.com/munich-quantum-toolkit/checks/pull/85
 [#84]: https://github.com/munich-quantum-toolkit/checks/pull/84
 [#83]: https://github.com/munich-quantum-toolkit/checks/pull/83

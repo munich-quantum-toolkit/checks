@@ -56,42 +56,39 @@ fn interpreter<'a>(call: Node<'a>, source: &str) -> Option<Node<'a>> {
         {
             continue;
         }
-        let args = expr.child_by_field_name("arguments")?;
-        for arg in args.named_children(&mut args.walk()) {
-            if let Some(("python", value)) = keyword(arg, source) {
-                return Some(value);
-            }
+        return python(expr, source);
+    }
+    None
+}
+
+pub(super) fn python<'a>(expr: Node<'a>, source: &str) -> Option<Node<'a>> {
+    let args = expr.child_by_field_name("arguments")?;
+    for arg in args.named_children(&mut args.walk()) {
+        if let Some(("python", value)) = keyword(arg, source) {
+            return Some(value);
         }
     }
     None
 }
 
 // A matrix can be shared by multiple test sessions. Any other use makes it ambiguous.
-fn matrices<'a>(file: &'a NoxFile) -> Vec<Node<'a>> {
+pub(super) fn resolve<'a>(file: &'a NoxFile, values: &[Node<'a>]) -> BTreeMap<usize, Node<'a>> {
     let source = file.source;
-    let mut uses = BTreeSet::new();
+    let mut result = BTreeMap::new();
     let mut named = BTreeMap::new();
-    let mut result = Vec::new();
-    for (call, _) in test_calls(file) {
-        let Some(value) = interpreter(call, source) else {
-            continue;
-        };
-        if !uses.insert(value.start_byte()) {
-            continue;
-        }
+    for &value in values {
+        result.insert(value.start_byte(), value);
         if value.kind() == "identifier" {
             named
                 .entry(&source[value.byte_range()])
                 .or_insert((value.start_byte(), None));
-        } else {
-            result.push(value);
         }
     }
     if named.is_empty() {
         return result;
     }
-    for id in
-        nodes(&file.tree).filter(|n| n.kind() == "identifier" && !uses.contains(&n.start_byte()))
+    for id in nodes(&file.tree)
+        .filter(|n| n.kind() == "identifier" && !result.contains_key(&n.start_byte()))
     {
         let name = &source[id.byte_range()];
         let Some((before, definition)) = named.get_mut(name) else {
@@ -112,7 +109,11 @@ fn matrices<'a>(file: &'a NoxFile) -> Vec<Node<'a>> {
             named.remove(name);
         }
     }
-    result.extend(named.into_values().filter_map(|(_, node)| node));
+    for value in result.values_mut().filter(|v| v.kind() == "identifier") {
+        if let Some((_, Some(definition))) = named.get(&source[value.byte_range()]) {
+            *value = *definition;
+        }
+    }
     result
 }
 
@@ -125,7 +126,14 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
     };
     let source = file.source;
     let mut findings = Vec::new();
-    for expr in matrices(file) {
+    let values: Vec<_> = test_calls(file)
+        .filter_map(|(call, _)| interpreter(call, source))
+        .collect();
+    let mut seen = BTreeSet::new();
+    for expr in resolve(file, &values).into_values() {
+        if !seen.insert(expr.start_byte()) {
+            continue;
+        }
         let entries = match expr.kind() {
             "string" => vec![expr],
             "list" | "tuple" => expr.named_children(&mut expr.walk()).collect(),
