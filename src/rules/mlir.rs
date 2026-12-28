@@ -28,7 +28,7 @@ pub const VERIFY: Rule = Rule {
     default: false,
     fix: Fix::Migration,
     check: Check::Cpp {
-        applies: |source| {
+        applies: |_, source| {
             static PAIR: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(concat!(
                     r"ASSERT_TRUE\s*\(\s*\w+\s*\)\s*;\s*",

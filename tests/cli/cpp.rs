@@ -111,3 +111,96 @@ fn filters_generated_dependencies_and_ignored_paths() {
         0,
     );
 }
+
+#[test]
+fn diagnoses_only_literal_include_paths() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    let source = r#"#include "data/../header.hpp"
+# include <../lib.h>
+#include "..\utils.h"
+#include <gtest/gtest.h>
+#include "gmock/gmock.h"
+#include "gtest/gtest_prod.h"
+#include "file..h"
+#define HEADER "../header.hpp"
+#include HEADER
+// #include "gtest/gtest.h"
+auto literal = R"(
+#include "../fixture.h"
+)";
+"#;
+    fs::write(root.join("src/file.cpp"), source).unwrap();
+    let out = check(root, &["--select", "CPP", "--json", "--fix"], 1);
+    let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let positions: Vec<_> = parsed["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            (
+                d["code"].as_str().unwrap(),
+                d["primary"]["line"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        positions,
+        [
+            ("CPP104", 1),
+            ("CPP104", 2),
+            ("CPP104", 3),
+            ("CPP105", 4),
+            ("CPP105", 5)
+        ]
+    );
+    for name in [
+        "tests/main.cpp",
+        "src/tests/main.cpp",
+        "bindings/test_api.cpp",
+        "src/logic_test.cpp",
+    ] {
+        let path = root.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, source).unwrap();
+        check(root, &["--select", "CPP105", name], 0);
+    }
+}
+
+#[test]
+fn qiskit_migration_leaves_local_headers_macros_and_comments_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("adapter.h");
+    let source = r#"#include "Qiskit.h"
+# include "qiskit.h" // π
+#include "qiskit/funcs_py.h"
+#include "qiskit/complex.h"
+#include "qiskit/funcs_py_generated.h"
+#include_next "qiskit.h"
+#define API "qiskit.h"
+#include API
+/* #include "qiskit.h" */
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    check(dir.path(), &["--select", "QISKIT", "--fix"], 1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    let expected = source
+        .replace("\"qiskit.h\" //", "<qiskit.h> //")
+        .replace("\"qiskit/funcs_py.h\"", "<qiskit/funcs_py.h>");
+    for _ in 0..2 {
+        check(
+            dir.path(),
+            &[
+                "--select",
+                "QISKIT",
+                "--fix",
+                "--allow-migration",
+                "QISKIT101",
+            ],
+            0,
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    }
+}

@@ -12,6 +12,14 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CPP104]** · `parent-relative-include` · Diagnostic only\
+  Report literal includes that traverse parent directories. ([**@burgholzer**])
+- **[CPP105]** · `test-framework-include` · Diagnostic only\
+  Keep GoogleTest and GoogleMock headers out of production targets.
+  ([**@burgholzer**])
+- **[QISKIT101]** · `quoted-qiskit-c-header` · Opt-in migration\
+  Use angle brackets for the Qiskit C API umbrella header and Python extension
+  table while preserving local headers. ([**@burgholzer**])
 - **[QDMI101]** · `invalid-manifest-anchor` · Opt-in migration\
   Check module names used for QDMI discovery and convert a package path
   confirmed by the wheel layout. ([#25]) ([**@burgholzer**])
@@ -175,6 +183,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP101]: docs/rules/CPP101.md
 [CPP102]: docs/rules/CPP102.md
 [CPP103]: docs/rules/CPP103.md
+[CPP104]: docs/rules/CPP104.md
+[CPP105]: docs/rules/CPP105.md
 [MLIR101]: docs/rules/MLIR101.md
 [NOX101]: docs/rules/NOX101.md
 [NOX102]: docs/rules/NOX102.md
@@ -186,6 +196,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md
+[QISKIT101]: docs/rules/QISKIT101.md
 [REL101]: docs/rules/REL101.md
 [REL102]: docs/rules/REL102.md
 [REL103]: docs/rules/REL103.md

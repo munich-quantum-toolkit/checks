@@ -382,7 +382,7 @@ impl Plan {
                         &mut report.skipped,
                     )?,
                     Check::Cpp { applies, run } => {
-                        if !applies(source) || (cpp.is_none() && CppFile::generated(source)) {
+                        if !applies(path, source) || (cpp.is_none() && CppFile::generated(source)) {
                             continue;
                         }
                         let file = match &cpp {
