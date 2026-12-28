@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CPP106]** · `block-doc-comment` · Opt-in migration\
+  Convert standalone Doxygen blocks to `///` while keeping the documentation
+  commands and skipping continued macros. ([#38]) ([**@burgholzer**])
 - **[CORE103]** · `incompatible-core-discovery` · Opt-in migration\
   Catch a CMake package request that rejects the build's Core wheel. Offer to
   raise a stale request when the wheel and source pins agree. ([#37])
@@ -195,6 +198,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#38]: https://github.com/munich-quantum-toolkit/checks/pull/38
 [#37]: https://github.com/munich-quantum-toolkit/checks/pull/37
 [#36]: https://github.com/munich-quantum-toolkit/checks/pull/36
 [#35]: https://github.com/munich-quantum-toolkit/checks/pull/35
@@ -253,6 +257,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP103]: docs/rules/CPP103.md
 [CPP104]: docs/rules/CPP104.md
 [CPP105]: docs/rules/CPP105.md
+[CPP106]: docs/rules/CPP106.md
 [MLIR101]: docs/rules/MLIR101.md
 [MLIR102]: docs/rules/MLIR102.md
 [MLIR103]: docs/rules/MLIR103.md

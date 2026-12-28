@@ -208,3 +208,81 @@ fn qiskit_migration_leaves_local_headers_macros_and_comments_alone() {
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     }
 }
+
+#[test]
+fn migrate_standalone_doc_blocks_without_absorbing_tokens_or_neighboring_docs() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("docs.hpp");
+    let source = r#"#define MAKE_VALUE \
+  /** @brief Kept in a macro. */ \
+  int value;
+const char* text=R"(
+/** @brief A string. */
+)";
+/** @brief Inline. */ int result;
+/** @brief Escaped newline. \
+ * Continuation.
+ */
+struct S {
+  /**
+   * @brief Fetch π.
+   *
+   *     sample();
+   * @return The value.
+   */
+  int fetch();
+  /** \brief A single summary. */
+  int count;
+  /** A description, not necessarily a summary. */
+  int n;
+  /** @brief One. Two. */
+  int other;
+  /** @verbatim
+   * +----+
+   * @endverbatim
+   */
+  int diagram;
+  int width; ///< Previous member.
+  /** @brief Height. */
+  int height;
+  /// NOLINT(readability-magic-numbers)
+  /** @brief Separate. */
+  int last;
+};
+"#;
+    let crlf = |s: &str| s.replace('\n', "\r\n");
+    fs::write(&path, crlf(source)).unwrap();
+    let args = [
+        "--select",
+        "CPP",
+        "--json",
+        "--fix",
+        "--allow-migration",
+        "CPP106",
+    ];
+    let result = check(dir.path(), &args, 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let findings = report["diagnostics"].as_array().unwrap();
+    assert_eq!(findings.len(), 5);
+    assert!(
+        findings
+            .iter()
+            .all(|d| d["code"] == "CPP106" && d["replacement"].is_null())
+    );
+    let updated = source
+        .replace(
+            "  /**\n   * @brief Fetch π.\n   *\n   *     sample();\n   * @return The value.\n   */",
+            "  /// @brief Fetch π.\n  ///\n  ///     sample();\n  /// @return The value.",
+        )
+        .replace(
+            r"/** \brief A single summary. */",
+            r"/// \brief A single summary.",
+        )
+        .replace("/// NOLINT", "// NOLINT");
+    assert_eq!(fs::read_to_string(&path).unwrap(), crlf(&updated));
+    let again = check(dir.path(), &args, 1);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&again).unwrap()["changed"],
+        serde_json::json!([])
+    );
+}
