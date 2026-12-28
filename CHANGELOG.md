@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[CI110]** · `missing-cmake-preset` · Opt-in migration\
   Check MQT C++ workflow presets for every required stage and correct
-  unambiguous case differences on request. ([**@burgholzer**])
+  unambiguous case differences on request. ([#65]) ([**@burgholzer**])
 - **[QISKIT105]** · `qiskit-function-table-order` · Opt-in migration\
   Keep the Qiskit API header before its function table and swap adjacent
   directives on request. ([#63]) ([**@burgholzer**])
@@ -300,6 +300,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#65]: https://github.com/munich-quantum-toolkit/checks/pull/65
 [#64]: https://github.com/munich-quantum-toolkit/checks/pull/64
 [#63]: https://github.com/munich-quantum-toolkit/checks/pull/63
 [#62]: https://github.com/munich-quantum-toolkit/checks/pull/62
