@@ -103,7 +103,7 @@ struct Job {
     with: Inputs,
 }
 
-// Keep explicit nulls distinct from omitted keys when inserting YAML.
+// Keep explicit nulls distinct from omitted keys when applying workflow defaults.
 fn present<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Spanned<Value>>, D::Error> {
     Spanned::deserialize(de).map(Some)
 }
@@ -121,7 +121,9 @@ struct Inputs {
     enable_ty: Option<String>,
     check_stubs: Option<String>,
     preset_name: Option<Spanned<String>>,
+    #[serde(default, deserialize_with = "present")]
     sessions: Option<Spanned<Value>>,
+    #[serde(default, deserialize_with = "present")]
     draft_sessions: Option<Spanned<Value>>,
     extend_default_filters: Option<Spanned<Value>>,
     additional_filters: Option<Spanned<Value>>,

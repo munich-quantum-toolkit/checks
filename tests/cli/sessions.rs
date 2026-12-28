@@ -120,6 +120,25 @@ fn invalid_lists_and_shared_values_stay_intact() {
 }
 
 #[test]
+fn explicit_nulls_require_lists_instead_of_default_sessions() {
+    let dir = project("invalid(");
+    let path = dir.path().join(PATH);
+    let source =
+        format!("jobs:\n  test:\n{CALL}\n    with:\n      sessions: null\n      draft-sessions:\n");
+    fs::write(&path, &source).unwrap();
+    let report: serde_json::Value =
+        serde_json::from_str(&migrate(dir.path(), "CI104,CI105", 1)).unwrap();
+    let found = report["diagnostics"].as_array().unwrap();
+    assert_eq!(found.len(), 2);
+    assert!(
+        found
+            .iter()
+            .all(|d| d["code"] == "CI104" && d["replacement"].is_null())
+    );
+    assert_eq!(fs::read_to_string(path).unwrap(), source);
+}
+
+#[test]
 fn checks_defaults_overrides_and_aliased_registrations_from_either_input() {
     let dir = project(
         "from nox import session as task\n@task(python=['3.14'])\ndef tests(s): pass\n@task(name='run-model')\ndef run(s): pass\n",
@@ -155,7 +174,7 @@ fn checks_defaults_overrides_and_aliased_registrations_from_either_input() {
 
 #[test]
 fn checks_reachable_matrix_choices_and_skips_unresolved_expressions() {
-    let dir = project("@nox.session\ndef tests(s): pass");
+    let dir = project("@nox.session(python='3.14')\ndef tests(s): pass");
     let path = dir.path().join(PATH);
     for (matrix, expr, status) in [
         (
@@ -217,4 +236,42 @@ def minimums(s): pass
         fs::write(root.join("noxfile.py"), valid).unwrap();
         check(root, &args, 0);
     }
+}
+
+#[test]
+fn interpreter_names_match_nox_verbatim() {
+    let dir = project(
+        "@nox.session(python=['3.13', # stable
+                     '3.14t'])
+def tests(s): pass
+@nox.session(python='pypy3.13')
+def lint(s): pass
+@nox.session(name='run-model', python=['cpython-3.14'])
+def model(s): pass
+@nox.session
+def regular(s): pass
+@nox.session(python=[])
+def empty(s): pass
+",
+    );
+    let root = dir.path();
+    let source = format!(
+        r#"jobs:
+  test:
+{CALL}
+    with:
+      sessions: '["tests-3.13","tests-3.14t","lint-pypy3.13","run-model-cpython-3.14","regular"]'
+      draft-sessions: '["tests-3.14","tests-3.13t","lint-3.13","regular-3.14","empty"]'
+"#
+    );
+    fs::write(root.join(PATH), source).unwrap();
+    let result = check(root, &["--select", "CI105", "--strict", "--json"], 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let found = report["diagnostics"].as_array().unwrap();
+    assert_eq!(found.len(), 5);
+    assert!(
+        found
+            .iter()
+            .all(|d| d["message"].as_str().unwrap().contains("draft-sessions"))
+    );
 }

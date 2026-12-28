@@ -72,11 +72,14 @@ pub(super) fn python<'a>(expr: Node<'a>, source: &str) -> Option<Node<'a>> {
 }
 
 // A matrix can be shared by multiple test sessions. Any other use makes it ambiguous.
-pub(super) fn resolve<'a>(file: &'a NoxFile, values: &[Node<'a>]) -> BTreeMap<usize, Node<'a>> {
+pub(super) fn resolve<'a>(
+    file: &'a NoxFile,
+    values: impl Iterator<Item = Node<'a>>,
+) -> BTreeMap<usize, Node<'a>> {
     let source = file.source;
     let mut result = BTreeMap::new();
     let mut named = BTreeMap::new();
-    for &value in values {
+    for value in values {
         result.insert(value.start_byte(), value);
         if value.kind() == "identifier" {
             named
@@ -126,11 +129,9 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
     };
     let source = file.source;
     let mut findings = Vec::new();
-    let values: Vec<_> = test_calls(file)
-        .filter_map(|(call, _)| interpreter(call, source))
-        .collect();
+    let values = test_calls(file).filter_map(|(call, _)| interpreter(call, source));
     let mut seen = BTreeSet::new();
-    for expr in resolve(file, &values).into_values() {
+    for expr in resolve(file, values).into_values() {
         if !seen.insert(expr.start_byte()) {
             continue;
         }
