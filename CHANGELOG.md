@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CI113]** · `invalid-docs-workflows` · Diagnostic only\
+  Report malformed builder lists and stale workflow paths that prevent
+  documentation publication. ([**@burgholzer**])
+- **[CI114]** · `missing-docs-session` · Diagnostic only\
+  Check that the MQT documentation builder can select the `docs` Nox session.
+  ([**@burgholzer**])
 - **[CI111]** · `missing-release-changelog` · Diagnostic only\
   Catch broken changelog links in GitHub releases. ([#76]) ([**@burgholzer**])
 - **[CI112]** · `release-upgrade-guide` · Opt-in migration\
@@ -423,6 +429,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI110]: docs/rules/CI110.md
 [CI111]: docs/rules/CI111.md
 [CI112]: docs/rules/CI112.md
+[CI113]: docs/rules/CI113.md
+[CI114]: docs/rules/CI114.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
 [CMAKE103]: docs/rules/CMAKE103.md

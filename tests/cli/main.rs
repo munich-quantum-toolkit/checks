@@ -22,6 +22,7 @@ mod cmake;
 mod core;
 mod cpp;
 mod docs;
+mod docs_workflows;
 mod filters;
 mod gates;
 mod mlir;

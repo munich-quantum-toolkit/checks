@@ -70,7 +70,9 @@ condition. [CI109](rules/CI109.md) matches its exceptions to direct job IDs.
 [CI110](rules/CI110.md) checks visible configure, build and test presets used by
 the MQT C++ workflows against `CMakePresets.json`. [CI111](rules/CI111.md) and
 [CI112](rules/CI112.md) check the changelog and upgrade guide linked from GitHub
-releases.
+releases. [CI113](rules/CI113.md) checks the builder paths used for
+documentation publication. [CI114](rules/CI114.md) checks the builder's Nox
+session.
 
 ### CMAKE · Native dependencies
 

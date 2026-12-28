@@ -112,11 +112,12 @@ impl Plan {
             all_workflows || configs.iter().any(|name| requested.contains(*name))
         };
         let mut discovered = BTreeSet::new();
-        if settings
-            .rules
-            .iter()
-            .any(|r| matches!(r.check, Check::Workflow { configs, .. } if scan_all(configs)))
-        {
+        if settings.rules.iter().any(|rule| match rule.check {
+            Check::Workflow { configs, .. } => {
+                scan_all(configs) || (configs == [WORKFLOWS] && !workflows.is_empty())
+            }
+            _ => false,
+        }) {
             discovered.clone_from(&workflows);
             if Path::new(WORKFLOWS).try_exists()? {
                 for entry in fs::read_dir(WORKFLOWS)? {
@@ -313,11 +314,13 @@ impl Plan {
             if active && let Check::ProjectDocs { metadata, .. } = rule.check {
                 tasks.entry(metadata.into()).or_default();
             }
-            if active
-                && let Check::Workflow { configs, .. } = rule.check
-                && let Some(config) = first_config(configs)?
-            {
-                tasks.entry(config.into()).or_default();
+            if active && let Check::Workflow { configs, .. } = rule.check {
+                if configs == [WORKFLOWS] {
+                    // A publisher needs sibling paths, not their contents.
+                    filenames.extend(discovered.iter().cloned());
+                } else if let Some(config) = first_config(configs)? {
+                    tasks.entry(config.into()).or_default();
+                }
             }
         }
         Ok(Self { tasks, filenames })
@@ -361,7 +364,7 @@ impl Plan {
 
     fn analyze(&self, settings: &Settings, files: &Sources) -> Result<Report> {
         let mut report = self.report(settings);
-        let mut inputs = Analysis::new(files);
+        let mut inputs = Analysis::new(files, &self.filenames);
         inputs.dependencies = files
             .get(DEPENDENCIES)
             .map(|s| Dependencies::parse(s, &self.tasks[DEPENDENCIES], &mut report.skipped))

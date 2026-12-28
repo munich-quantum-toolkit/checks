@@ -147,11 +147,8 @@ fn check(
                 let message = format!(
                     "Job `{job}` requests `{name}` in `{field}` but Nox has no matching session"
                 );
-                let token = format!("\"{name}\"");
-                let bytes = source[range.clone()].find(&token).map_or_else(
-                    || range.clone(),
-                    |i| range.start + i + 1..range.start + i + token.len() - 1,
-                );
+                let bytes =
+                    super::quoted_range(source, &range, &name).unwrap_or_else(|| range.clone());
                 findings.push(Finding {
                     code: MISSING.code,
                     severity: Default::default(),
