@@ -5,6 +5,10 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `REL`, `--fix` can repair the emphasis of an unresolved
+contributor reference in `CHANGELOG.md` or `UPGRADING.md`. The login stays
+unchanged. Ignore `REL105` to opt out. ([**@burgholzer**])
+
 With `ALL` or `CORE`, `--fix` updates the `MQT_CORE_MLIR_VERSION` default in
 `docs/installation.md` when `cmake/SetupMLIR.cmake` changes. Ignore `CORE105` if
 the guide targets a different revision. ([#42]) ([**@burgholzer**])

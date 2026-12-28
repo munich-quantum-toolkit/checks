@@ -12,6 +12,11 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[REL104]** · `missing-pr-reference` · Diagnostic only\
+  Report each unresolved PR reference in release notes. ([**@burgholzer**])
+- **[REL105]** · `missing-contributor-reference` · Safe fix\
+  Match a broken contributor reference to an existing profile definition for the
+  same login. ([**@burgholzer**])
 - **[CORE106]** · `devcontainer-mlir-sdk` · Opt-in migration\
   Align the dev container's setup-mlir archive and SDK version with the CMake
   defaults in one migration. ([#43]) ([**@burgholzer**])
@@ -306,5 +311,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [REL101]: docs/rules/REL101.md
 [REL102]: docs/rules/REL102.md
 [REL103]: docs/rules/REL103.md
+[REL104]: docs/rules/REL104.md
+[REL105]: docs/rules/REL105.md
 [REV101]: docs/rules/REV101.md
 [REV102]: docs/rules/REV102.md

@@ -436,6 +436,41 @@ fn rel101_leaves_ambiguous_pr_targets_for_review_after_other_edits() {
 }
 
 #[test]
+fn release_references_use_active_markdown_and_unambiguous_profiles() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("UPGRADING.md");
+    let source = r#"- ([#42], [#42]) ([**@Ada]) ([@bob]) ([@unknown]) ([**@both])
+- [#1](https://example.org) [#2][] [escaped][#3] ![#4] `[#5]` \[#6]
+<!-- [#7] -->
+
+```markdown
+[#8] [@bob]
+```
+
+[**@ada**]: https://github.com/Ada
+[**@bob**]: https://github.com/other
+[@both]: https://github.com/both
+[**@both**]: https://github.com/both
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = ["--select", "REL104,REL105", "--fix", "--json"];
+    let result = check(dir.path(), &args, 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let codes: Vec<_> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(codes, ["REL104", "REL104", "REL105", "REL105", "REL105"]);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        source.replace("[**@Ada]", "[**@Ada**]")
+    );
+}
+
+#[test]
 fn release_link_fixes_preserve_rendered_text_and_defer_migrations() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

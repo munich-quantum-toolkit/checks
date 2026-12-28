@@ -137,6 +137,9 @@ after review. The case-sensitive match preserves a local `"Qiskit.h"`.
 [REL103](rules/REL103.md) sorts contributor definitions by login. The visible
 credits stay in place. If [REL101](rules/REL101.md) finds a PR number mismatch,
 the command reports it for review even after fixing other issues in that file.
+[REL104](rules/REL104.md) flags unresolved PR references.
+[REL105](rules/REL105.md) reports unresolved contributor links and repairs
+emphasis when one existing GitHub profile identifies the same login.
 
 ### REV · repo-review waivers
 
