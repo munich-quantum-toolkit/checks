@@ -26,9 +26,9 @@ use config::Settings;
 use diagnostic::Report;
 use discovery::{Tree, rst_source};
 use rules::{
-    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Project, Release, Rule, SETUP, Sdk,
-    Workflow,
+    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Release, Rule, SETUP, Sdk, Workflow,
 };
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -79,6 +79,14 @@ pub struct Plan {
     tasks: Tasks,
     // The in-memory recheck also needs paths whose contents we never read.
     filenames: BTreeSet<String>,
+}
+
+fn cached<T>(cell: &OnceCell<T>, parse: impl FnOnce() -> Result<T>) -> Result<&T> {
+    if let Some(value) = cell.get() {
+        return Ok(value);
+    }
+    let value = parse()?;
+    Ok(cell.get_or_init(|| value))
 }
 
 impl Plan {
@@ -356,40 +364,34 @@ impl Plan {
             .map(|s| Sdk::parse(s, &mut report.skipped))
             .transpose()?
             .flatten();
+        let nox = || inputs.nox()?.context("Expected noxfile.py in plan");
         for (path, rules) in &self.tasks {
             let source = &files[path];
-            let mut release = None;
-            let mut snapshot = None;
-            let workflow = rules
-                .iter()
-                .any(|r| matches!(r.check, Check::Workflow { .. }))
-                .then(|| Workflow::parse(source).with_context(|| path.clone()))
-                .transpose()?;
-            let mut cpp = None;
+            let release = OnceCell::new();
+            let snapshot = OnceCell::new();
+            let workflow = OnceCell::new();
+            let cpp = OnceCell::new();
             for rule in rules {
                 let mut found = match rule.check {
-                    Check::Snapshot { run, .. } => {
-                        let file = match &snapshot {
-                            Some(file) => file,
-                            None => snapshot
-                                .insert(rules::vendor::Snapshot::parse(path, files, settings)?),
-                        };
-                        run(file)
-                    }
+                    Check::Snapshot { run, .. } => run(cached(&snapshot, || {
+                        rules::vendor::Snapshot::parse(path, files, settings)
+                    })?),
                     Check::RelatedFiles { run, .. } => run(path, files),
                     Check::Workflow { run, .. } => run(
-                        workflow.as_ref().unwrap(),
+                        cached(&workflow, || {
+                            Workflow::parse(source).with_context(|| path.clone())
+                        })?,
                         path,
                         &inputs,
                         &mut report.skipped,
                     )?,
                     Check::Cpp { applies, run } => {
-                        if !applies(path, source) || (cpp.is_none() && CppFile::generated(source)) {
+                        if !applies(path, source) {
                             continue;
                         }
-                        let file = match &cpp {
-                            Some(file) => file,
-                            None => cpp.insert(CppFile::parse(path, source, rules)?),
+                        let Some(file) = cached(&cpp, || CppFile::parse(path, source, rules))?
+                        else {
+                            continue;
                         };
                         run(file)
                     }
@@ -403,36 +405,21 @@ impl Plan {
                     Check::Markdown(check) => check(path, source),
                     Check::ProjectDocs { run, .. } => run(path, source, &inputs)?,
                     Check::Release(check) => {
-                        check(release.get_or_insert_with(|| Release::parse(path, source)))
+                        check(release.get_or_init(|| Release::parse(path, source)))
                     }
                     Check::RstPolicy(check) => {
                         let example = files.keys().find(|name| rst_source(name)).unwrap();
                         check(inputs.project()?, example)
                     }
                     Check::Configured { run, .. } => run(&inputs)?,
-                    Check::Tool { run, .. } => {
-                        let doc = if path == "pyproject.toml" {
-                            inputs.project()?
-                        } else {
-                            &Project::parse(source).with_context(|| path.clone())?
-                        };
-                        run(path, doc).into_iter().collect()
-                    }
+                    Check::Tool { run, .. } => run(path, inputs.toml(path)?).into_iter().collect(),
                     Check::Project(check) => check(inputs.project()?),
-                    Check::PatternPaths(check) => {
-                        check(inputs.nox()?.unwrap(), &self.filenames, settings)
-                    }
-                    Check::StubPatterns(check) => check(inputs.nox()?.unwrap(), path, source),
-                    Check::StubLayout(check) => {
-                        check(inputs.nox()?.unwrap(), inputs.project()?, &self.filenames)
-                    }
-                    Check::NoxProject(check) => check(inputs.project()?, inputs.nox()?.unwrap())?,
-                    Check::Nox(check) => check(
-                        inputs.nox()?.unwrap(),
-                        inputs.project()?,
-                        &mut report.skipped,
-                    ),
-                    Check::Script(check) => check(inputs.nox()?.unwrap())?,
+                    Check::PatternPaths(check) => check(nox()?, &self.filenames, settings),
+                    Check::StubPatterns(check) => check(nox()?, path, source),
+                    Check::StubLayout(check) => check(nox()?, inputs.project()?, &self.filenames),
+                    Check::NoxProject(check) => check(inputs.project()?, nox()?)?,
+                    Check::Nox(check) => check(nox()?, inputs.project()?, &mut report.skipped),
+                    Check::Script(check) => check(nox()?)?,
                 };
                 for finding in &mut found {
                     ensure!(

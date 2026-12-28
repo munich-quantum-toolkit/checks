@@ -62,11 +62,7 @@ pub(super) struct Script {
 
 impl NoxFile<'_> {
     fn script(&self) -> Result<Option<&Script>> {
-        if let Some(script) = self.script.get() {
-            return Ok(script.as_ref());
-        }
-        let script = parse_script(self)?;
-        Ok(self.script.get_or_init(|| script).as_ref())
+        Ok(crate::cached(&self.script, || parse_script(self))?.as_ref())
     }
 }
 

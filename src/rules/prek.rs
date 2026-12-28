@@ -71,13 +71,10 @@ impl Hooks {
     fn parse(path: &str, source: &str) -> Result<Self> {
         Ok(match path {
             "prek.toml" => toml::from_str(source)?,
-            "pyproject.toml" => {
-                let project: toml::Table = toml::from_str(source)?;
-                let Some(prek) = project.get("tool").and_then(|tool| tool.get("prek")) else {
-                    return Ok(Self::default());
-                };
-                prek.clone().try_into()?
-            }
+            "pyproject.toml" => match crate::config::tool_section(source, "prek")? {
+                Some(section) => section.try_into()?,
+                None => Self::default(),
+            },
             _ => {
                 let (mut hooks, anchors) = super::ci::parse_yaml::<Self>(source)?;
                 hooks.has_anchors = anchors;
@@ -101,14 +98,18 @@ impl Analysis<'_> {
     }
 
     fn hooks(&self) -> Result<&Hooks> {
-        let Some(path) = self.hook_config() else {
-            return Ok(self.hooks.get_or_init(Hooks::default));
-        };
-        if let Some(hooks) = self.hooks.get() {
-            return Ok(hooks);
+        crate::cached(&self.hooks, || match self.hook_config() {
+            Some(path) => Hooks::parse(path, &self.files[path]).with_context(|| path),
+            None => Ok(Hooks::default()),
+        })
+    }
+
+    fn toml_repos(&self, path: &str) -> Result<Option<&toml_edit::Item>> {
+        if !path.ends_with(".toml") {
+            return Ok(None);
         }
-        let config = Hooks::parse(path, &self.files[path]).with_context(|| path)?;
-        Ok(self.hooks.get_or_init(|| config))
+        let doc = self.toml(path)?;
+        Ok(super::lint::config(doc, path, "prek").and_then(|root| root.get("repos")))
     }
 
     pub(super) fn select_hook(&self, selector: &str, kind: Option<&str>) -> Result<Selection<'_>> {

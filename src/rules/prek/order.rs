@@ -17,10 +17,8 @@
 
 use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Severity, Span};
 use crate::rules::{
-    Project,
     ci::yaml_range,
     lint::{self, RUFF_CONFIGS},
-    package::PATH,
 };
 use anyhow::Result;
 use std::ops::Range;
@@ -55,12 +53,7 @@ fn fixes(inputs: &Analysis, hook: &Hook) -> Result<bool> {
     let Some(&path) = RUFF_CONFIGS.iter().find(|p| inputs.files.contains_key(**p)) else {
         return Ok(false);
     };
-    let project = if path == PATH {
-        inputs.project()?
-    } else {
-        &Project::parse(&inputs.files[path])?
-    };
-    let Some(ruff) = lint::config(project, path, "ruff") else {
+    let Some(ruff) = lint::config(inputs.toml(path)?, path, "ruff") else {
         return Ok(false);
     };
     Ok(["fix", "fix-only"]
@@ -118,14 +111,10 @@ fn order(inputs: &Analysis) -> Result<Vec<Finding>> {
         {
             continue;
         }
-        let toml = path
-            .ends_with(".toml")
-            .then(|| Project::parse(source))
-            .transpose()?;
+        let repos = inputs.toml_repos(path)?;
         let range = |hook: &Hook, index| -> Option<Range<usize>> {
-            if let Some(doc) = &toml {
-                lint::config(doc, path, "prek")?
-                    .get("repos")?
+            if let Some(repos) = repos {
+                repos
                     .get(i)?
                     .get("hooks")?
                     .get(index)?

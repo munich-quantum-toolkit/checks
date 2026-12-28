@@ -47,9 +47,12 @@ mod selectors;
 pub(crate) mod vendor;
 
 use crate::diagnostic::Finding;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::Serialize;
-use std::collections::BTreeSet;
+use std::{
+    cell::OnceCell,
+    collections::{BTreeMap, BTreeSet},
+};
 
 pub const RULES: &[Rule] = &[
     bind::DEPENDENCY,
@@ -188,10 +191,10 @@ pub struct Analysis<'a> {
     pub filenames: &'a BTreeSet<String>,
     pub(crate) cmake_minimum: Option<&'a str>,
     pub(crate) dependencies: Option<Dependencies<'a>>,
-    project: std::cell::OnceCell<Project<'a>>,
-    nox: std::cell::OnceCell<NoxFile<'a>>,
-    hooks: std::cell::OnceCell<prek::Hooks>,
-    presets: std::cell::OnceCell<presets::Presets>,
+    toml: BTreeMap<&'a str, OnceCell<Project<'a>>>,
+    nox: OnceCell<NoxFile<'a>>,
+    hooks: OnceCell<prek::Hooks>,
+    presets: OnceCell<presets::Presets>,
 }
 
 impl<'a> Analysis<'a> {
@@ -201,7 +204,14 @@ impl<'a> Analysis<'a> {
             filenames,
             cmake_minimum: None,
             dependencies: None,
-            project: Default::default(),
+            toml: files
+                .keys()
+                .filter(|p| p.ends_with(".toml"))
+                .map(String::as_str)
+                // Nox can run without a pyproject.toml and still needs an empty group table.
+                .chain([package::PATH])
+                .map(|path| (path, OnceCell::new()))
+                .collect(),
             nox: Default::default(),
             hooks: Default::default(),
             presets: Default::default(),
@@ -209,22 +219,21 @@ impl<'a> Analysis<'a> {
     }
 
     pub(crate) fn project(&self) -> Result<&Project<'a>> {
-        if let Some(project) = self.project.get() {
-            return Ok(project);
-        }
-        let project = Project::parse(self.files.get(package::PATH).map_or("", String::as_str))?;
-        Ok(self.project.get_or_init(|| project))
+        self.toml(package::PATH)
+    }
+
+    pub(crate) fn toml(&self, path: &str) -> Result<&Project<'a>> {
+        crate::cached(&self.toml[path], || {
+            let source = self.files.get(path).map_or("", String::as_str);
+            Project::parse(source).with_context(|| path.to_owned())
+        })
     }
 
     pub fn nox(&self) -> Result<Option<&NoxFile<'a>>> {
-        let Some(source) = self.files.get("noxfile.py") else {
-            return Ok(None);
-        };
-        if let Some(file) = self.nox.get() {
-            return Ok(Some(file));
-        }
-        let file = NoxFile::parse(source)?;
-        Ok(Some(self.nox.get_or_init(|| file)))
+        self.files
+            .get("noxfile.py")
+            .map(|source| crate::cached(&self.nox, || NoxFile::parse(source)))
+            .transpose()
     }
 }
 

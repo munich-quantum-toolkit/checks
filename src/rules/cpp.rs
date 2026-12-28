@@ -299,13 +299,16 @@ impl<'a> CppFile<'a> {
             .any(|s| SKIP.contains(&s))
     }
 
-    pub(crate) fn generated(source: &str) -> bool {
+    fn generated(source: &str) -> bool {
         source.lines().take(12).any(|line| {
             line.contains("@generated") || line.to_ascii_uppercase().contains("DO NOT EDIT")
         })
     }
 
-    pub(crate) fn parse(path: &'a str, source: &'a str, rules: &[&Rule]) -> Result<Self> {
+    pub(crate) fn parse(path: &'a str, source: &'a str, rules: &[&Rule]) -> Result<Option<Self>> {
+        if Self::generated(source) {
+            return Ok(None);
+        }
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_cpp::LANGUAGE.into())?;
         let input = parse_input(path, source, rules);
@@ -324,11 +327,11 @@ impl<'a> CppFile<'a> {
                 end = node.end_byte();
             }
         }
-        Ok(Self {
+        Ok(Some(Self {
             source: Source::new(path, source),
             tree,
             comments,
-        })
+        }))
     }
 
     fn findings(
