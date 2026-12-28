@@ -30,15 +30,12 @@ use std::{
 };
 use tree_sitter::Node;
 
-pub const RULE: Rule = Rule {
-    default: true,
-    ..rule!(
-        "NOX101",
-        "missing-dependency-group",
-        Fix::None,
-        Check::Nox(|file, project, skipped| check(file, project, skipped, &RULE)),
-    )
-};
+pub const RULE: Rule = rule!(
+    "NOX101",
+    "missing-dependency-group",
+    Fix::None,
+    Check::Nox(|file, project, skipped| check(file, project, skipped, &RULE)),
+);
 
 pub const SPELLING: Rule = rule!(
     "NOX103",

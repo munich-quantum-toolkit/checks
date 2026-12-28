@@ -26,7 +26,7 @@ macro_rules! rule {
                 $code,
                 ".md"
             )),
-            default: false,
+            default: true,
             fix: $fix,
             check: $check,
         }

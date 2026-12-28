@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule, nodes};
-use crate::diagnostic::{Finding, Severity};
+use crate::diagnostic::Finding;
 use regex::Regex;
 use std::{
     collections::{HashMap, HashSet},
@@ -344,7 +344,7 @@ fn module_finding<'a>(
     };
     Some(Finding {
         code: MODULE.code,
-        severity: Severity::Warning,
+        severity: Default::default(),
         primary: file.source.span(span),
         related: None,
         message: "An MLIR ModuleOp handle is named `module`".into(),

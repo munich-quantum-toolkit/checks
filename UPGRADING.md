@@ -5,6 +5,18 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+### All rules run as errors by default
+
+An unconfigured `check` now selects `ALL`. The previous default was `NOX101`.
+Preview changes with `mqt-checks check --diff` before using `--fix`. Safe fixes
+now cover the full selection. Migrations still require `--allow-migration` for
+each rule. ([#111]) ([**@burgholzer**])
+
+An existing `select` keeps its meaning. To keep the 0.0.2 default during
+rollout, set `select = ["NOX101"]` under `[tool.mqt-checks]`. To keep a check
+visible without failing CI, downgrade its code in the
+[severity table](docs/usage.md#configuration).
+
 ## [0.0.2]
 
 Upgrade to `mqt-checks==0.0.2` and pin the [Git hook] to `v0.0.2`. Version 0.0.1
@@ -94,6 +106,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#111]: https://github.com/munich-quantum-toolkit/checks/pull/111
 [#93]: https://github.com/munich-quantum-toolkit/checks/pull/93
 [#69]: https://github.com/munich-quantum-toolkit/checks/pull/69
 [#61]: https://github.com/munich-quantum-toolkit/checks/pull/61

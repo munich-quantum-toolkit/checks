@@ -19,7 +19,7 @@ use super::{
     Check, Fix, Project, Rule,
     package::{PATH, module_name},
 };
-use crate::diagnostic::{Finding, Severity, Span};
+use crate::diagnostic::{Finding, Span};
 use std::ops::Range;
 use toml_edit::Item;
 
@@ -84,7 +84,7 @@ fn invalid_anchors(project: &Project) -> Vec<Finding> {
         .then(|| literal.replace('/', "."));
         findings.push(Finding {
             code: ANCHOR.code,
-            severity: Severity::Error,
+            severity: Default::default(),
             primary: Span::new(PATH, source, bytes.clone()),
             related: None,
             message: format!("QDMI entry point `{name}` needs a dotted Python module name"),
@@ -108,7 +108,7 @@ fn layout(project: &Project) -> Vec<Finding> {
         }
         findings.push(Finding {
             code: LAYOUT.code,
-            severity: Severity::Warning,
+            severity: Default::default(),
             primary: Span::new(PATH, source, bytes),
             related: Some(Span::new(PATH, source, span.clone())),
             message: format!(
@@ -142,7 +142,7 @@ fn overlap(project: &Project) -> Vec<Finding> {
         };
         findings.push(Finding {
             code: OVERLAP.code,
-            severity: Severity::Warning,
+            severity: Default::default(),
             primary: Span::new(PATH, source, bytes),
             related: Some(Span::new(PATH, source, span.clone())),
             message: format!(

@@ -25,7 +25,7 @@ install-dir = "demo/qdmi/data"
 install-dir = "demo/qdmi/data"
 ```
 
-This warning accepts either directory as an ancestor of the other. It leaves
+This check accepts either directory as an ancestor of the other. It leaves
 conditional overrides and computed paths alone. Check the wheel file list before
 changing either declaration. Projects that ship manifests as separate package
 data may ignore this rule.

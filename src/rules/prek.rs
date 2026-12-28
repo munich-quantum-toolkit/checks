@@ -22,7 +22,7 @@ pub(super) mod uv;
 use super::{Analysis, Check, Fix, Rule, bind::STUBS};
 use crate::{
     HOOK_CONFIGS,
-    diagnostic::{Finding, Severity, Span},
+    diagnostic::{Finding, Span},
 };
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -221,7 +221,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
         let related = hook.and_then(|h| super::ci::location(path, &inputs.files[path], h).ok());
         findings.push(Finding {
             code: rule.code,
-            severity: Severity::Warning,
+            severity: Default::default(),
             primary: Span::new(
                 "noxfile.py",
                 file.source,

@@ -180,7 +180,7 @@ mqt.nox.stubs(session, modules=["skip.args"], stubgen_args=options)
         "python",
         "python/mqt/demo/_old.pyi",
     ] {
-        let parsed = check_json(root, &["--select", "BIND104", path], 0);
+        let parsed = check_json(root, &["--select", "BIND104", path], 1);
         let found = parsed["diagnostics"].as_array().unwrap();
         assert_eq!(found.len(), 1);
         assert!(
@@ -321,7 +321,7 @@ fn moved_pattern_files_need_one_reference_and_one_candidate() {
     let before =
         "mqt.nox.stubs(s, modules=['mod'], stubgen_args=('-p=bindings/old/patterns.txt',))\r\n";
     fs::write(&script, before).unwrap();
-    let run = |file: &str| {
+    let run = |file: &str, status| {
         check_json(
             root,
             &[
@@ -333,11 +333,11 @@ fn moved_pattern_files_need_one_reference_and_one_candidate() {
                 "BIND107",
                 file,
             ],
-            0,
+            status,
         )
     };
     fs::write(root.join("bindings/patterns.txt"), "").unwrap();
-    let report = run(path);
+    let report = run(path, 1);
     assert_eq!(report["diagnostics"][0]["code"], "BIND107");
     assert!(report["diagnostics"][0]["replacement"].is_null());
     assert_eq!(fs::read_to_string(&script).unwrap(), before);
@@ -347,17 +347,17 @@ fn moved_pattern_files_need_one_reference_and_one_candidate() {
         before.replace("',)", "', '-p', 'bindings/π/patterns.txt')"),
     )
     .unwrap();
-    assert!(run(".")["diagnostics"][0]["replacement"].is_null());
+    assert!(run(".", 1)["diagnostics"][0]["replacement"].is_null());
     fs::write(&script, before).unwrap();
     assert_eq!(
-        run("bindings")["changed"],
+        run("bindings", 0)["changed"],
         serde_json::json!(["noxfile.py"])
     );
     assert_eq!(
         fs::read_to_string(&script).unwrap(),
         before.replace("bindings/old/patterns.txt", path)
     );
-    assert_eq!(run("noxfile.py")["diagnostics"], serde_json::json!([]));
+    assert_eq!(run("noxfile.py", 0)["diagnostics"], serde_json::json!([]));
 }
 
 #[test]

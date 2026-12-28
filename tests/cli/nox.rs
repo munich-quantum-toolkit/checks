@@ -115,7 +115,7 @@ fn nox101_tracks_helper_defaults_and_explicit_groups() {
         "other.docs(s, **kwargs)\n",
     );
     fs::write(root.join("noxfile.py"), source).unwrap();
-    let report = check_json(root, &["--strict"], 1);
+    let report = check_json(root, &["--strict", "--select", "NOX101"], 1);
     let findings = report["diagnostics"].as_array().unwrap();
     assert_eq!(findings.len(), 6);
     for (finding, (text, group)) in findings.iter().zip([
@@ -141,7 +141,11 @@ fn nox101_tracks_helper_defaults_and_explicit_groups() {
         "[dependency-groups]\nbuild=[]\ntest=[]\ndocs=[]\ntest_runner=[]\n",
     )
     .unwrap();
-    check(root, &["--strict", "pyproject.toml"], 0);
+    check(
+        root,
+        &["--select", "NOX101", "--strict", "pyproject.toml"],
+        0,
+    );
 }
 
 #[test]
@@ -382,7 +386,7 @@ plugins = ["Pytest.Cov>=7.1"]
         ),
     ] {
         fs::write(&path, &manual).unwrap();
-        let parsed = check_json(root, &args, 0);
+        let parsed = check_json(root, &args, 1);
         let issues = parsed["diagnostics"].as_array().unwrap();
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0]["related"]["line"], 1);

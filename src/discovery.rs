@@ -26,6 +26,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+fn skipped_dir(name: &std::ffi::OsStr) -> bool {
+    matches!(
+        name.to_str(),
+        Some(".git" | "target" | ".venv" | "vendor" | "build" | "node_modules")
+    )
+}
+
 pub(super) fn discover(
     root: &Path,
     dirs: Vec<PathBuf>,
@@ -40,13 +47,11 @@ pub(super) fn discover(
         .parents(root != Path::new("."))
         .filter_entry(move |e| {
             let path = e.path().strip_prefix(".").unwrap_or(e.path());
-            !matches!(
-                e.file_name().to_str(),
-                Some(".git" | "target" | ".venv" | "vendor" | "build" | "node_modules")
-            ) && (all
-                || dirs
-                    .iter()
-                    .any(|d| path.starts_with(d) || d.starts_with(path)))
+            !skipped_dir(e.file_name())
+                && (all
+                    || dirs
+                        .iter()
+                        .any(|d| path.starts_with(d) || d.starts_with(path)))
         })
         .build();
     for entry in walker {
@@ -147,7 +152,7 @@ impl Tree {
                     if markdown || cpp || path.starts_with("docs") || path.starts_with("doc") {
                         dirs.push(path.to_owned());
                     }
-                } else {
+                } else if !path.iter().any(skipped_dir) {
                     add(path, true)?;
                 }
             }

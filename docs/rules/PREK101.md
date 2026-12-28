@@ -37,7 +37,7 @@ repos:
       - id: ruff-format
 ```
 
-This warning checks the first direct `mqt.nox.stubs` call against the root
+This rule checks the first direct `mqt.nox.stubs` call against the root
 [prek configuration](CI101.md). IDs and explicit aliases both count. Review
 custom hooks before giving them a shared alias.
 

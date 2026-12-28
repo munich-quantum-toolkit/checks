@@ -251,18 +251,47 @@ fn strict_skips_prevent_writes() {
 }
 
 #[test]
+fn explicit_files_respect_the_same_build_and_vendor_boundaries_as_directories() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source = "`uv add mqt-demo[extra]`";
+    for path in ["vendor/lib.md", "pkg/target/guide.md", ".venv/example.md"] {
+        let copy = root.join(path);
+        fs::create_dir_all(copy.parent().unwrap()).unwrap();
+        fs::write(&copy, source).unwrap();
+        check(root, &["--fix", path], 0);
+        assert_eq!(fs::read_to_string(copy).unwrap(), source);
+    }
+    fs::write(root.join("guide.md"), source).unwrap();
+    check(root, &["--fix"], 0);
+    assert_eq!(
+        fs::read_to_string(root.join("guide.md")).unwrap(),
+        r#"`uv add "mqt-demo[extra]"`"#
+    );
+}
+
+#[test]
 fn all_selects_the_catalog_and_respects_exceptions() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let all = parse_json(&check(root, &["--select", "ALL", "--show-plan"], 0));
     let codes: Vec<_> = mqt_checks::rules::RULES.iter().map(|r| r.code).collect();
     assert_eq!(all["selected"], serde_json::json!(codes));
+    assert_eq!(
+        parse_json(&check(root, &["--isolated", "--show-plan"], 0)),
+        all
+    );
+    fs::write(
+        root.join("pyproject.toml"),
+        "[tool.mqt-checks]\nselect = []",
+    )
+    .unwrap();
+    assert_eq!(check_json(root, &[], 0)["selected"], serde_json::json!([]));
 
     fs::write(
         root.join("pyproject.toml"),
         r#"
 [tool.mqt-checks]
-select = ["ALL"]
 ignore = ["NOX", "BIND", "PREK"]
 
 [tool.mqt-checks.per-file-ignores]

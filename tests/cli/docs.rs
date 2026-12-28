@@ -19,7 +19,7 @@ use super::{check, check_json};
 use std::fs;
 
 #[test]
-fn doc101_warns_once_and_obeys_both_file_selections() {
+fn doc101_reports_once_and_obeys_both_file_selections() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let config = "pyproject.toml";
@@ -41,11 +41,11 @@ fn doc101_warns_once_and_obeys_both_file_selections() {
         fs::write(root.join(name), "Title\n=====\n").unwrap();
     }
     for path in [".", config, "docs", "./docs/a.rst"] {
-        let report = check_json(root, &["--select", "ALL", "--fix", "--strict", path], 0);
+        let report = check_json(root, &["--select", "ALL", "--fix", "--strict", path], 1);
         assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
         let d = &report["diagnostics"][0];
         assert_eq!(d["code"], "DOC101");
-        assert_eq!(d["severity"], "warning");
+        assert_eq!(d["severity"], "error");
         assert_eq!(d["primary"]["path"], config);
         assert_eq!(
             d["primary"]["bytes"]["start"],
@@ -57,10 +57,10 @@ fn doc101_warns_once_and_obeys_both_file_selections() {
     }
     fs::write(
         root.join("mqt-checks.toml"),
-        "exclude=['docs/a.rst']\n[severity]\nDOC101='error'",
+        "exclude=['docs/a.rst']\n[severity]\nDOC101='warning'",
     )
     .unwrap();
-    let output = check(root, &["--select", "DOC101", "--json"], 1);
+    let output = check(root, &["--select", "DOC101", "--json"], 0);
     assert!(output.contains("docs/b.rst"));
     fs::write(
         root.join("mqt-checks.toml"),

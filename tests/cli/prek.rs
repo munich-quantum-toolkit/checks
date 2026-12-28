@@ -36,9 +36,10 @@ fn stubs_check_the_active_prek_config_and_consider_all_aliases() {
         {id="ruff-format",stages=["pre-push"]},
     ]}]"#;
     fs::write(root.join(config), hooks).unwrap();
-    let result = |file: &str| check_json(root, &["--select", "PREK", "--strict", file], 0);
+    let result =
+        |file: &str, status| check_json(root, &["--select", "PREK", "--strict", file], status);
     for file in ["noxfile.py", config, ".pre-commit-config.yaml"] {
-        let report = result(file);
+        let report = result(file, 1);
         assert_eq!(report["inputs"], serde_json::json!(["noxfile.py", config]));
         let issues = report["diagnostics"].as_array().unwrap();
         assert_eq!(issues.len(), 1);
@@ -51,7 +52,7 @@ fn stubs_check_the_active_prek_config_and_consider_all_aliases() {
         );
     }
     fs::write(root.join(config), hooks.replace("pre-push", "manual")).unwrap();
-    assert_eq!(result(config)["diagnostics"], serde_json::json!([]));
+    assert_eq!(result(config, 0)["diagnostics"], serde_json::json!([]));
     fs::write(
         root.join(config),
         format!(
@@ -60,17 +61,20 @@ fn stubs_check_the_active_prek_config_and_consider_all_aliases() {
         ),
     )
     .unwrap();
-    assert_eq!(result(config)["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        result(config, 1)["diagnostics"].as_array().unwrap().len(),
+        2
+    );
     fs::remove_file(root.join(config)).unwrap();
     assert_eq!(
-        result("noxfile.py")["diagnostics"]
+        result("noxfile.py", 1)["diagnostics"]
             .as_array()
             .unwrap()
             .len(),
         3
     );
     fs::write(root.join("noxfile.py"), "other.stubs(s, modules=['demo'])").unwrap();
-    assert_eq!(result(".")["diagnostics"], serde_json::json!([]));
+    assert_eq!(result(".", 0)["diagnostics"], serde_json::json!([]));
 }
 
 #[test]
@@ -88,7 +92,7 @@ repos = [{repo = "https://github.com/astral-sh/ruff-pre-commit", hooks = [
 "#
     .replace('\n', "\r\n");
     fs::write(&toml, &hooks).unwrap();
-    let run = |file: &str| {
+    let run = |file: &str, status| {
         check_json(
             root,
             &[
@@ -100,14 +104,14 @@ repos = [{repo = "https://github.com/astral-sh/ruff-pre-commit", hooks = [
                 "PREK103",
                 file,
             ],
-            0,
+            status,
         )
     };
     fs::write(root.join(".ruff.toml"), "fix = false").unwrap();
-    assert_eq!(run(".")["changed"], serde_json::json!([]));
+    assert_eq!(run(".", 0)["changed"], serde_json::json!([]));
     fs::write(root.join(".ruff.toml"), "fix-only = true").unwrap();
     assert_eq!(
-        run(".ruff.toml")["changed"],
+        run(".ruff.toml", 0)["changed"],
         serde_json::json!(["pyproject.toml"])
     );
     assert_eq!(
@@ -122,7 +126,7 @@ repos = [{repo = "https://github.com/astral-sh/ruff-pre-commit", hooks = [
             "repos:\n  - {extra}\n    repo: https://github.com/astral-sh/ruff-pre-commit\n    hooks:\n      - {{id: ruff-check, priority: {priority}}}\n      - {{id: ruff-format, priority: 3}}\n"
         );
         fs::write(&yaml, &source).unwrap();
-        let report = run("pyproject.toml");
+        let report = run("pyproject.toml", 1);
         let issue = &report["diagnostics"][0];
         assert_eq!(issue["code"], "PREK103");
         assert_eq!(issue["related"]["line"], 6);

@@ -6,8 +6,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on a mixture of [Keep a Changelog] and [Common Changelog].
 During the initial `0.0.x` series, patch releases may introduce new rules. Pin
-the version and [review the changes](UPGRADING.md) before upgrading projects
-that select `ALL`.
+the version and [review the changes](UPGRADING.md) before upgrading.
 
 ## [Unreleased]
 
@@ -25,6 +24,9 @@ that select `ALL`.
 
 ### Changed
 
+- Run all rules as errors by default. Use project configuration to narrow the
+  selection or downgrade individual findings. See the
+  [upgrade guide](UPGRADING.md#unreleased). ([#111]) ([**@burgholzer**])
 - Reduce [MLIR101] startup time by letting the C++ parser validate identifiers
   in candidate verification checks. ([#109]) ([**@burgholzer**])
 - ⚡ Skip parsing C++ function bodies for [CPP104] and [CPP105] when all
@@ -36,6 +38,8 @@ that select `ALL`.
 
 ### Fixed
 
+- Apply build, environment and vendor directory exclusions to explicit hook
+  paths. ([#111]) ([**@burgholzer**])
 - Stop terminal highlights for whole-line edits such as [MLIR101] at the last
   line the fix changes. ([#108]) ([**@burgholzer**])
 
@@ -428,6 +432,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#111]: https://github.com/munich-quantum-toolkit/checks/pull/111
 [#109]: https://github.com/munich-quantum-toolkit/checks/pull/109
 [#108]: https://github.com/munich-quantum-toolkit/checks/pull/108
 [#107]: https://github.com/munich-quantum-toolkit/checks/pull/107

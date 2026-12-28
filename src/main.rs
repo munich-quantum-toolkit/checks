@@ -78,7 +78,7 @@ enum Schema {
 
 #[derive(clap::Args)]
 struct Check {
-    /// ALL or comma-separated rule codes or families. Replaces configured selection.
+    /// Override the configured selection with codes or families (default: ALL).
     #[arg(long, value_delimiter = ',')]
     select: Vec<String>,
     /// Ignore project configuration.
@@ -331,8 +331,7 @@ fn run() -> Result<u8> {
                     if all || selector.as_deref() == Some(r.code) {
                         writeln!(out, "{}", r.explanation)
                     } else {
-                        let default = if r.default { " (default)" } else { "" };
-                        writeln!(out, "{:<10} {:<32} {}{default}", r.code, r.name, r.fix)
+                        writeln!(out, "{:<10} {:<32} {}", r.code, r.name, r.fix)
                     }
                 }))?;
             }

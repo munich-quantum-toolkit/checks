@@ -33,7 +33,7 @@ Check the actual import name before changing the session. If the name is
 correct, regenerate and commit `_native.pyi` or `_native/__init__.pyi`. For the
 usual MQT session run `uvx nox -s stubs`.
 
-This warning assumes native extensions and checked-in stubs. It skips custom
+This check assumes native extensions and checked-in stubs. It skips custom
 output directories and unresolved generator arguments. The real stubs session
 checks the generated API.
 

@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Project, Rule, package::PATH};
-use crate::diagnostic::{Finding, Severity, Span};
+use crate::diagnostic::{Finding, Span};
 
 pub(super) const RUFF_CONFIGS: &[&str] = &[".ruff.toml", "ruff.toml", PATH];
 
@@ -56,7 +56,7 @@ fn ruff(path: &str, project: &Project) -> Option<Finding> {
     {
         return Some(Finding {
             code: RUFF.code,
-            severity: Severity::Warning,
+            severity: Default::default(),
             message: "Ruff ignores `ALL`, so only more specific selectors take effect".into(),
             primary: Span::new(path, source, ignore.span()?),
             help: "Review the blanket ignore before selecting `ALL`".into(),
@@ -91,7 +91,7 @@ fn ruff(path: &str, project: &Project) -> Option<Finding> {
     };
     Some(Finding {
         code: RUFF.code,
-        severity: Severity::Warning,
+        severity: Default::default(),
         message: "Ruff selects a fixed list of rules".into(),
         primary: Span::new(path, source, range),
         related: None,
@@ -148,7 +148,7 @@ fn ty(path: &str, project: &Project) -> Option<Finding> {
     };
     Some(Finding {
         code: TY.code,
-        severity: Severity::Warning,
+        severity: Default::default(),
         message: "ty does not enable all rules as errors".into(),
         primary: Span::new(path, source, range),
         related: None,

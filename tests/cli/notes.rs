@@ -87,6 +87,6 @@ fn broken_links_and_inline_inputs_stay_manual() {
     fs::write(root.join("CHANGELOG.md"), "Notes").unwrap();
     let inline = format!("{JOB} {{version: 1.0.0}}\n");
     fs::write(&path, &inline).unwrap();
-    assert!(check(root, &args, 0).contains("omits the upgrade guide"));
+    assert!(check(root, &args, 1).contains("omits the upgrade guide"));
     assert_eq!(fs::read_to_string(&path).unwrap(), inline);
 }
