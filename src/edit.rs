@@ -34,7 +34,9 @@ fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
             continue;
         }
         ensure!(
-            !range.is_empty() && range.start >= offset && source.get(range.clone()).is_some(),
+            (!range.is_empty() || !replacement.is_empty())
+                && range.start >= offset
+                && source.get(range.clone()).is_some(),
             "Invalid or conflicting edit for {}",
             location(edit)
         );
@@ -214,7 +216,7 @@ mod tests {
     use crate::diagnostic::Span;
 
     #[test]
-    fn only_identical_edits_can_share_a_span() {
+    fn edits_accept_insertions_at_boundaries_but_reject_overlaps() {
         let source = "π abc";
         let change = |range, text: &str| Finding {
             code: "DOC102",
@@ -237,7 +239,13 @@ mod tests {
             .unwrap(),
             "unicode x"
         );
-        for range in [0..0, 0..1, 1..2, 0..7] {
+        assert_eq!(
+            updated(source, &[&change(0..0, "a"), &change(0..0, "b"), &first]).unwrap(),
+            "abπ xc"
+        );
+        assert!(updated(source, &[&first, &change(4..4, "x")]).is_err());
+        assert!(updated(source, &[&change(0..0, "")]).is_err());
+        for range in [0..1, 1..2, 0..7] {
             let mut invalid = change(0..2, "bad");
             invalid.primary.bytes = range;
             assert!(updated(source, &[&invalid]).is_err());

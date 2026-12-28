@@ -222,7 +222,11 @@ test-groups = ["unrelated"]
         "[per-file-ignores]\n'pyproject.toml' = ['PKG']",
     )
     .unwrap();
-    check(dir.path(), &["--select", "ALL"], 0);
+    let report = check_json(dir.path(), &["--select", "ALL"], 1);
+    let diagnostics = report["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 2);
+    assert_eq!(diagnostics[0]["code"], "LINT101");
+    assert_eq!(diagnostics[1]["code"], "LINT102");
 }
 
 #[test]

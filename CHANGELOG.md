@@ -24,6 +24,11 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Require explicit Ruff and ty defaults on Python projects, including those
+  using inherited Ruff settings. [LINT101] and [LINT102] can add missing
+  sections. The Ruff migration replaces redundant lists and their comments with
+  `ALL` while retaining selectors that can override broader ignores. ([#113])
+  ([**@burgholzer**])
 - Run all rules as errors by default. Use project configuration to narrow the
   selection or downgrade individual findings. See the
   [upgrade guide](UPGRADING.md#unreleased). ([#111]) ([**@burgholzer**])
@@ -435,6 +440,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#113]: https://github.com/munich-quantum-toolkit/checks/pull/113
 [#112]: https://github.com/munich-quantum-toolkit/checks/pull/112
 [#111]: https://github.com/munich-quantum-toolkit/checks/pull/111
 [#109]: https://github.com/munich-quantum-toolkit/checks/pull/109

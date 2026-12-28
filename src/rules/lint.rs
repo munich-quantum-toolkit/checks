@@ -17,6 +17,7 @@
 
 use super::{Check, Fix, Project, Rule, package::PATH};
 use crate::diagnostic::{Finding, Span};
+use std::ops::Range;
 
 pub(super) const RUFF_CONFIGS: &[&str] = &[".ruff.toml", "ruff.toml", PATH];
 
@@ -41,19 +42,21 @@ pub const TY: Rule = rule!(
 );
 
 fn ruff(path: &str, project: &Project) -> Option<Finding> {
-    let root = project.tool_config(path, "ruff")?;
-    if root.get("extend").is_some() {
-        return None;
-    }
-    let lint = root.get("lint")?;
-    let selectors = |name| lint.get(name)?.as_array();
+    let root = project.tool_config(path, "ruff");
+    let lint = root.and_then(|r| r.get("lint"));
+    let value = |name| {
+        lint.and_then(|table| table.get(name))
+            .or_else(|| root?.get(name))
+    };
+    let selectors = |name| value(name)?.as_array();
     let source = project.doc.raw();
-    if let Some(ignore) = ["ignore", "extend-ignore"]
-        .into_iter()
-        .filter_map(selectors)
-        .flat_map(|list| list.iter())
-        .find(|s| s.as_str() == Some("ALL"))
-    {
+    let ignores = || {
+        ["ignore", "extend-ignore"]
+            .into_iter()
+            .filter_map(selectors)
+            .flat_map(|list| list.iter())
+    };
+    if let Some(ignore) = ignores().find(|s| s.as_str() == Some("ALL")) {
         return Some(Finding {
             code: RUFF.code,
             severity: Default::default(),
@@ -74,27 +77,47 @@ fn ruff(path: &str, project: &Project) -> Option<Finding> {
     {
         return None;
     }
-    let list = lists.next()?;
-    let mut range = list.span()?;
-    // Keep specific selectors. They may override broader ignores.
-    let replacement = if let Some(first) = list.get(0) {
-        range = first.span()?;
-        let prefix = source[..range.start].rsplit('\n').next()?;
-        let sep = if prefix.trim().is_empty() {
-            format!("{}{}", newline(source), prefix)
+    let inherited = root.is_some_and(|r| r.get("extend").is_some());
+    let (range, replacement) = if let Some(list) = lists.next() {
+        // Explicit selectors can opt into preview rules or override a convention or broad ignore.
+        let keep = inherited
+            || value("explicit-preview-rules").and_then(|v| v.as_bool()) == Some(true)
+            || list.iter().filter_map(|v| v.as_str()).any(|code| {
+                (code.starts_with('D') && code.len() > 1 && value("pydocstyle").is_some())
+                    || ignores()
+                        .filter_map(|v| v.as_str())
+                        .any(|i| code.starts_with(i))
+            });
+        if list.iter().any(|v| !v.is_str()) {
+            (list.span()?, None)
+        } else if keep && let Some(first) = list.get(0) {
+            let at = first.span()?.start;
+            let prefix = source[..at].rsplit('\n').next()?;
+            let sep = if prefix.trim().is_empty() {
+                format!("{}{}", newline(source), prefix)
+            } else {
+                " ".into()
+            };
+            (at..at, Some(format!("\"ALL\",{sep}")))
         } else {
-            " ".into()
-        };
-        Some(format!("\"ALL\",{sep}{}", &source[range.clone()]))
+            (list.span()?, Some("[ \"ALL\" ]".into()))
+        }
+    } else if let Some(invalid) = value("select").or_else(|| value("extend-select")) {
+        (invalid.span()?, None)
     } else {
-        None
+        let setting = if inherited {
+            "extend-select = [ \"ALL\" ]"
+        } else {
+            "select = [ \"ALL\" ]"
+        };
+        missing(path, project, "ruff", "lint", setting)?
     };
     Some(Finding {
         code: RUFF.code,
         severity: Default::default(),
-        message: "Ruff selects a fixed list of rules".into(),
+        message: "Ruff does not explicitly select `ALL`".into(),
         primary: Span::new(path, source, range),
-        related: None,
+        related: project_header(path, project, "ruff"),
         help: "Include `ALL` and ignore individual rules or files as needed".into(),
         replacement,
     })
@@ -109,50 +132,93 @@ fn newline(source: &str) -> &str {
 }
 
 fn ty(path: &str, project: &Project) -> Option<Finding> {
-    let root = project.tool_config(path, "ty")?;
     let source = project.doc.raw();
-    let rules = root.get("rules");
+    let rules = project.tool_config(path, "ty").and_then(|r| r.get("rules"));
     let (range, replacement) = if let Some(all) = rules.and_then(|r| r.get("all")) {
-        if all.as_str()? == "error" {
+        if all.as_str() == Some("error") {
             return None;
         }
-        (all.span()?, Some("\"error\"".into()))
+        (all.span()?, all.as_str().map(|_| "\"error\"".into()))
     } else {
-        let table = rules.unwrap_or(root).as_table_like()?;
-        let start = if let Some(r) = rules {
-            r.span()?.start
-        } else {
-            table
-                .iter()
-                .filter_map(|(_, item)| item.span())
-                .map(|r| r.start)
-                .min()?
-        };
-        let start = source[..start].rfind('\n').map_or(0, |p| p + 1);
-        let line = source[start..].lines().next()?;
-        let nl = newline(source);
-        let name = if path == PATH {
-            "tool.ty.rules"
-        } else {
-            "rules"
-        };
-        let replacement = if rules.is_some() {
-            line.trim_start()
-                .starts_with(&format!("[{name}]"))
-                .then(|| format!("{line}{nl}all = \"error\""))
-        } else {
-            (line.starts_with('[') && root.is_table())
-                .then(|| format!("[{name}]{nl}all = \"error\"{nl}{nl}{line}"))
-        };
-        (start..start + line.len(), replacement)
+        missing(path, project, "ty", "rules", "all = \"error\"")?
     };
     Some(Finding {
         code: TY.code,
         severity: Default::default(),
         message: "ty does not enable all rules as errors".into(),
         primary: Span::new(path, source, range),
-        related: None,
+        related: project_header(path, project, "ty"),
         help: "Set `rules.all` to `\"error\"` and configure specific exceptions separately".into(),
         replacement,
     })
+}
+
+fn missing(
+    path: &str,
+    project: &Project,
+    tool: &str,
+    section: &str,
+    setting: &str,
+) -> Option<(Range<usize>, Option<String>)> {
+    let root = project.tool_config(path, tool);
+    if root.is_none() {
+        project_header(path, project, tool)?;
+    }
+    let source = project.doc.raw();
+    let nl = newline(source);
+    if let Some(item) = root.and_then(|r| r.get(section)) {
+        let table = item.as_table();
+        let range = item.span()?;
+        if table.is_none_or(|t| t.is_dotted()) {
+            return Some((range, None));
+        }
+        if table.is_some_and(|t| !t.is_implicit()) {
+            let at = range.start + source[range.start..].lines().next()?.len();
+            return Some((at..at, Some(format!("{nl}{setting}"))));
+        }
+    }
+    if let Some(item) = root.or_else(|| project.get(&["tool"]))
+        && !item.is_table()
+    {
+        return Some((item.span()?, None));
+    }
+    // Insert at a sibling header when possible. Keep Ruff before ty in either migration order.
+    let (name, before) = if path == PATH {
+        (
+            format!("tool.{tool}.{section}"),
+            root.or_else(|| project.get(&["tool", "ty", "rules"]))
+                .or_else(|| project.get(&["tool", "ty"])),
+        )
+    } else {
+        (
+            section.to_owned(),
+            project.doc.as_table().iter().next().map(|(_, i)| i),
+        )
+    };
+    let start = before
+        .and_then(|item| item.span())
+        .map(|r| source[..r.start].rfind('\n').map_or(0, |p| p + 1))
+        .filter(|&p| source[p..].trim_start().starts_with('['));
+    let config = format!("[{name}]{nl}{setting}");
+    let at = start.unwrap_or(source.len());
+    if start.is_some() && (root.is_some() || at == 0) {
+        return Some((at..at, Some(format!("{config}{nl}{nl}"))));
+    }
+    let at = source[..at].trim_end().len();
+    let text = if at == 0 {
+        format!("{config}{nl}")
+    } else {
+        format!("{nl}{nl}{config}")
+    };
+    Some((at..at, Some(text)))
+}
+
+fn project_header(path: &str, project: &Project, tool: &str) -> Option<Span> {
+    if project.tool_config(path, tool).is_some() {
+        return None;
+    }
+    let table = project
+        .get(&["project"])
+        .or_else(|| project.get(&["dependency-groups"]))?;
+    Some(Span::new(path, project.doc.raw(), table.span()?))
 }
