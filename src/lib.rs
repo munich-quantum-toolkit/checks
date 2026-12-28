@@ -361,7 +361,8 @@ impl Plan {
 
     fn analyze(&self, settings: &Settings, files: &Sources) -> Result<Report> {
         let mut report = self.report(settings);
-        let dependencies = files
+        let mut inputs = Analysis::new(files);
+        inputs.dependencies = files
             .get(DEPENDENCIES)
             .map(|s| {
                 let all = self.tasks[DEPENDENCIES]
@@ -375,7 +376,6 @@ impl Plan {
             .map(|s| Sdk::parse(s, &mut report.skipped))
             .transpose()?
             .flatten();
-        let inputs = Analysis::new(files);
         for (path, rules) in &self.tasks {
             let source = &files[path];
             let mut release = None;
@@ -416,9 +416,9 @@ impl Plan {
                     Check::Sdk { run, .. } => {
                         sdk.as_ref().map_or_else(Vec::new, |sdk| run(sdk, source))
                     }
-                    Check::Cmake(check) => check(dependencies.as_ref().unwrap()),
+                    Check::Cmake(check) => check(inputs.dependencies.as_ref().unwrap()),
                     Check::CmakeProject(check) => {
-                        check(dependencies.as_ref().unwrap(), inputs.project()?)
+                        check(inputs.dependencies.as_ref().unwrap(), inputs.project()?)
                     }
                     Check::Markdown(check) => check(path, source),
                     Check::ProjectDocs { run, .. } => run(path, source, &inputs)?,

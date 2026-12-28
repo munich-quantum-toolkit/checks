@@ -24,7 +24,7 @@ use anyhow::{Context, Result};
 use std::ops::Range;
 
 // Renovate checks these paths in order, falling back to package.json.
-const RENOVATE_CONFIGS: &[&str] = &[
+pub(super) const RENOVATE_CONFIGS: &[&str] = &[
     "renovate.json",
     "renovate.jsonc",
     "renovate.json5",

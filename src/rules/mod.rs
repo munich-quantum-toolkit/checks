@@ -122,6 +122,7 @@ pub const RULES: &[Rule] = &[
     release::MISSING_PR,
     release::MISSING_USER,
     release::PR_PATH,
+    cmake::renovate::ANNOTATION,
     review::RENOVATE,
     review::TYPOS,
     vendor::VERSION,
@@ -169,6 +170,7 @@ impl Finding {
 
 pub struct Analysis<'a> {
     pub files: &'a crate::Sources,
+    pub(crate) dependencies: Option<Dependencies<'a>>,
     project: std::cell::OnceCell<Project<'a>>,
     nox: std::cell::OnceCell<NoxFile<'a>>,
     hooks: std::cell::OnceCell<prek::Hooks>,
@@ -179,6 +181,7 @@ impl<'a> Analysis<'a> {
     pub fn new(files: &'a crate::Sources) -> Self {
         Self {
             files,
+            dependencies: None,
             project: Default::default(),
             nox: Default::default(),
             hooks: Default::default(),

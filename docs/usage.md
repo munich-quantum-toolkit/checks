@@ -190,6 +190,11 @@ emphasis when one existing GitHub profile identifies the same login.
 correction enables sorting, the same `--fix` or `--diff` includes both edits
 when both rules are selected.
 
+### REN · Renovate
+
+[REN101](rules/REN101.md) checks annotated CMake pins against the shared MQT
+preset. It can repair the comment syntax and remove intervening blank lines.
+
 ### REV · repo-review waivers
 
 [REV101](rules/REV101.md) and [REV102](rules/REV102.md) check repo-review

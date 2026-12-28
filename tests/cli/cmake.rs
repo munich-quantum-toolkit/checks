@@ -306,3 +306,53 @@ FetchContent_Declare(setup_mlir URL "{url}{new}.tar.gz")
         assert_eq!(fs::read_to_string(&docker).unwrap(), input);
     }
 }
+
+#[test]
+fn renovate_only_edits_standalone_annotations_with_a_matching_pin_and_preset() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("cmake")).unwrap();
+    let file = root.join(PATH);
+    let input = r#"set(EXAMPLE [=[
+#renovate: datasource=github-tags depName=other/example
+]=])
+#renovate: datasource = github-tags depName=demo/lib
+
+set(LIB_REV
+    "0123456789abcdef0123456789abcdef01234567" # tag=v1.2.3
+    CACHE STRING "Revision")
+# renovate: datasource=github-releases depName=demo/other
+set(OTHER_TAG main)
+"#
+    .replace('\n', "\r\n");
+    fs::write(&file, &input).unwrap();
+    let run = |arg, status| {
+        check(
+            root,
+            &[
+                "--select",
+                "REN101",
+                "--json",
+                "--fix",
+                "--allow-migration",
+                "REN101",
+                arg,
+            ],
+            status,
+        )
+    };
+    run(".", 0);
+    fs::write(root.join("renovate.json5"), r#"{extends: ["config:recommended", "github>munich-quantum-toolkit/templates//renovate/cmake"]}"#).unwrap();
+    let report: serde_json::Value = serde_json::from_str(&run("renovate.json5", 1)).unwrap();
+    let remaining = report["diagnostics"].as_array().unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert!(remaining[0]["replacement"].is_null());
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        input
+            .replace("#renovate: datasource = ", "# renovate: datasource=")
+            .replace("\r\n\r\n", "\r\n")
+    );
+    fs::write(root.join("renovate.json"), "{}").unwrap();
+    run(PATH, 0);
+}

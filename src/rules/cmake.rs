@@ -22,6 +22,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use tree_sitter::{Node, Tree};
 
+pub(super) mod renovate;
 pub mod sdk;
 
 pub const PATH: &str = "cmake/ExternalDependencies.cmake";
@@ -100,6 +101,7 @@ struct Pin<'a> {
 pub struct Dependencies<'a> {
     source: &'a str,
     pins: Vec<Pin<'a>>,
+    tree: Option<Tree>,
 }
 
 fn argument<'a>(source: &'a str, node: Node) -> &'a str {
@@ -139,13 +141,14 @@ impl<'a> Dependencies<'a> {
         let mut file = Self {
             source,
             pins: vec![],
+            tree: parse(source, PATH, skipped)?,
         };
-        let Some(tree) = parse(source, PATH, skipped)? else {
+        let Some(tree) = &file.tree else {
             return Ok(file);
         };
         let mut values = BTreeMap::new();
         let mut fetched = BTreeMap::new();
-        for (name, command, list) in commands(&tree, source) {
+        for (name, command, list) in commands(tree, source) {
             let mut cursor = list.walk();
             let mut args = list
                 .named_children(&mut cursor)
