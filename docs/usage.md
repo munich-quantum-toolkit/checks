@@ -9,12 +9,18 @@ mqt-checks rule
 mqt-checks rule NOX
 mqt-checks rule NOX101
 mqt-checks check --show-plan
+mqt-checks check --statistics
 mqt-checks check --select DOC102 --diff README.md
 mqt-checks check --select DOC102 --fix --allow-migration DOC102 README.md
 ```
 
 Directory scans respect Git ignore files and skip common build and environment
 directories. Only the `VENDOR` checks scan `vendor/` for imported headers.
+
+Use `--statistics` to see which rules account for the most findings. The table
+on stdout separates errors and warnings and counts available safe fixes and
+opt-in migrations. With `--fix` it counts what remains after rechecking. Skipped
+inputs and changed files still go to stderr.
 
 ## Rule families
 

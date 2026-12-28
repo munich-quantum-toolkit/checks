@@ -755,3 +755,55 @@ fn closed_output_pipes_preserve_the_command_status() {
         assert!(output.stderr.is_empty(), "{output:?}");
     }
 }
+
+#[test]
+fn statistics_count_only_available_edits_and_follow_the_recheck() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(
+        root.join("mqt-checks.toml"),
+        r#"select=["CPP102","CPP106","DOC102"]
+[severity]
+CPP106="warning""#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("demo.hpp"),
+        concat!(
+            "/** @brief Value. */\nint value;\n",
+            "/** @brief Neighbors. */\n/// Details.\nint other;\n",
+            "// NOLINT (misc-include-cleaner)\n"
+        ),
+    )
+    .unwrap();
+    fs::write(
+        root.join("demo.md"),
+        "[paper](https://arxiv.org/pdf/2311.03454)",
+    )
+    .unwrap();
+
+    let rows = |text: String| {
+        text.lines()
+            .skip(1)
+            .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+            .collect::<Vec<_>>()
+    };
+    let summary = rows(check(root, &["--statistics"], 1));
+    assert_eq!(
+        summary,
+        [
+            "CPP106 0 2 0 1 block-doc-comment",
+            "CPP102 1 0 1 0 spaced-nolint",
+            "DOC102 1 0 0 1 arxiv-abstract",
+        ]
+    );
+    let after = check(
+        root,
+        &["--statistics", "--fix", "--allow-migration", "DOC102"],
+        0,
+    );
+    assert_eq!(rows(after), summary[..1]);
+    for option in ["--json", "--show-plan", "--diff"] {
+        check(root, &["--statistics", option], 2);
+    }
+}
