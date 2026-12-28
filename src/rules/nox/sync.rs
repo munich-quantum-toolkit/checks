@@ -15,7 +15,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Finding, Fix, NoxFile, Project, Rule, literal, sequence_arguments};
+use super::{
+    Check, Finding, Fix, NoxFile, Project, Rule, keyword, literal, requested, sequence_arguments,
+};
+use crate::{
+    diagnostic::{Severity, Span},
+    rules::package::{PATH, requires, specifier},
+};
+use std::collections::BTreeSet;
 
 pub const SELECTOR: Rule = Rule {
     code: "NOX107",
@@ -51,6 +58,90 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
             &args,
             project,
         ));
+    }
+    findings
+}
+
+pub const PYTEST_COV: Rule = Rule {
+    code: "NOX108",
+    name: "missing-pytest-cov",
+    explanation: include_str!("../../../docs/rules/NOX108.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::NoxProject(|project, file| Ok(coverage(project, file))),
+};
+
+fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
+    if project
+        .get(&["project", "dependencies"])
+        .and_then(|v| v.as_array())
+        .is_some_and(|deps| deps.iter().any(|v| requires(v, "pytest-cov")))
+    {
+        return vec![];
+    }
+    let source = file.source;
+    let mut seen = BTreeSet::new();
+    let mut findings = Vec::new();
+    for call in super::nodes(&file.tree).filter(|n| n.kind() == "call") {
+        let Some(function) = call.child_by_field_name("function") else {
+            continue;
+        };
+        if !matches!(
+            &source[function.byte_range()],
+            "mqt.nox.tests" | "mqt.nox.minimums" | "mqt.nox.qiskit"
+        ) {
+            continue;
+        }
+        let Some(args) = call.child_by_field_name("arguments") else {
+            continue;
+        };
+        if args.named_children(&mut args.walk()).any(|arg| {
+            matches!(
+                keyword(arg, source),
+                Some(("install_args" | "extra_deps", _))
+            )
+        }) {
+            continue;
+        }
+        let Some(groups) = requested(call, source) else {
+            continue;
+        };
+        if !groups
+            .iter()
+            .all(|(name, _)| project.group_contains(name, "pytest-cov") == Some(false))
+        {
+            continue;
+        }
+        let Some(&(name, _)) = groups.iter().find(|(name, _)| {
+            *name != "build" && project.group_contains(name, "pytest") == Some(true)
+        }) else {
+            continue;
+        };
+        let group = project.group(name).unwrap();
+        let range = group.span().unwrap();
+        if !seen.insert(range.start) {
+            continue;
+        }
+        let replacement = if group.iter().any(|item| {
+            item.as_str()
+                .and_then(|s| specifier(s, "pytest"))
+                .is_some_and(|s| s.contains([';', '@']))
+        }) {
+            None
+        } else {
+            project.add_requirement(group, "pytest-cov", r#""pytest-cov""#)
+        };
+        findings.push(Finding {
+            code: PYTEST_COV.code,
+            severity: Severity::Warning,
+            primary: Span::new(PATH, project.doc.raw(), range),
+            related: Some(Span::new("noxfile.py", source, function.byte_range())),
+            message: format!(
+                "MQT Nox selects pytest from `{name}` without pytest-cov in its groups"
+            ),
+            help: "Include pytest-cov for --cov-config and refresh the uv lockfile".into(),
+            replacement,
+        });
     }
     findings
 }

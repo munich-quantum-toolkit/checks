@@ -151,6 +151,10 @@ individual characters. [NOX107](rules/NOX107.md) checks the groups and extras
 passed to `uv sync` through `install_args`. Python is parsed without executing
 it.
 
+[NOX108](rules/NOX108.md) checks that the test groups supply pytest-cov for MQT
+Nox's coverage options. Review the dependency and run `uv lock` after applying
+the migration.
+
 ### PKG · Python packaging
 
 [PKG101](rules/PKG101.md) checks references to dependency groups in

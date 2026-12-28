@@ -358,3 +358,57 @@ other.tests(s, install_args=['--extra', 'build'])
     .unwrap();
     check(dir.path(), &args, 0);
 }
+
+#[test]
+fn coverage_follows_selected_groups_and_reports_each_missing_plugin_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("pyproject.toml");
+    let script = "mqt.nox.tests(s)
+mqt.nox.minimums(s)
+mqt.nox.qiskit(s)
+mqt.nox.tests(s, groups=['fast', 'plugins'])
+mqt.nox.tests(s, groups=['fast'], extra_deps=['pytest-cov'])
+mqt.nox.tests(s, groups=['fast'], install_args=['--all-extras'])
+mqt.nox.tests(s, groups=selected)
+";
+    fs::write(root.join("noxfile.py"), script).unwrap();
+    let project = r#"[dependency-groups]
+test = [{include-group = "test_base"}]
+test-base = ["pytest>=9"]
+fast = ["pytest"]
+plugins = ["Pytest.Cov>=7.1"]
+"#;
+    let args = [
+        "--select",
+        "NOX108",
+        "--json",
+        "--strict",
+        "--fix",
+        "--allow-migration",
+        "NOX108",
+    ];
+    for manual in [
+        project.to_owned(),
+        project.replace(
+            r#"{include-group = "test_base"}"#,
+            r#""pytest; sys_platform == 'darwin'""#,
+        ),
+    ] {
+        fs::write(&path, &manual).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&check(root, &args, 0)).unwrap();
+        let issues = parsed["diagnostics"].as_array().unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0]["related"]["line"], 1);
+        assert!(issues[0]["replacement"].is_null());
+        assert_eq!(fs::read_to_string(&path).unwrap(), manual);
+    }
+    for provided in [
+        project.replace("test_base", "plugins"),
+        format!("[project]\ndependencies=['pytest-cov']\n{project}"),
+    ] {
+        fs::write(&path, provided).unwrap();
+        let out: serde_json::Value = serde_json::from_str(&check(root, &args, 0)).unwrap();
+        assert_eq!(out["diagnostics"], serde_json::json!([]));
+    }
+}

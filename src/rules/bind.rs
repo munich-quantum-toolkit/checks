@@ -20,11 +20,11 @@ pub(super) mod patterns;
 use super::{
     Check, Fix, NoxFile, Project, Rule,
     nox::{keyword, literal},
-    package::{PATH, canonical, distribution, module_name, valid_name},
+    package::{PATH, module_name, requires, valid_name},
 };
 use crate::diagnostic::{Finding, Severity, Span};
 use std::collections::{BTreeMap, BTreeSet};
-use toml_edit::{Array, Value};
+use toml_edit::Array;
 use tree_sitter::Node;
 
 pub(super) const STUBS: &str = "mqt.nox.stubs";
@@ -74,29 +74,11 @@ pub const OUTPUT: Rule = Rule {
     check: Check::Script(|file| Ok(output(file))),
 };
 
-fn nanobind(value: &Value) -> bool {
-    value
-        .as_str()
-        .is_some_and(|s| canonical(distribution(s)) == "nanobind")
-}
-
 fn dependency(project: &Project, file: &NoxFile) -> Option<Finding> {
     let call = file.calls(STUBS).next()?;
     let build = project.group("build")?;
-    let mut pending = vec!["build"];
-    let mut seen = BTreeSet::new();
-    while let Some(name) = pending.pop() {
-        if !seen.insert(canonical(name)) {
-            continue;
-        }
-        for item in project.group(name)? {
-            if nanobind(item) {
-                return None;
-            }
-            if !item.is_str() {
-                pending.push(item.as_inline_table()?.get("include-group")?.as_str()?);
-            }
-        }
+    if project.group_contains("build", "nanobind")? {
+        return None;
     }
     Some(Finding {
         code: DEPENDENCY.code,
@@ -121,37 +103,13 @@ fn add_requirement(project: &Project, build: &Array) -> Option<String> {
         .get("requires")?
         .as_array()?
         .iter()
-        .filter(|v| nanobind(v));
+        .filter(|v| requires(v, "nanobind"));
     let requirement = requirements.next()?;
     if requirements.next().is_some() || requirement.as_str()?.contains([';', '@']) {
         return None;
     }
     let literal = &source[requirement.span()?];
-    let span = build.span()?;
-    let mut array = source[span.clone()].to_owned();
-    if array.contains('#') || build.iter().any(|entry| !entry.is_str()) {
-        return None;
-    }
-    if build.is_empty() {
-        return Some(format!("[{literal}]"));
-    }
-    let gap = &source[span.start + 1..build.get(0)?.span()?.start];
-    let separator = if gap.is_empty() { " " } else { gap };
-    if let Some(next) = build
-        .iter()
-        .find(|item| canonical(distribution(item.as_str().unwrap())).as_str() > "nanobind")
-    {
-        array.insert_str(
-            next.span()?.start - span.start,
-            &format!("{literal},{separator}"),
-        );
-    } else {
-        array.insert_str(
-            build.iter().last()?.span()?.end - span.start,
-            &format!(",{separator}{literal}"),
-        );
-    }
-    Some(array)
+    project.add_requirement(build, "nanobind", literal)
 }
 
 #[derive(Default)]

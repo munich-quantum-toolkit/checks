@@ -17,7 +17,7 @@
 
 pub(super) mod script;
 mod sync;
-pub use sync::SELECTOR;
+pub use sync::{PYTEST_COV, SELECTOR};
 
 use super::{Check, Fix, Project, Rule, nodes};
 use crate::diagnostic::{Finding, Span};
