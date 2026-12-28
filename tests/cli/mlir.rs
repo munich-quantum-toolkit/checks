@@ -32,7 +32,11 @@ const TEST: &str = r#"TEST_F(Parse, Module) {
 fn removes_only_the_immediate_verification_after_review() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("test.cpp");
-    let source = TEST.replace('\n', "\r\n");
+    let source = TEST
+        .replace("ir =", "π =")
+        .replace("(ir)", "(π)")
+        .replace("*ir", "*π")
+        .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
     let report = check_json(dir.path(), &["--select", "MLIR", "--fix"], 1);
     let found = report["diagnostics"].as_array().unwrap();
@@ -40,7 +44,7 @@ fn removes_only_the_immediate_verification_after_review() {
     assert_eq!(found[0]["related"]["line"], 2);
     assert_eq!(found[0]["primary"]["line"], 7);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    let expected = source.replace("  ASSERT_TRUE(succeeded(verify(*ir)));\r\n", "");
+    let expected = source.replace("  ASSERT_TRUE(succeeded(verify(*π)));\r\n", "");
     for _ in 0..2 {
         check(
             dir.path(),
@@ -70,6 +74,7 @@ fn requires_the_default_parser_adjacent_assertions_and_the_same_module() {
         ("compilerContext.get()", "config.get()"),
         ("mlir::parseSourceString", "project::parseSourceString"),
         ("ASSERT_TRUE(ir);", "EXPECT_TRUE(ir);"),
+        ("ASSERT_TRUE(ir);", "ASSERT_TRUE(ir && ready);"),
         ("ASSERT_TRUE(ir);", "ASSERT_TRUE(ir);\n  mutate(*ir);"),
         (
             "ASSERT_TRUE(ir);",

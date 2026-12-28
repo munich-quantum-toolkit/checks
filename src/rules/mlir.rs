@@ -83,9 +83,9 @@ pub const VERIFY: Rule = rule!(
             static PAIR: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(concat!(
                     // The preceding initializer must end in a context address or getter.
-                    r"(?:&\w+|\.get\(\))[\s\\]*\)[\s\\]*;[\s\\]*",
-                    r"ASSERT_TRUE\s*\(\s*\w+\s*\)\s*;\s*",
-                    r"(?:ASSERT|EXPECT)_TRUE\s*\([\w:(\s]*\bverify\s*\(",
+                    r"(?:&[^();\s]+|\.get\(\))[\s\\]*\)[\s\\]*;[\s\\]*",
+                    r"ASSERT_TRUE\s*\([^();]*\)\s*;\s*",
+                    r"(?:ASSERT|EXPECT)_TRUE\s*\([^);]*\bverify\s*\(",
                 ))
                 .unwrap()
             });

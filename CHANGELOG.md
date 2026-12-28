@@ -25,6 +25,8 @@ that select `ALL`.
 
 ### Changed
 
+- Reduce [MLIR101] startup time by letting the C++ parser validate identifiers
+  in candidate verification checks. ([#109]) ([**@burgholzer**])
 - ⚡ Skip parsing C++ function bodies for [CPP104] and [CPP105] when all
   directives are in a simple file header and no other check needs the body.
   ([#106]) ([**@burgholzer**])
@@ -426,6 +428,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#109]: https://github.com/munich-quantum-toolkit/checks/pull/109
 [#108]: https://github.com/munich-quantum-toolkit/checks/pull/108
 [#107]: https://github.com/munich-quantum-toolkit/checks/pull/107
 [#106]: https://github.com/munich-quantum-toolkit/checks/pull/106
