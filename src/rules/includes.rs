@@ -17,6 +17,7 @@
 
 use super::{Check, CppFile, Fix, Rule, nodes};
 use crate::diagnostic::Finding;
+use tree_sitter::Node;
 
 pub const PARENT: Rule = Rule {
     code: "CPP104",
@@ -58,6 +59,18 @@ pub const QISKIT: Rule = Rule {
     },
 };
 
+pub const ORDER: Rule = Rule {
+    code: "QISKIT105",
+    name: "qiskit-function-table-order",
+    explanation: include_str!("../../docs/rules/QISKIT105.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::Cpp {
+        applies: |_, s| s.contains("<qiskit.h>") && s.contains("<qiskit/funcs"),
+        run: order,
+    },
+};
+
 fn production(path: &str) -> bool {
     [
         "include/",
@@ -79,12 +92,15 @@ fn production(path: &str) -> bool {
         })
 }
 
+fn directives<'a>(file: &'a CppFile) -> impl Iterator<Item = (Node<'a>, Node<'a>)> {
+    nodes(&file.tree)
+        .filter(|n| n.kind() == "preproc_include")
+        .filter_map(|n| Some((n, n.child_by_field_name("path")?)))
+}
+
 fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for directive in nodes(&file.tree).filter(|n| n.kind() == "preproc_include") {
-        let Some(path) = directive.child_by_field_name("path") else {
-            continue;
-        };
+    for (directive, path) in directives(file) {
         let token = &file.source.text[path.byte_range()];
         // A Windows path such as ..\utils.h can look like an invalid C++ escape.
         let header = match path.kind() {
@@ -132,4 +148,63 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
         });
     }
     findings
+}
+
+fn order(file: &CppFile) -> Vec<Finding> {
+    let source = file.source.text;
+    let mut headers = directives(file).filter(|(_, path)| {
+        matches!(
+            &source[path.byte_range()],
+            "<qiskit.h>" | "<qiskit/funcs_py.h>" | "<qiskit/funcs.h>"
+        )
+    });
+    let (Some((first, table)), Some((second, api)), None) =
+        (headers.next(), headers.next(), headers.next())
+    else {
+        return Vec::new();
+    };
+    if &source[api.byte_range()] != "<qiskit.h>"
+        || &source[table.byte_range()] == "<qiskit.h>"
+        || first.parent() != second.parent()
+    {
+        return Vec::new();
+    }
+    // Move whole directives with their trailing line comments. Leave separated
+    // includes and comments controlling other tools for manual review.
+    let simple = |n: Node| {
+        let line = &source[n.byte_range()];
+        !n.has_error()
+            && line.lines().count() == 1
+            && !line.contains("/*")
+            && !line.contains("NOLINT")
+            && !line.contains("IWYU")
+    };
+    let swap = first.end_byte() == second.start_byte()
+        && first.start_position().column == 0
+        && !source[..first.start_byte()]
+            .lines()
+            .next_back()
+            .is_some_and(|s| s.contains("NOLINTNEXTLINE"))
+        && simple(first)
+        && simple(second);
+    let primary = if swap {
+        first.start_byte()..second.end_byte()
+    } else {
+        table.byte_range()
+    };
+    vec![Finding {
+        code: ORDER.code,
+        severity: Default::default(),
+        primary: file.source.span(primary),
+        related: (!swap).then(|| file.source.span(api.byte_range())),
+        message: "Qiskit function table precedes its API declarations".into(),
+        help: "Include `<qiskit.h>` before the function table in the same branch".into(),
+        replacement: swap.then(|| {
+            format!(
+                "{}{}",
+                &source[second.byte_range()],
+                &source[first.byte_range()]
+            )
+        }),
+    }]
 }

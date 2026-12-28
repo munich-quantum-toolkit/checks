@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[QISKIT105]** · `qiskit-function-table-order` · Opt-in migration\
+  Keep the Qiskit API header before its function table and swap adjacent
+  directives on request. ([**@burgholzer**])
 - **[DOC103]** · `unquoted-install-extra` · Safe fix\
   Quote literal extras in Markdown installation commands to prevent shell
   expansion. ([#61]) ([**@burgholzer**])
@@ -412,6 +415,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [QISKIT102]: docs/rules/QISKIT102.md
 [QISKIT103]: docs/rules/QISKIT103.md
 [QISKIT104]: docs/rules/QISKIT104.md
+[QISKIT105]: docs/rules/QISKIT105.md
 [REL101]: docs/rules/REL101.md
 [REL102]: docs/rules/REL102.md
 [REL103]: docs/rules/REL103.md

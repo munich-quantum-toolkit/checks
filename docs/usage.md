@@ -160,8 +160,9 @@ the installed wheel after changing entry points.
 ### QISKIT · Qiskit C API
 
 [QISKIT101](rules/QISKIT101.md) migrates the C API includes to angle brackets
-after review. The case-sensitive match preserves a local `"Qiskit.h"`. In
-`MQT_QISKIT_VERSION` registrations in `.inc` files,
+after review. The case-sensitive match preserves a local `"Qiskit.h"`.
+[QISKIT105](rules/QISKIT105.md) checks that the C API declarations precede the
+function table. In `MQT_QISKIT_VERSION` registrations in `.inc` files,
 [QISKIT102](rules/QISKIT102.md) checks the header release against runtime
 dispatch, [QISKIT103](rules/QISKIT103.md) flags repeated minor versions and
 [QISKIT104](rules/QISKIT104.md) aligns the test minimum after review.
