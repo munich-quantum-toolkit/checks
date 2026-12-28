@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[PKG107]** · `unsupported-python-classifier` · Opt-in migration\
   Remove stale Python versions from package classifiers and Nox matrices derived
-  from them. ([**@burgholzer**])
+  from them. ([#83]) ([**@burgholzer**])
 - **[PREK105]** · `unknown-ty-selector` · Opt-in migration\
   Check the ty hook's groups and extras against project metadata and offer to
   correct swapped flags. ([#79]) ([**@burgholzer**])
@@ -361,6 +361,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#83]: https://github.com/munich-quantum-toolkit/checks/pull/83
 [#82]: https://github.com/munich-quantum-toolkit/checks/pull/82
 [#81]: https://github.com/munich-quantum-toolkit/checks/pull/81
 [#80]: https://github.com/munich-quantum-toolkit/checks/pull/80
