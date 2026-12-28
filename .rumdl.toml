@@ -1,6 +1,6 @@
 [per-file-ignores]
 # The PR template is not a Markdown document in that sense
-"**/pull_request_template.md" = ["MD013", "MD041"]
+"**/pull_request_template.md" = ["MD041"]
 # The README may include HTML and does not need to start with a top-level heading
 "README.md" = ["MD033", "MD041"]
 

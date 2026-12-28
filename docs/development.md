@@ -1,8 +1,6 @@
 # Developing MQT Checks
 
-MQT Checks is developed by [MQSC](https://mq.sc) with coding agents. Maintainers
-decide which conventions to adopt, review diffs and authorize publication. See
-the [AI usage guidelines](ai_usage.md).
+See [Working with coding agents](ai_usage.md) for delegated work and disclosure.
 
 Use Rust 1.98 or newer, a C compiler for the Python and CMake grammars and uv.
 Start with a failing example. Cargo tests run offline once the dependencies are
