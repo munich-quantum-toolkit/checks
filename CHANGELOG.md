@@ -14,10 +14,10 @@ a release and select individual rule codes to control adoption.
 
 - **[CI113]** · `invalid-docs-workflows` · Diagnostic only\
   Report malformed builder lists and stale workflow paths that prevent
-  documentation publication. ([**@burgholzer**])
+  documentation publication. ([#77]) ([**@burgholzer**])
 - **[CI114]** · `missing-docs-session` · Diagnostic only\
   Check that the MQT documentation builder can select the `docs` Nox session.
-  ([**@burgholzer**])
+  ([#77]) ([**@burgholzer**])
 - **[CI111]** · `missing-release-changelog` · Diagnostic only\
   Catch broken changelog links in GitHub releases. ([#76]) ([**@burgholzer**])
 - **[CI112]** · `release-upgrade-guide` · Opt-in migration\
@@ -338,6 +338,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#77]: https://github.com/munich-quantum-toolkit/checks/pull/77
 [#76]: https://github.com/munich-quantum-toolkit/checks/pull/76
 [#75]: https://github.com/munich-quantum-toolkit/checks/pull/75
 [#74]: https://github.com/munich-quantum-toolkit/checks/pull/74
