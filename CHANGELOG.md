@@ -13,13 +13,14 @@ a release and select individual rule codes to control adoption.
 ### New rules
 
 - **[CPP104]** · `parent-relative-include` · Diagnostic only\
-  Report literal includes that traverse parent directories. ([**@burgholzer**])
+  Report literal includes that traverse parent directories. ([#27])
+  ([**@burgholzer**])
 - **[CPP105]** · `test-framework-include` · Diagnostic only\
-  Keep GoogleTest and GoogleMock headers out of production targets.
+  Keep GoogleTest and GoogleMock headers out of production targets. ([#27])
   ([**@burgholzer**])
 - **[QISKIT101]** · `quoted-qiskit-c-header` · Opt-in migration\
   Use angle brackets for the Qiskit C API umbrella header and Python extension
-  table while preserving local headers. ([**@burgholzer**])
+  table while preserving local headers. ([#27]) ([**@burgholzer**])
 - **[QDMI101]** · `invalid-manifest-anchor` · Opt-in migration\
   Check module names used for QDMI discovery and convert a package path
   confirmed by the wheel layout. ([#25]) ([**@burgholzer**])
@@ -144,6 +145,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#27]: https://github.com/munich-quantum-toolkit/checks/pull/27
 [#25]: https://github.com/munich-quantum-toolkit/checks/pull/25
 [#23]: https://github.com/munich-quantum-toolkit/checks/pull/23
 [#20]: https://github.com/munich-quantum-toolkit/checks/pull/20
