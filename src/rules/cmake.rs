@@ -27,32 +27,26 @@ pub mod sdk;
 
 pub const PATH: &str = "cmake/ExternalDependencies.cmake";
 
-pub const MINIMUM: Rule = Rule {
-    code: "CMAKE101",
-    name: "fetch-below-minimum",
-    explanation: include_str!("../../docs/rules/CMAKE101.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Cmake(|file| file.check(&MINIMUM)),
-};
+pub const MINIMUM: Rule = rule!(
+    "CMAKE101",
+    "fetch-below-minimum",
+    Fix::None,
+    Check::Cmake(|file| file.check(&MINIMUM)),
+);
 
-pub const VERSION: Rule = Rule {
-    code: "CMAKE102",
-    name: "stale-fetch-version",
-    explanation: include_str!("../../docs/rules/CMAKE102.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Cmake(|file| file.check(&VERSION)),
-};
+pub const VERSION: Rule = rule!(
+    "CMAKE102",
+    "stale-fetch-version",
+    Fix::Migration,
+    Check::Cmake(|file| file.check(&VERSION)),
+);
 
-pub const CORE: Rule = Rule {
-    code: "CORE103",
-    name: "incompatible-core-discovery",
-    explanation: include_str!("../../docs/rules/CORE103.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::CmakeProject(|file, project| file.core_discovery(project).into_iter().collect()),
-};
+pub const CORE: Rule = rule!(
+    "CORE103",
+    "incompatible-core-discovery",
+    Fix::Migration,
+    Check::CmakeProject(|file, project| file.core_discovery(project).into_iter().collect()),
+);
 
 struct Version<'a> {
     text: &'a str,

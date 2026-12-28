@@ -21,29 +21,25 @@ use toml_edit::Item;
 
 pub(super) const RUFF_CONFIGS: &[&str] = &[".ruff.toml", "ruff.toml", PATH];
 
-pub const RUFF: Rule = Rule {
-    code: "LINT101",
-    name: "ruff-select-all",
-    default: false,
-    fix: Fix::Migration,
-    explanation: include_str!("../../docs/rules/LINT101.md"),
-    check: Check::Tool {
+pub const RUFF: Rule = rule!(
+    "LINT101",
+    "ruff-select-all",
+    Fix::Migration,
+    Check::Tool {
         configs: RUFF_CONFIGS,
         run: ruff,
     },
-};
+);
 
-pub const TY: Rule = Rule {
-    code: "LINT102",
-    name: "ty-all-errors",
-    default: false,
-    fix: Fix::Migration,
-    explanation: include_str!("../../docs/rules/LINT102.md"),
-    check: Check::Tool {
+pub const TY: Rule = rule!(
+    "LINT102",
+    "ty-all-errors",
+    Fix::Migration,
+    Check::Tool {
         configs: &["ty.toml", PATH],
         run: ty,
     },
-};
+);
 
 pub(super) fn config<'a>(project: &'a Project, path: &str, name: &str) -> Option<&'a Item> {
     if path == PATH {

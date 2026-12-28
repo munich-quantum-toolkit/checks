@@ -40,41 +40,35 @@ use std::{
     sync::LazyLock,
 };
 
-pub const TY_HOOK: Rule = Rule {
-    code: "CI101",
-    name: "missing-ty-hook",
-    explanation: include_str!("../../docs/rules/CI101.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const TY_HOOK: Rule = rule!(
+    "CI101",
+    "missing-ty-hook",
+    Fix::None,
+    Check::Workflow {
         configs: &HOOK_CONFIGS,
         run: check_ty,
     },
-};
+);
 
-pub const VERSION: Rule = Rule {
-    code: "CI102",
-    name: "outdated-mqt-workflows",
-    explanation: include_str!("../../docs/rules/CI102.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const VERSION: Rule = rule!(
+    "CI102",
+    "outdated-mqt-workflows",
+    Fix::None,
+    Check::Workflow {
         configs: &[],
         run: check_version,
     },
-};
+);
 
-pub const STUBS: Rule = Rule {
-    code: "CI103",
-    name: "missing-stubs-session",
-    explanation: include_str!("../../docs/rules/CI103.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const STUBS: Rule = rule!(
+    "CI103",
+    "missing-stubs-session",
+    Fix::None,
+    Check::Workflow {
         configs: &["noxfile.py"],
         run: |wf, path, inputs, skipped| check_session(wf, path, inputs, skipped, &STUBS),
     },
-};
+);
 
 const WORKFLOWS: &str = "munich-quantum-toolkit/workflows/.github/workflows/";
 const LINTER: &str = "reusable-python-linter.yml@";

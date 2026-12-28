@@ -18,7 +18,7 @@
 use mqt_checks::rules::{Fix, RULES};
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Component, Path},
     process::Command,
@@ -70,11 +70,18 @@ fn report(cli: &mut Command) -> Value {
 /// Run the published examples through discovery, diagnostics and the real editor.
 #[test]
 fn rule_pages_match_the_executable() {
-    let mut codes = BTreeSet::new();
+    assert!(
+        RULES.is_sorted_by(|a, b| a.code < b.code),
+        "Keep unique rule codes in order"
+    );
     let mut names = BTreeSet::new();
     for rule in RULES {
         let code = rule.code;
-        assert!(codes.insert(code) && names.insert(rule.name));
+        assert!(
+            names.insert(rule.name),
+            "Duplicate rule name: {}",
+            rule.name
+        );
         assert!(
             rule.explanation
                 .starts_with(&format!("# {code} · {}\n", rule.name))
@@ -132,23 +139,50 @@ fn rule_pages_match_the_executable() {
 #[test]
 fn each_rule_is_linked_and_has_one_attributed_changelog_entry() {
     let changelog = include_str!("../CHANGELOG.md");
+    let version = format!("[{}]", env!("MQT_CHECKS_VERSION"));
+    let mut introductions = BTreeMap::new();
+    for (header, section) in changelog
+        .split("\n## ")
+        .filter_map(|s| s.split_once("\n### New rules\n"))
+    {
+        let current = header.starts_with("[Unreleased]") || header.starts_with(&version);
+        let entries = section.split("\n#").next().unwrap();
+        for entry in entries.split("\n- ").skip(1) {
+            let Some((code, details)) = entry
+                .strip_prefix("**[")
+                .and_then(|s| s.split_once("]** · "))
+            else {
+                panic!("Invalid rule entry: {entry}");
+            };
+            assert!(
+                entry.contains("([#") && entry.contains("([**@"),
+                "Missing PR or author for {code}"
+            );
+            assert!(
+                introductions.insert(code, (current, details)).is_none(),
+                "Duplicate entry for {code}"
+            );
+        }
+    }
     for rule in RULES {
-        let prefix = format!("**[{}]** · `{}` · {}", rule.code, rule.name, rule.fix);
-        let entries = changelog
-            .split("\n### New rules\n")
-            .skip(1)
-            .flat_map(|section| section.split("\n#").next().unwrap().split("\n- "))
-            .filter(|entry| entry.starts_with(&prefix))
-            .collect::<Vec<_>>();
-        assert_eq!(entries.len(), 1, "{prefix}");
-        assert!(
-            entries[0].contains("([**@"),
-            "Missing author for {}",
-            rule.code
-        );
+        let Some((current, details)) = introductions.remove(rule.code) else {
+            panic!("Missing introduction for {}", rule.code);
+        };
+        // Keep the original fix policy in historical releases.
+        if current {
+            let expected = format!("`{}` · {}", rule.name, rule.fix);
+            assert!(
+                details.starts_with(&expected),
+                "{}: expected {expected}",
+                rule.code
+            );
+        }
         assert!(
             include_str!("../docs/usage.md").contains(&format!("[{0}](rules/{0}.md)", rule.code))
         );
         assert!(changelog.contains(&format!("[{0}]: docs/rules/{0}.md", rule.code)));
+    }
+    for (code, (current, _)) in introductions {
+        assert!(!current, "Unregistered rule {code}");
     }
 }

@@ -163,31 +163,27 @@ impl Hook {
     }
 }
 
-pub const MISSING: Rule = Rule {
-    code: "PREK101",
-    name: "missing-stub-hook",
-    explanation: include_str!("../../docs/rules/PREK101.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Configured {
+pub const MISSING: Rule = rule!(
+    "PREK101",
+    "missing-stub-hook",
+    Fix::None,
+    Check::Configured {
         primary: &["noxfile.py"],
         configs: &HOOK_CONFIGS,
         run: |inputs| check(inputs, &MISSING),
     },
-};
+);
 
-pub const FILTERED: Rule = Rule {
-    code: "PREK102",
-    name: "filtered-stub-hook",
-    explanation: include_str!("../../docs/rules/PREK102.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Configured {
+pub const FILTERED: Rule = rule!(
+    "PREK102",
+    "filtered-stub-hook",
+    Fix::None,
+    Check::Configured {
         primary: &["noxfile.py"],
         configs: &HOOK_CONFIGS,
         run: |inputs| check(inputs, &FILTERED),
     },
-};
+);
 
 fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
     let Some(file) = inputs.nox()? else {

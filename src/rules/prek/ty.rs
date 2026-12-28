@@ -29,31 +29,27 @@ impl super::Repo {
     }
 }
 
-pub const SELECTOR: Rule = Rule {
-    code: "PREK105",
-    name: "unknown-ty-selector",
-    default: false,
-    fix: Fix::Migration,
-    explanation: include_str!("../../../docs/rules/PREK105.md"),
-    check: Check::Configured {
+pub const SELECTOR: Rule = rule!(
+    "PREK105",
+    "unknown-ty-selector",
+    Fix::Migration,
+    Check::Configured {
         primary: &HOOK_CONFIGS,
         configs: &[PATH],
         run: |inputs| check(inputs, &SELECTOR),
     },
-};
+);
 
-pub const FILENAMES: Rule = Rule {
-    code: "PREK106",
-    name: "ty-pass-filenames",
-    default: false,
-    fix: Fix::Migration,
-    explanation: include_str!("../../../docs/rules/PREK106.md"),
-    check: Check::Configured {
+pub const FILENAMES: Rule = rule!(
+    "PREK106",
+    "ty-pass-filenames",
+    Fix::Migration,
+    Check::Configured {
         primary: &HOOK_CONFIGS,
         configs: &[],
         run: |inputs| check(inputs, &FILENAMES),
     },
-};
+);
 
 fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
     let Some(path) = inputs.hook_config() else {

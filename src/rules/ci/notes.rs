@@ -21,29 +21,25 @@ use super::{
 use crate::diagnostic::Severity;
 use anyhow::Result;
 
-pub const CHANGELOG: Rule = Rule {
-    code: "CI111",
-    name: "missing-release-changelog",
-    explanation: include_str!("../../../docs/rules/CI111.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const CHANGELOG: Rule = rule!(
+    "CI111",
+    "missing-release-changelog",
+    Fix::None,
+    Check::Workflow {
         configs: &["CHANGELOG.md"],
         run: |wf, path, inputs, _| check(wf, path, inputs, &CHANGELOG),
     },
-};
+);
 
-pub const GUIDE: Rule = Rule {
-    code: "CI112",
-    name: "release-upgrade-guide",
-    explanation: include_str!("../../../docs/rules/CI112.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Workflow {
+pub const GUIDE: Rule = rule!(
+    "CI112",
+    "release-upgrade-guide",
+    Fix::Migration,
+    Check::Workflow {
         configs: &["UPGRADING.md"],
         run: |wf, path, inputs, _| check(wf, path, inputs, &GUIDE),
     },
-};
+);
 
 fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
     let source = &inputs.files[path];

@@ -22,18 +22,16 @@ use serde::Deserialize;
 
 pub const PATH: &str = "CMakePresets.json";
 
-pub const DOCUMENTED: Rule = Rule {
-    code: "CMAKE103",
-    name: "unknown-documented-preset",
-    explanation: include_str!("../../docs/rules/CMAKE103.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::ProjectDocs {
+pub const DOCUMENTED: Rule = rule!(
+    "CMAKE103",
+    "unknown-documented-preset",
+    Fix::Migration,
+    Check::ProjectDocs {
         applies: |_| true,
         metadata: PATH,
         run: check,
     },
-};
+);
 
 #[derive(Deserialize)]
 struct Preset {

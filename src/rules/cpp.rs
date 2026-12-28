@@ -46,13 +46,11 @@ fn candidates(source: &str) -> impl Iterator<Item = usize> + '_ {
         })
 }
 
-pub const BLANKET: Rule = Rule {
-    code: "CPP101",
-    name: "unscoped-nolint",
-    explanation: include_str!("../../docs/rules/CPP101.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: suppression(|file| {
+pub const BLANKET: Rule = rule!(
+    "CPP101",
+    "unscoped-nolint",
+    Fix::Migration,
+    suppression(|file| {
         file.findings(
             BLANKET.code,
             &file.comments.blanket,
@@ -64,15 +62,13 @@ pub const BLANKET: Rule = Rule {
             },
         )
     }),
-};
+);
 
-pub const SPACING: Rule = Rule {
-    code: "CPP102",
-    name: "spaced-nolint",
-    explanation: include_str!("../../docs/rules/CPP102.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: suppression(|file| {
+pub const SPACING: Rule = rule!(
+    "CPP102",
+    "spaced-nolint",
+    Fix::Safe,
+    suppression(|file| {
         file.findings(
             SPACING.code,
             &file.comments.spacing,
@@ -81,15 +77,13 @@ pub const SPACING: Rule = Rule {
             |_| Some(String::new()),
         )
     }),
-};
+);
 
-pub const DOC_COMMENT: Rule = Rule {
-    code: "CPP103",
-    name: "nolint-doc-comment",
-    explanation: include_str!("../../docs/rules/CPP103.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: suppression(|file| {
+pub const DOC_COMMENT: Rule = rule!(
+    "CPP103",
+    "nolint-doc-comment",
+    Fix::Safe,
+    suppression(|file| {
         file.findings(
             DOC_COMMENT.code,
             &file.comments.doc,
@@ -98,15 +92,13 @@ pub const DOC_COMMENT: Rule = Rule {
             |_| Some("//".into()),
         )
     }),
-};
+);
 
-pub const BLOCK: Rule = Rule {
-    code: "CPP106",
-    name: "block-doc-comment",
-    explanation: include_str!("../../docs/rules/CPP106.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Cpp {
+pub const BLOCK: Rule = rule!(
+    "CPP106",
+    "block-doc-comment",
+    Fix::Migration,
+    Check::Cpp {
         applies: |_, source| source.contains("/**"),
         run: |file| {
             file.source
@@ -116,7 +108,7 @@ pub const BLOCK: Rule = Rule {
                 .collect()
         },
     },
-};
+);
 
 fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
     let source = file.source.text;

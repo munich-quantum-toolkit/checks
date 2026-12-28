@@ -23,32 +23,26 @@ use crate::diagnostic::{Finding, Severity, Span};
 use std::ops::Range;
 use toml_edit::Item;
 
-pub const ANCHOR: Rule = Rule {
-    code: "QDMI101",
-    name: "invalid-manifest-anchor",
-    explanation: include_str!("../../docs/rules/QDMI101.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Project(invalid_anchors),
-};
+pub const ANCHOR: Rule = rule!(
+    "QDMI101",
+    "invalid-manifest-anchor",
+    Fix::Migration,
+    Check::Project(invalid_anchors),
+);
 
-pub const LAYOUT: Rule = Rule {
-    code: "QDMI102",
-    name: "disjoint-manifest-directory",
-    explanation: include_str!("../../docs/rules/QDMI102.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Project(layout),
-};
+pub const LAYOUT: Rule = rule!(
+    "QDMI102",
+    "disjoint-manifest-directory",
+    Fix::None,
+    Check::Project(layout),
+);
 
-pub const OVERLAP: Rule = Rule {
-    code: "QDMI103",
-    name: "overlapping-manifest-anchors",
-    explanation: include_str!("../../docs/rules/QDMI103.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Project(overlap),
-};
+pub const OVERLAP: Rule = rule!(
+    "QDMI103",
+    "overlapping-manifest-anchors",
+    Fix::None,
+    Check::Project(overlap),
+);
 
 fn install_dir<'a>(project: &'a Project) -> Option<(&'a str, Range<usize>)> {
     let build = project.get(&["tool", "scikit-build"])?;

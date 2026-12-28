@@ -24,14 +24,12 @@ use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::sync::LazyLock;
 
-pub const WAIVER: Rule = Rule {
-    code: "DOC101",
-    name: "rst-review-waiver",
-    explanation: include_str!("../../docs/rules/DOC101.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::RstPolicy(waiver),
-};
+pub const WAIVER: Rule = rule!(
+    "DOC101",
+    "rst-review-waiver",
+    Fix::None,
+    Check::RstPolicy(waiver),
+);
 
 fn waiver(project: &Project, example: &str) -> Vec<Finding> {
     let Some((range, _)) = project.waiver("PC170") else {
@@ -48,14 +46,12 @@ fn waiver(project: &Project, example: &str) -> Vec<Finding> {
     }]
 }
 
-pub const RULE: Rule = Rule {
-    code: "DOC102",
-    name: "arxiv-abstract",
-    explanation: include_str!("../../docs/rules/DOC102.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Markdown(check),
-};
+pub const RULE: Rule = rule!(
+    "DOC102",
+    "arxiv-abstract",
+    Fix::Migration,
+    Check::Markdown(check),
+);
 
 fn check(path: &str, source: &str) -> Vec<Finding> {
     static URL: LazyLock<Regex> = LazyLock::new(|| {

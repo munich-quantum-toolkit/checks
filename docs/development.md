@@ -16,14 +16,14 @@ uv run --locked --only-dev prek run --all-files
 
 1. Reproduce the problem with a minimal input and find a valid counterexample.
    Check whether an existing tool can already make the decision.
-2. Follow the closest module in `src/rules`. Choose a stable code and slug.
-   Register the rule in `src/rules/mod.rs`. Keep analysis independent of file
-   writes and command execution.
-3. Write the rule page in `docs/rules`. Include an example, a correction and any
-   cases where an automatic edit could change intent. The CLI embeds this page.
-   Link it from the [rule families](usage.md#rule-families). Put each input in a
-   fenced block under **Example** and the corrected file under **Correction**.
-   `cargo test --test catalog` runs both through the CLI and checks exact edits.
+2. Choose a stable code and slug. Define the rule with `rule!` in the closest
+   module under `src/rules`. Add it in code order to `RULES` in
+   `src/rules/mod.rs`. Keep file writes and command execution out of checks.
+3. Write `docs/rules/CODE.md` and link it from the
+   [rule families](usage.md#rule-families). The CLI embeds this page. Put each
+   input in a fenced block under **Example** and the corrected file under
+   **Correction**. Explain when edits need review. `cargo test --test catalog`
+   runs the examples and checks exact edits.
 4. Exercise edge cases with `cargo test --test cli`. Test unrelated content,
    already-correct inputs and repeated fixes. Use a diagnostic alone whenever
    the intended repair is ambiguous.

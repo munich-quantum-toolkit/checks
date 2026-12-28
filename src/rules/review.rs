@@ -41,31 +41,27 @@ pub(super) const RENOVATE_CONFIGS: &[&str] = &[
     "package.json",
 ];
 
-pub const RENOVATE: Rule = Rule {
-    code: "REV101",
-    name: "missing-renovate-config",
-    explanation: include_str!("../../docs/rules/REV101.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Configured {
+pub const RENOVATE: Rule = rule!(
+    "REV101",
+    "missing-renovate-config",
+    Fix::None,
+    Check::Configured {
         primary: &[PATH],
         configs: RENOVATE_CONFIGS,
         run: |inputs| check(inputs.project()?, inputs, &RENOVATE),
     },
-};
+);
 
-pub const TYPOS: Rule = Rule {
-    code: "REV102",
-    name: "missing-typos-hook",
-    explanation: include_str!("../../docs/rules/REV102.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Configured {
+pub const TYPOS: Rule = rule!(
+    "REV102",
+    "missing-typos-hook",
+    Fix::None,
+    Check::Configured {
         primary: &[PATH],
         configs: &HOOK_CONFIGS,
         run: |inputs| check(inputs.project()?, inputs, &TYPOS),
     },
-};
+);
 
 impl Project<'_> {
     pub(super) fn waiver(&self, code: &str) -> Option<(Range<usize>, &toml_edit::Item)> {

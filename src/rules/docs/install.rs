@@ -20,27 +20,23 @@ use crate::rules::package::{canonical, valid_name};
 use regex::Regex;
 use std::sync::LazyLock;
 
-pub const QUOTES: Rule = Rule {
-    code: "DOC103",
-    name: "unquoted-install-extra",
-    default: false,
-    fix: Fix::Safe,
-    explanation: include_str!("../../../docs/rules/DOC103.md"),
-    check: Check::Markdown(quotes),
-};
+pub const QUOTES: Rule = rule!(
+    "DOC103",
+    "unquoted-install-extra",
+    Fix::Safe,
+    Check::Markdown(quotes),
+);
 
-pub const MISSING: Rule = Rule {
-    code: "DOC104",
-    name: "unknown-install-extra",
-    default: false,
-    fix: Fix::None,
-    explanation: include_str!("../../../docs/rules/DOC104.md"),
-    check: Check::ProjectDocs {
+pub const MISSING: Rule = rule!(
+    "DOC104",
+    "unknown-install-extra",
+    Fix::None,
+    Check::ProjectDocs {
         applies: |_| true,
         metadata: "pyproject.toml",
         run: |path, source, inputs| Ok(missing(path, source, inputs.project()?)),
     },
-};
+);
 
 struct Requirement<'a> {
     raw: &'a str,

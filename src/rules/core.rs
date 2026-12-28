@@ -24,23 +24,19 @@ use regex::Regex;
 use std::sync::LazyLock;
 use toml_edit::{Item, Value};
 
-pub const REQUIREMENTS: Rule = Rule {
-    code: "CORE101",
-    name: "incompatible-core-requirements",
-    explanation: include_str!("../../docs/rules/CORE101.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Project(|project| check(project, &REQUIREMENTS)),
-};
+pub const REQUIREMENTS: Rule = rule!(
+    "CORE101",
+    "incompatible-core-requirements",
+    Fix::None,
+    Check::Project(|project| check(project, &REQUIREMENTS)),
+);
 
-pub const EXCLUSION: Rule = Rule {
-    code: "CORE102",
-    name: "stale-core-exclusion",
-    explanation: include_str!("../../docs/rules/CORE102.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Project(|project| check(project, &EXCLUSION)),
-};
+pub const EXCLUSION: Rule = rule!(
+    "CORE102",
+    "stale-core-exclusion",
+    Fix::Migration,
+    Check::Project(|project| check(project, &EXCLUSION)),
+);
 
 impl Project<'_> {
     pub(super) fn core_requirement(&self, path: &[&str]) -> Option<Pin<'_>> {

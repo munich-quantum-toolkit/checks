@@ -63,14 +63,12 @@ impl<'a> Release<'a> {
     }
 }
 
-pub const TARGET: Rule = Rule {
-    code: "REL101",
-    name: "mismatched-pr-link",
-    explanation: include_str!("../../docs/rules/REL101.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Release(targets),
-};
+pub const TARGET: Rule = rule!(
+    "REL101",
+    "mismatched-pr-link",
+    Fix::None,
+    Check::Release(targets),
+);
 
 static PR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
@@ -108,23 +106,19 @@ fn targets(file: &Release) -> Vec<Finding> {
     findings
 }
 
-pub const PULL_REQUESTS: Rule = Rule {
-    code: "REL102",
-    name: "pr-link-order",
-    explanation: include_str!("../../docs/rules/REL102.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: Check::Release(pull_requests),
-};
+pub const PULL_REQUESTS: Rule = rule!(
+    "REL102",
+    "pr-link-order",
+    Fix::Safe,
+    Check::Release(pull_requests),
+);
 
-pub const CONTRIBUTORS: Rule = Rule {
-    code: "REL103",
-    name: "contributor-link-order",
-    explanation: include_str!("../../docs/rules/REL103.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: Check::Release(contributors),
-};
+pub const CONTRIBUTORS: Rule = rule!(
+    "REL103",
+    "contributor-link-order",
+    Fix::Safe,
+    Check::Release(contributors),
+);
 
 fn pull_requests(file: &Release) -> Vec<Finding> {
     static HEADER: LazyLock<Regex> = LazyLock::new(|| {
@@ -263,13 +257,11 @@ fn profile(line: &str) -> Option<(&str, &str)> {
     ))
 }
 
-pub const MISSING_PR: Rule = Rule {
-    code: "REL104",
-    name: "missing-pr-reference",
-    explanation: include_str!("../../docs/rules/REL104.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Release(|file| {
+pub const MISSING_PR: Rule = rule!(
+    "REL104",
+    "missing-pr-reference",
+    Fix::None,
+    Check::Release(|file| {
         static LABEL: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"^\[#[1-9][0-9]*\]$").unwrap());
         file.missing
@@ -290,21 +282,19 @@ pub const MISSING_PR: Rule = Rule {
             })
             .collect()
     }),
-};
+);
 
-pub const MISSING_USER: Rule = Rule {
-    code: "REL105",
-    name: "missing-contributor-reference",
-    explanation: include_str!("../../docs/rules/REL105.md"),
-    default: false,
-    fix: Fix::Safe,
-    check: Check::Release(|file| {
+pub const MISSING_USER: Rule = rule!(
+    "REL105",
+    "missing-contributor-reference",
+    Fix::Safe,
+    Check::Release(|file| {
         file.missing
             .iter()
             .filter_map(|span| credit(file, span.clone()))
             .collect()
     }),
-};
+);
 
 fn credit(file: &Release, span: Range<usize>) -> Option<Finding> {
     static LABEL: LazyLock<Regex> =
@@ -333,13 +323,11 @@ fn credit(file: &Release, span: Range<usize>) -> Option<Finding> {
     })
 }
 
-pub const PR_PATH: Rule = Rule {
-    code: "REL106",
-    name: "invalid-pr-path",
-    default: false,
-    fix: Fix::Safe,
-    explanation: include_str!("../../docs/rules/REL106.md"),
-    check: Check::Release(|file| {
+pub const PR_PATH: Rule = rule!(
+    "REL106",
+    "invalid-pr-path",
+    Fix::Safe,
+    Check::Release(|file| {
         file.parser
             .reference_definitions()
             .iter()
@@ -369,4 +357,4 @@ pub const PR_PATH: Rule = Rule {
             })
             .collect()
     }),
-};
+);

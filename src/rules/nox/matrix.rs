@@ -25,14 +25,12 @@ use crate::rules::{
 use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 
-pub const VERSION: Rule = Rule {
-    code: "NOX109",
-    name: "unsupported-test-python",
-    explanation: include_str!("../../../docs/rules/NOX109.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Nox(|file, project, _| check(file, project)),
-};
+pub const VERSION: Rule = rule!(
+    "NOX109",
+    "unsupported-test-python",
+    Fix::Migration,
+    Check::Nox(|file, project, _| check(file, project)),
+);
 
 fn interpreter<'a>(call: Node<'a>, source: &str) -> Option<Node<'a>> {
     let statement = call.parent()?;

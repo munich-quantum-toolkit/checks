@@ -19,29 +19,25 @@ use super::{Analysis, Check, Finding, Fix, Rule, Span, Spanned, Workflow, locati
 use anyhow::Result;
 use serde_json::Value;
 
-pub const PUBLISH: Rule = Rule {
-    code: "CI113",
-    name: "invalid-docs-workflows",
-    explanation: include_str!("../../../docs/rules/CI113.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const PUBLISH: Rule = rule!(
+    "CI113",
+    "invalid-docs-workflows",
+    Fix::None,
+    Check::Workflow {
         configs: &[crate::WORKFLOWS],
         run: publish,
     },
-};
+);
 
-pub const BUILD: Rule = Rule {
-    code: "CI114",
-    name: "missing-docs-session",
-    explanation: include_str!("../../../docs/rules/CI114.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::Workflow {
+pub const BUILD: Rule = rule!(
+    "CI114",
+    "missing-docs-session",
+    Fix::None,
+    Check::Workflow {
         configs: &["noxfile.py"],
         run: |wf, path, inputs, skipped| super::check_session(wf, path, inputs, skipped, &BUILD),
     },
-};
+);
 
 const DOCS: &str = "reusable-docs.yml@";
 

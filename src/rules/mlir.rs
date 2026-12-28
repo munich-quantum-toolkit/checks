@@ -26,13 +26,11 @@ const DIALECTS: &str = "mlir/.clang-tidy";
 const DECLARATION: &str =
     "# Mirror: mlir/.clang-tidy and bindings/mlir/.clang-tidy must stay identical.";
 
-pub const MIRROR: Rule = Rule {
-    code: "MLIR104",
-    name: "clang-tidy-mirror",
-    explanation: include_str!("../../docs/rules/MLIR104.md"),
-    default: false,
-    fix: Fix::None,
-    check: Check::RelatedFiles {
+pub const MIRROR: Rule = rule!(
+    "MLIR104",
+    "clang-tidy-mirror",
+    Fix::None,
+    Check::RelatedFiles {
         paths: &[BINDINGS, DIALECTS],
         run: |path, files| {
             let other = if path == BINDINGS { DIALECTS } else { BINDINGS };
@@ -74,15 +72,13 @@ pub const MIRROR: Rule = Rule {
             }]
         },
     },
-};
+);
 
-pub const VERIFY: Rule = Rule {
-    code: "MLIR101",
-    name: "redundant-parse-verification",
-    explanation: include_str!("../../docs/rules/MLIR101.md"),
-    default: false,
-    fix: Fix::Migration,
-    check: Check::Cpp {
+pub const VERIFY: Rule = rule!(
+    "MLIR101",
+    "redundant-parse-verification",
+    Fix::Migration,
+    Check::Cpp {
         applies: |_, source| {
             static PAIR: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(concat!(
@@ -102,7 +98,7 @@ pub const VERIFY: Rule = Rule {
                 .collect()
         },
     },
-};
+);
 
 fn redundant(file: &CppFile, statement: Node) -> Option<Finding> {
     let source = file.source.text;
