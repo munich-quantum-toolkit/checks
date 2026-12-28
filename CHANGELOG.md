@@ -132,6 +132,8 @@ a release and select individual rule codes to control adoption.
 
 ### Added
 
+- ✨ Browse rule names, defaults and fix policies with `mqt-checks rule`. Pass a
+  family such as `rule MLIR` to filter the list. ([**@burgholzer**])
 - ✨ Select every rule with `select = ["ALL"]` or `--select ALL`. Repository and
   per-file ignores still apply. ([#7]) ([**@burgholzer**])
 

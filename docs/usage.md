@@ -5,7 +5,8 @@ directory. Explicit paths are repository-relative. Use `--` before filenames
 that might start with a dash.
 
 ```sh
-mqt-checks rule --all
+mqt-checks rule
+mqt-checks rule NOX
 mqt-checks rule NOX101
 mqt-checks check --show-plan
 mqt-checks check --select DOC102 --diff README.md
@@ -18,8 +19,10 @@ environment directories.
 ## Rule families
 
 Use `--select` with the family prefix or follow a code to see an example and its
-correction. The list below tracks the development version. Run
-`mqt-checks rule --all` for the rules available in your installation.
+correction. `mqt-checks rule` lists each code, name and fix policy and marks the
+built-in defaults. Pass a family such as `rule NOX` to narrow the index, a code
+to read one explanation, or `rule --all` to read every explanation. With
+`--json`, each form returns an array of matching rules with full explanations.
 
 ### BIND · Python bindings
 

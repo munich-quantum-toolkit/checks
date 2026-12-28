@@ -49,11 +49,12 @@ enum Format {
 enum Command {
     /// Check paths relative to the project root.
     Check(Check),
-    /// Look up a rule by code or list all rules.
+    /// List rules or explain a rule by code.
     Rule {
-        #[arg(required_unless_present = "all")]
-        code: Option<String>,
-        #[arg(long, conflicts_with = "code")]
+        /// Filter the index by family (MLIR) or show one explanation (MLIR101).
+        selector: Option<String>,
+        /// Show every explanation.
+        #[arg(long, conflicts_with = "selector")]
         all: bool,
     },
     /// Print a machine-readable JSON Schema.
@@ -196,20 +197,25 @@ fn run() -> Result<u8> {
     let json = cli.json || cli.output_format == Format::Json;
     match cli.command {
         Command::Check(args) => return check(args, json),
-        Command::Rule { code, .. } => {
+        Command::Rule { selector, all } => {
             let selected = RULES
                 .iter()
-                .filter(|r| code.as_ref().is_none_or(|s| s == r.code))
+                .filter(|r| selector.as_ref().is_none_or(|s| r.matches(s)))
                 .collect::<Vec<_>>();
             ensure!(
                 !selected.is_empty(),
-                "Unknown rule. Use 'rule --all' to list available codes"
+                "Unknown rule or category. Use 'rule' to list available codes"
             );
             if json {
                 println!("{}", serde_json::to_string_pretty(&selected)?);
             } else {
                 for r in selected {
-                    println!("{}", r.explanation);
+                    if all || selector.as_deref() == Some(r.code) {
+                        println!("{}", r.explanation);
+                    } else {
+                        let default = if r.default { " (default)" } else { "" };
+                        println!("{:<10} {:<32} {}{default}", r.code, r.name, r.fix);
+                    }
                 }
             }
         }

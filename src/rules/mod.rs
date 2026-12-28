@@ -102,6 +102,16 @@ pub enum Fix {
     Migration,
 }
 
+impl std::fmt::Display for Fix {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::None => "Diagnostic only",
+            Self::Safe => "Safe fix",
+            Self::Migration => "Opt-in migration",
+        })
+    }
+}
+
 impl Finding {
     pub fn fix(&self) -> Fix {
         if self.replacement.is_none() {

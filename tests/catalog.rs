@@ -112,12 +112,7 @@ fn rule_pages_match_the_executable() {
 fn each_rule_is_linked_and_has_one_attributed_changelog_entry() {
     let changelog = include_str!("../CHANGELOG.md");
     for rule in RULES {
-        let policy = match rule.fix {
-            Fix::None => "Diagnostic only",
-            Fix::Safe => "Safe fix",
-            Fix::Migration => "Opt-in migration",
-        };
-        let prefix = format!("**[{}]** · `{}` · {policy}", rule.code, rule.name);
+        let prefix = format!("**[{}]** · `{}` · {}", rule.code, rule.name, rule.fix);
         let entries = changelog
             .split("\n### New rules\n")
             .skip(1)
