@@ -197,6 +197,8 @@ a release and select individual rule codes to control adoption.
 
 ### Added
 
+- ✨ See errors, warnings and available edits per rule with
+  `mqt-checks check --statistics`. ([**@burgholzer**])
 - ✨ Browse rule names, defaults and fix policies with `mqt-checks rule`. Pass a
   family such as `rule MLIR` to filter the list. ([#33]) ([**@burgholzer**])
 - ✨ Select every rule with `select = ["ALL"]` or `--select ALL`. Repository and

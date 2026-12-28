@@ -27,6 +27,8 @@ use mqt_checks::{
 };
 use serde::Serialize;
 use std::{
+    cmp::Reverse,
+    collections::BTreeMap,
     io::{self, Write},
     path::PathBuf,
     process::ExitCode,
@@ -92,6 +94,9 @@ struct Check {
     /// Show selected rules and analysis inputs without executing checks.
     #[arg(long)]
     show_plan: bool,
+    /// Summarize findings and available edits by rule on stdout.
+    #[arg(long, conflicts_with_all = ["diff", "show_plan"])]
+    statistics: bool,
     /// Treat skipped analysis as incomplete execution.
     #[arg(long)]
     strict: bool,
@@ -116,6 +121,48 @@ fn write_json(value: &impl Serialize, pretty: bool) -> io::Result<()> {
     }
     writeln!(out)?;
     out.flush()
+}
+
+fn statistics(report: &Report) -> io::Result<()> {
+    #[derive(Default)]
+    struct Counts {
+        errors: usize,
+        warnings: usize,
+        edits: usize,
+    }
+    let mut counts = BTreeMap::<_, Counts>::new();
+    for f in &report.diagnostics {
+        let c = counts.entry(f.code).or_default();
+        match f.severity {
+            Severity::Error => c.errors += 1,
+            Severity::Warning => c.warnings += 1,
+        }
+        c.edits += usize::from(f.replacement.is_some());
+    }
+    let mut rows: Vec<_> = RULES
+        .iter()
+        .filter_map(|r| counts.remove(r.code).map(|c| (r, c)))
+        .collect();
+    rows.sort_unstable_by_key(|(r, c)| (Reverse(c.errors + c.warnings), r.code));
+
+    let mut out = io::stdout().lock();
+    writeln!(
+        out,
+        "Rule        Errors  Warnings  Safe fixes  Migrations  Name"
+    )?;
+    for (r, c) in rows {
+        let (safe, migrations) = match r.fix {
+            Fix::Migration => (0, c.edits),
+            Fix::Safe => (c.edits, 0),
+            Fix::None => (0, 0),
+        };
+        writeln!(
+            out,
+            "{:<10}  {:>6}  {:>8}  {safe:>10}  {migrations:>10}  {}",
+            r.code, c.errors, c.warnings, r.name
+        )?;
+    }
+    Ok(())
 }
 
 fn render(report: &Report, files: &Sources, previewed: bool) -> io::Result<()> {
@@ -161,6 +208,11 @@ fn render(report: &Report, files: &Sources, previewed: bool) -> io::Result<()> {
         group = group.element(Level::HELP.message(&f.help));
         writeln!(err, "{}", renderer.render(&[group]))?;
     }
+    Ok(())
+}
+
+fn notices(report: &Report) -> io::Result<()> {
+    let mut err = io::stderr().lock();
     for path in &report.changed {
         writeln!(err, "Updated {path}")?;
     }
@@ -172,6 +224,7 @@ fn render(report: &Report, files: &Sources, previewed: bool) -> io::Result<()> {
 
 fn check(args: Check, json: bool) -> Result<u8> {
     ensure!(!(json && args.diff), "Choose JSON or a unified diff");
+    ensure!(!(json && args.statistics), "Choose JSON or statistics");
     let config = if args.isolated {
         Config::default()
     } else {
@@ -210,7 +263,12 @@ fn check(args: Check, json: bool) -> Result<u8> {
     if json {
         output(write_json(&report, false))?;
     } else {
-        output(render(&report, &files, args.diff && !incomplete))?;
+        if args.statistics {
+            output(statistics(&report))?;
+        } else {
+            output(render(&report, &files, args.diff && !incomplete))?;
+        }
+        output(notices(&report))?;
         if incomplete && (args.diff || args.fix) {
             output(writeln!(
                 io::stderr(),
