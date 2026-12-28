@@ -23,7 +23,11 @@ pub use sync::{PYTEST_COV, SELECTOR};
 use super::{Check, Fix, Project, Rule, nodes};
 use crate::diagnostic::{Finding, Span};
 use anyhow::{Result, ensure};
-use std::{cell::OnceCell, collections::BTreeSet, ops::Range};
+use std::{
+    cell::OnceCell,
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
 use tree_sitter::Node;
 
 pub const RULE: Rule = Rule {
@@ -222,6 +226,18 @@ impl<'a> NoxFile<'a> {
             })
             .map_or(name, |(base, _)| base);
         // Keep literal names such as project-3.14 ahead of the versioned form.
+        if !sessions.dynamic
+            && !sessions.names.contains(name)
+            && !sessions.names.contains(selector)
+            && !sessions.imports.contains(base)
+            && let Some(versions) = sessions.versions.get(base)
+            && let Some(minor) = name
+                .strip_prefix(base)
+                .and_then(|v| v.strip_prefix('-'))
+                .and_then(super::package::python_minor)
+        {
+            return Some(versions.contains(&minor));
+        }
         let candidates = [selector, name, base];
         if candidates.iter().any(|key| sessions.names.contains(key)) {
             return Some(true);
@@ -296,6 +312,7 @@ fn check(
 #[derive(Default)]
 struct Sessions<'a> {
     names: BTreeSet<&'a str>,
+    versions: BTreeMap<&'a str, Vec<u32>>,
     imports: BTreeSet<&'a str>,
     dynamic: bool,
 }
@@ -306,6 +323,7 @@ fn session_names<'a>(file: &NoxFile<'a>) -> Sessions<'a> {
     let text = |node: Node| &source[node.byte_range()];
     let mut decorators = vec!["nox.session".to_owned()];
     let mut sessions = Sessions::default();
+    let mut matrices = Vec::new();
     for node in nodes(&file.tree) {
         if node.kind() == "wildcard_import" {
             sessions.dynamic = true;
@@ -337,9 +355,28 @@ fn session_names<'a>(file: &NoxFile<'a>) -> Sessions<'a> {
         }
         match session_name(node, expr, source) {
             Some(name) => {
-                sessions.names.insert(name);
+                if !sessions.names.insert(name) {
+                    sessions.dynamic = true;
+                }
+                if let Some(value) = matrix::python(expr, source) {
+                    matrices.push((name, value));
+                }
             }
             None => sessions.dynamic = true,
+        }
+    }
+    let values: Vec<_> = matrices.iter().map(|(_, node)| *node).collect();
+    let resolved = matrix::resolve(file, &values);
+    for (name, node) in matrices {
+        let value = resolved[&node.start_byte()];
+        if matches!(value.kind(), "list" | "tuple")
+            && let Some(versions) = value
+                .named_children(&mut value.walk())
+                .map(|v| super::package::python_minor(literal(v, source)?))
+                .collect::<Option<Vec<_>>>()
+            && !versions.is_empty()
+        {
+            sessions.versions.insert(name, versions);
         }
     }
     sessions
