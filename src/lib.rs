@@ -186,6 +186,7 @@ impl Plan {
             }
         }
         let root = requested.contains("") || requested.contains("mqt-checks.toml");
+        rules::vendor::plan(settings, &requested, root, &mut tasks)?;
         let project = root || requested.contains("pyproject.toml");
         let cmake = root || requested.contains("cmake") || requested.contains(DEPENDENCIES);
         if wants_rst && project {
@@ -221,6 +222,7 @@ impl Plan {
         let mut stubs = BTreeSet::new();
         for &rule in &settings.rules {
             let paths = match rule.check {
+                Check::Snapshot { .. } => continue,
                 Check::Workflow { configs, .. } if scan_all(configs) => &discovered,
                 Check::Workflow { .. } => &workflows,
                 Check::Markdown(_) => &markdown,
@@ -432,6 +434,7 @@ impl Plan {
         for (path, rules) in &self.tasks {
             let source = &files[path];
             let mut release = None;
+            let mut snapshot = None;
             let workflow = rules
                 .iter()
                 .any(|r| matches!(r.check, Check::Workflow { .. }))
@@ -440,6 +443,14 @@ impl Plan {
             let mut cpp = None;
             for rule in rules {
                 let mut found = match rule.check {
+                    Check::Snapshot { run, .. } => {
+                        let file = match &snapshot {
+                            Some(file) => file,
+                            None => snapshot
+                                .insert(rules::vendor::Snapshot::parse(path, files, settings)?),
+                        };
+                        run(file)
+                    }
                     Check::RelatedFiles { run, .. } => run(path, files),
                     Check::Workflow { run, .. } => run(
                         workflow.as_ref().unwrap(),

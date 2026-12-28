@@ -17,18 +17,19 @@
 
 use mqt_checks::rules::{Fix, RULES};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fs, process::Command};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Component, Path},
+    process::Command,
+};
 
 fn examples(section: &str) -> impl Iterator<Item = (&str, &str)> {
     section.split("```").skip(1).step_by(2).map(|block| {
         let (language, source) = block.split_once('\n').unwrap();
         let path = match language {
             "yaml" => ".github/workflows/ci.yml",
-            "yaml mlir/.clang-tidy" => "mlir/.clang-tidy",
-            "yaml bindings/mlir/.clang-tidy" => "bindings/mlir/.clang-tidy",
             "cmake" => "cmake/ExternalDependencies.cmake",
-            "cmake cmake/SetupMLIR.cmake" => "cmake/SetupMLIR.cmake",
-            "markdown docs/installation.md" => "docs/installation.md",
             "dockerfile" => ".devcontainer/Dockerfile",
             "cpp" => "src/example.cpp",
             "markdown" => "CHANGELOG.md",
@@ -36,7 +37,17 @@ fn examples(section: &str) -> impl Iterator<Item = (&str, &str)> {
             "pyi" => "python/mqt/demo/_native.pyi",
             "toml" => "pyproject.toml",
             "rst" => "docs/api.rst",
-            _ => panic!("unknown example language {language}"),
+            _ => {
+                let (_, path) = language
+                    .split_once(' ')
+                    .unwrap_or_else(|| panic!("unknown example language {language}"));
+                assert!(
+                    Path::new(path)
+                        .components()
+                        .all(|c| matches!(c, Component::Normal(_)))
+                );
+                path
+            }
         };
         (path, source)
     })

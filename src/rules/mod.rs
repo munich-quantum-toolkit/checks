@@ -38,6 +38,7 @@ mod qdmi;
 mod release;
 pub use release::Release;
 mod review;
+pub(crate) mod vendor;
 
 use crate::diagnostic::Finding;
 use anyhow::Result;
@@ -99,6 +100,9 @@ pub const RULES: &[Rule] = &[
     release::PR_PATH,
     review::RENOVATE,
     review::TYPOS,
+    vendor::VERSION,
+    vendor::MEMBERS,
+    vendor::HASHES,
 ];
 
 #[derive(Serialize)]
@@ -169,6 +173,10 @@ impl<'a> Analysis<'a> {
 type WorkflowCheck = fn(&Workflow, &str, &Analysis, &mut Vec<String>) -> Result<Vec<Finding>>;
 
 pub enum Check {
+    Snapshot {
+        contents: bool,
+        run: fn(&vendor::Snapshot) -> Vec<Finding>,
+    },
     RelatedFiles {
         paths: &'static [&'static str],
         run: fn(&str, &crate::Sources) -> Vec<Finding>,

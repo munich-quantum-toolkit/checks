@@ -138,6 +138,15 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
             output = run(runner, "run", "mqt-checks", "--files", path, status=1)
             assert "MLIR104" in output, output
 
+        snapshot = root / "vendor" / "demo" / "1.0"
+        snapshot.mkdir(parents=True)
+        (snapshot / "LICENSE").write_text("Example notice", encoding="utf-8")
+        (snapshot / "PROVENANCE.json").write_text('{"embedded_version":"1.0","files":{}}', encoding="utf-8")
+        run("git", "add", "--", "vendor")
+        for path in ("vendor/demo/1.0/PROVENANCE.json", "vendor/demo/1.0/LICENSE"):
+            output = run(runner, "run", "mqt-checks", "--files", path, status=1)
+            assert "VENDOR102" in output, output
+
         header_file = root / "example.hpp"
         header_file.write_text("/// NOLINTNEXTLINE (misc-include-cleaner)\n", encoding="utf-8")
         run("git", "add", "--", header_file.name)
