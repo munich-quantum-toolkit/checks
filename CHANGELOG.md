@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[MLIR102]** · `const-mlir-handle` · Opt-in migration\
+  Check explicit MLIR handles and views for `const` and offer to update
+  initialized local copies. ([#32]) ([**@burgholzer**])
+- **[MLIR103]** · `module-handle-name` · Diagnostic only\
+  Recommend `moduleOp` for MLIR module handles named `module`. ([#32])
+  ([**@burgholzer**])
 - **[CI108]** · `implicit-success-gate` · Opt-in migration\
   Let a dedicated aggregate job evaluate failed and skipped dependencies.
   ([#31]) ([**@burgholzer**])
@@ -167,6 +173,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#32]: https://github.com/munich-quantum-toolkit/checks/pull/32
 [#31]: https://github.com/munich-quantum-toolkit/checks/pull/31
 [#30]: https://github.com/munich-quantum-toolkit/checks/pull/30
 [#29]: https://github.com/munich-quantum-toolkit/checks/pull/29
@@ -220,6 +227,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP104]: docs/rules/CPP104.md
 [CPP105]: docs/rules/CPP105.md
 [MLIR101]: docs/rules/MLIR101.md
+[MLIR102]: docs/rules/MLIR102.md
+[MLIR103]: docs/rules/MLIR103.md
 [NOX101]: docs/rules/NOX101.md
 [NOX102]: docs/rules/NOX102.md
 [NOX103]: docs/rules/NOX103.md

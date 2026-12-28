@@ -92,3 +92,88 @@ fn requires_the_default_parser_adjacent_assertions_and_the_same_module() {
     check(dir.path(), &["--select", "MLIR", "--diff"], 0);
     assert_eq!(fs::read_to_string(&path).unwrap(), cases);
 }
+
+#[test]
+fn migrates_only_initialized_local_handle_copies() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.cpp");
+    let source = r#"namespace { using namespace mlir; }
+const Value global = source;
+void f(const ::mlir::Value &input, mlir::Operation const *op) {
+    const Value local = input;
+    mlir::TypedValue<IntegerType> const value = get();
+    const Value& ref = input;
+    static const Value stored = input;
+    const Value a = input, b = input;
+    for (const Value x : range) {}
+    mlir::Value * const pointer = nullptr;
+    const auto copy = input;
+    const std::vector<mlir::Value> items;
+    // const Value other = input;
+    auto text = R"cpp(mlir::Value const ignored;)cpp";
+}
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    check(dir.path(), &["--select", "MLIR102", "--fix"], 1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    let expected = source
+        .replace("const Value local", "Value local")
+        .replace("IntegerType> const value", "IntegerType> value");
+    for _ in 0..2 {
+        let out = check(
+            dir.path(),
+            &[
+                "--select",
+                "MLIR102",
+                "--fix",
+                "--allow-migration",
+                "MLIR102",
+                "--json",
+            ],
+            1,
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(parsed["diagnostics"].as_array().unwrap().len(), 7);
+        assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    }
+}
+
+#[test]
+fn respects_lexical_scope_and_distinguishes_declarations_from_uses() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = r#"namespace other { using namespace mlir; }
+namespace local { struct Value {}; void f(const Value value); }
+namespace shadow {
+    using namespace mlir;
+    using Value = int;
+    void f(const Value value);
+    template<class ModuleOp> void g(ModuleOp module);
+}
+namespace mlir::qco {
+    void f(const ValueRange values);
+    void g(ModuleOp module) {
+        ModuleOp other = module;
+    }
+}
+using mlir::ModuleOp;
+void process(ModuleOp &module);
+ModuleOp module();
+void f(const other::Value value, const mlir::Type type);
+"#;
+    fs::write(dir.path().join("test.cpp"), source).unwrap();
+    let out = check(dir.path(), &["--select", "MLIR", "--json"], 1);
+    let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let found: Vec<_> = parsed["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            (
+                f["code"].as_str().unwrap(),
+                f["primary"]["line"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(found, [("MLIR102", 10), ("MLIR103", 11), ("MLIR103", 16)]);
+}

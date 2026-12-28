@@ -81,11 +81,14 @@ third-party trees using `exclude`.
 [DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
 pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
 
-### MLIR · Compiler tests
+### MLIR · Compiler development
 
 [MLIR101](rules/MLIR101.md) identifies verification that immediately repeats the
 default MLIR parser's work in C++ tests. Use `--select MLIR101 --diff` to review
 the proposed removals before opting into the migration.
+[MLIR102](rules/MLIR102.md) checks explicit `const` qualification of MLIR
+handles and views. [MLIR103](rules/MLIR103.md) recommends `moduleOp` for
+`ModuleOp` variables named `module`.
 
 ### NOX · MQT Nox sessions
 
