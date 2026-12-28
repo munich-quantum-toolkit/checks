@@ -303,3 +303,57 @@ Python 3.7 or later
     check(root, &args, 0);
     assert_eq!(fs::read_to_string(&readme).unwrap(), source);
 }
+
+#[test]
+fn readthedocs_badges_need_the_matching_package_and_subproject() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let readme = root.join("README.md");
+    let project = root.join("pyproject.toml");
+    let badge = "[![Docs](https://img.shields.io/readthedocs/demo?logo=readthedocs&style=flat-square)](https://mqt.readthedocs.io/projects/demo/)";
+    let other = badge.replace("/projects/demo/", "/projects/other/");
+    let quoted = format!("\r\n\r\n```markdown\r\n{badge}\r\n```\r\n{other}");
+    fs::write(&readme, format!("π {badge}{quoted}")).unwrap();
+    let args = [
+        "--select",
+        "DOC106",
+        "--fix",
+        "--allow-migration",
+        "DOC106",
+        "pyproject.toml",
+    ];
+    fs::write(&project, "[project]\nname = 'demo-docs'").unwrap();
+    check(root, &args, 0);
+    fs::write(&project, "[project]\nname = 'mqt.demo'").unwrap();
+    let report = check_json(root, &args[..3], 1);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(report["diagnostics"][0]["primary"]["path"], "README.md");
+    check(root, &args, 0);
+    let fixed = badge.replace("readthedocs/demo", "readthedocs/mqt-demo");
+    assert_eq!(
+        fs::read_to_string(&readme).unwrap(),
+        format!("π {fixed}{quoted}")
+    );
+    check(root, &["--select", "DOC106", "README.md"], 0);
+}
+
+#[test]
+fn badges_follow_the_linked_project_even_when_copied_from_another_repo() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("pyproject.toml"), "[project]\nname = 'mqt-demo'").unwrap();
+    let readme = root.join("README.md");
+    let source = "[![Docs](https://img.shields.io/readthedocs/mqtdemo.svg)](https://mqt.readthedocs.io/projects/demo/en/latest/)\n[![Device](https://img.shields.io/readthedocs/other/stable?logo=docs)](https://demo-device.readthedocs.io/stable/)\n";
+    fs::write(&readme, source).unwrap();
+    check(
+        root,
+        &["--select", "DOC106", "--fix", "--allow-migration", "DOC106"],
+        0,
+    );
+    assert_eq!(
+        fs::read_to_string(readme).unwrap(),
+        source
+            .replace("/mqtdemo", "/mqt-demo")
+            .replace("/other/", "/demo-device/")
+    );
+}

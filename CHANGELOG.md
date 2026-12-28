@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[DOC106]** · `readthedocs-badge-project` · Opt-in migration\
+  Use the Read the Docs project slug in a linked Shields badge. ([#114])
+  ([**@burgholzer**])
 - **[REL107]** · `missing-release-reference` · Diagnostic only\
   Report release headings without link definitions in the changelog and upgrade
   guide. ([#107]) ([**@burgholzer**])
@@ -440,6 +443,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#114]: https://github.com/munich-quantum-toolkit/checks/pull/114
 [#113]: https://github.com/munich-quantum-toolkit/checks/pull/113
 [#112]: https://github.com/munich-quantum-toolkit/checks/pull/112
 [#111]: https://github.com/munich-quantum-toolkit/checks/pull/111
@@ -605,6 +609,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [DOC103]: docs/rules/DOC103.md
 [DOC104]: docs/rules/DOC104.md
 [DOC105]: docs/rules/DOC105.md
+[DOC106]: docs/rules/DOC106.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md

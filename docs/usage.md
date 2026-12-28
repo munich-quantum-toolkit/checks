@@ -118,7 +118,8 @@ pages exist. [DOC102](rules/DOC102.md) checks arXiv citations.
 [DOC104](rules/DOC104.md) checks documented extras against
 `project.optional-dependencies` when either file changes.
 [DOC105](rules/DOC105.md) compares documented Python minimums to
-`project.requires-python`.
+`project.requires-python`. [DOC106](rules/DOC106.md) checks that a Read the Docs
+badge shows the status of the linked project.
 
 ### LINT · Python lint policy
 
