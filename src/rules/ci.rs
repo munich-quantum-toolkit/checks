@@ -53,7 +53,7 @@ pub const TY_HOOK: Rule = rule!(
 pub const VERSION: Rule = rule!(
     "CI102",
     "outdated-mqt-workflows",
-    Fix::None,
+    Fix::Migration,
     Check::Workflow {
         configs: &[],
         run: check_version,
@@ -72,7 +72,9 @@ pub const STUBS: Rule = rule!(
 
 const WORKFLOWS: &str = "munich-quantum-toolkit/workflows/.github/workflows/";
 const LINTER: &str = "reusable-python-linter.yml@";
-const MINIMUM: (u32, u32, u32) = (3, 1, 0);
+const ACTIONS: &str = "munich-quantum-toolkit/workflows/.github/actions/";
+const MINIMUM: &str = "v3.1.2";
+const PIN: &str = "13350d1839a72acdcc87c1b12a9239faf5899b5d";
 
 #[derive(Default, Deserialize)]
 pub struct Workflow {
@@ -202,7 +204,10 @@ pub(super) fn parse_yaml<T: serde::de::DeserializeOwned>(source: &str) -> Result
 
 impl Workflow {
     pub fn parse(source: &str) -> Result<Self> {
-        if !source.contains(WORKFLOWS) && !source.contains(gates::ACTION) {
+        if ![WORKFLOWS, ACTIONS, gates::ACTION]
+            .iter()
+            .any(|prefix| source.contains(prefix))
+        {
             return Ok(Self::default());
         }
         let (mut workflow, anchors) = parse_yaml::<Self>(source)?;
@@ -290,8 +295,12 @@ fn check_ty(
     Ok(findings)
 }
 
-pub(super) fn yaml_range<T>(value: &Spanned<T>, source: &str) -> Result<std::ops::Range<usize>> {
-    let span = value.referenced.span();
+pub(super) fn yaml_range<T>(value: &Spanned<T>, source: &str) -> Result<Range<usize>> {
+    yaml_bytes(&value.referenced, source)
+}
+
+fn yaml_bytes(location: &serde_saphyr::Location, source: &str) -> Result<Range<usize>> {
+    let span = location.span();
     let start = span.byte_offset().context("missing YAML byte offset")? as usize;
     let end = start + span.byte_len().context("missing YAML byte length")? as usize;
     source.get(start..end).context("invalid YAML span")?;
@@ -348,64 +357,68 @@ pub(super) fn location(path: &str, source: &str, uses: &Spanned<String>) -> Resu
     Ok(Span::new(path, source, range))
 }
 
-fn version(revision: &str, uses: &Spanned<String>, source: &str) -> Option<(u32, u32, u32)> {
-    let tag = if revision.len() == 40 && revision.bytes().all(|b| b.is_ascii_hexdigit()) {
-        // Renovate records the release beside a full commit pin.
-        let span = uses.defined.span();
-        let end = usize::try_from(span.byte_offset()? + span.byte_len()?).ok()?;
-        source
-            .get(end..)?
-            .lines()
-            .next()?
-            .trim()
-            .strip_prefix('#')?
-            .trim()
-    } else {
-        revision
-    };
-    super::version_triplet(tag.strip_prefix('v')?)
-}
-
 fn check_version(
     workflow: &Workflow,
     path: &str,
     inputs: &Analysis,
-    skipped: &mut Vec<String>,
+    _: &mut Vec<String>,
 ) -> Result<Vec<Finding>> {
     let source = &inputs.files[path];
+    let minimum = super::version_triplet(&MINIMUM[1..]).unwrap();
     let mut findings = Vec::new();
-    for (job, call) in &workflow.jobs {
-        let Some(uses) = &call.uses else { continue };
-        let Some((_, revision)) = uses
-            .value
-            .strip_prefix(WORKFLOWS)
-            .and_then(|s| s.split_once('@'))
-        else {
+    for uses in workflow.jobs.values().flat_map(|job| {
+        job.uses
+            .iter()
+            .chain(job.steps.iter().filter_map(|step| step.uses.as_ref()))
+    }) {
+        let value = &uses.value;
+        if !value.starts_with(WORKFLOWS) && !value.starts_with(ACTIONS) {
             continue;
-        };
-        let Some(current) = version(revision, uses, source) else {
-            skipped.push(format!(
-                "CI102 unknown MQT Workflows revision `{revision}` at {path} (job {job})"
-            ));
-            continue;
-        };
-        if current < MINIMUM {
-            let (major, minor, patch) = current;
-            let (min_major, min_minor, min_patch) = MINIMUM;
-            findings.push(Finding {
-                code: VERSION.code,
-                severity: Default::default(),
-                primary: location(path, source, uses)?,
-                related: None,
-                message: format!(
-                    "Job `{job}` uses MQT Workflows v{major}.{minor}.{patch}, expected v{min_major}.{min_minor}.{min_patch} or newer"
-                ),
-                help:
-                    "Upgrade the workflow with Renovate and review any changed inputs or defaults"
-                        .into(),
-                replacement: None,
-            });
         }
+        let revision = value.split_once('@').map_or("", |(_, rev)| rev);
+        let pinned = revision.len() == 40 && revision.bytes().all(|b| b.is_ascii_hexdigit());
+        // A shared scalar's release comment lives at the definition.
+        let end = yaml_bytes(&uses.defined, source)?.end;
+        let tail = source[end..].lines().next().unwrap_or_default().trim_end();
+        let tag = if pinned {
+            tail.trim_start()
+                .strip_prefix('#')
+                .unwrap_or_default()
+                .trim_start()
+        } else {
+            revision
+        };
+        let version = tag.strip_prefix('v').and_then(super::version_triplet);
+        let known_pin = revision.eq_ignore_ascii_case(PIN);
+        let matches_pin = !pinned || (version == Some(minimum)) == known_pin;
+        if matches_pin && version.is_some_and(|v| v >= minimum) {
+            continue;
+        }
+
+        let mut range = yaml_range(uses, source)?;
+        let raw = &source[range.clone()];
+        let replacement = (!workflow.has_anchors
+            && literal(raw, value)
+            && (version.is_some_and(|v| v < minimum) || known_pin)
+            && (tail.is_empty() || (pinned && version.is_some())))
+        .then(|| {
+            range.end += tail.len();
+            let updated = raw.replace(&format!("@{revision}"), &format!("@{PIN}"));
+            format!("{updated} # {MINIMUM}")
+        });
+        findings.push(Finding {
+            code: VERSION.code,
+            severity: Default::default(),
+            primary: Span::new(path, source, range),
+            related: None,
+            message: format!(
+                "Expected MQT Workflows {MINIMUM} or newer with a matching release tag"
+            ),
+            help: format!(
+                "Use {PIN} # {MINIMUM} or a newer release and review changed inputs and defaults"
+            ),
+            replacement,
+        });
     }
     Ok(findings)
 }

@@ -144,8 +144,8 @@ jobs:
         "ci: {skip: [ty]}\nrepos: [{hooks: [{id: ty}]}]",
     )
     .unwrap();
-    let report = check_json(root, &["--select", "ALL", "--strict"], 2);
-    assert_eq!(report["skipped"].as_array().unwrap().len(), 3);
+    let report = check_json(root, &["--select", "CI101", "--strict"], 2);
+    assert_eq!(report["skipped"].as_array().unwrap().len(), 1);
     assert_eq!(report["diagnostics"], serde_json::json!([]));
     fs::write(
         root.join("mqt-checks.toml"),
@@ -176,7 +176,7 @@ fn ci102_checks_reusable_workflows_independently_of_the_ty_hook() {
   latest:
     uses: {prefix}/reusable-docs.yml@v3.10.0
   minimum:
-    uses: {prefix}/reusable-docs.yml@v3.1.0
+    uses: {prefix}/reusable-docs.yml@v3.1.2
   fork:
     uses: elsewhere/workflows/.github/workflows/reusable-docs.yml@v2.0.0
   local:
@@ -185,7 +185,7 @@ fn ci102_checks_reusable_workflows_independently_of_the_ty_hook() {
 "
     )
     .replace('\n', "\r\n");
-    fs::write(root.join(path), source).unwrap();
+    fs::write(root.join(path), &source).unwrap();
     fs::write(root.join("prek.toml"), "repos = []").unwrap();
     let report = check_json(root, &["--select", "CI102", "--strict"], 1);
     assert_eq!(report["inputs"], serde_json::json!([path]));
@@ -193,11 +193,72 @@ fn ci102_checks_reusable_workflows_independently_of_the_ty_hook() {
     assert_eq!(findings.len(), 2);
     assert_eq!(findings[0]["primary"]["line"], 3);
     assert_eq!(findings[1]["primary"]["line"], 5);
-    assert!(findings.iter().all(|d| d["replacement"].is_null()));
+    assert!(findings.iter().all(|d| d["replacement"].is_string()));
     check(root, &["--select", "CI102", "prek.toml"], 0);
     check(root, &["--select", "CI101", "prek.toml"], 1);
     let report = check_json(root, &["--select", "CI", "prek.toml", path], 1);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 3);
+
+    check(root, &["--select", "CI102", "--fix"], 1);
+    assert_eq!(fs::read_to_string(root.join(path)).unwrap(), source);
+    check(
+        root,
+        &["--select", "CI102", "--fix", "--allow-migration", "CI102"],
+        0,
+    );
+    let pin = "13350d1839a72acdcc87c1b12a9239faf5899b5d";
+    assert_eq!(
+        fs::read_to_string(root.join(path)).unwrap(),
+        source
+            .replacen("@v3.0.0", &format!("@{pin} # v3.1.2"), 1)
+            .replace(
+                "ffe0f2765a034310f50e3e17715e744daf9789b1' # v3.0.0",
+                &format!("{pin}' # v3.1.2")
+            )
+    );
+}
+
+#[test]
+fn ci102_checks_action_steps_and_reports_unverifiable_revisions_without_strict() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let path = ".github/workflows/ci.yml";
+    let action = "munich-quantum-toolkit/workflows/.github/actions/build-sdist";
+    let old = "e83939ee416074b48eccb2022767de812c701465";
+    let pin = "13350d1839a72acdcc87c1b12a9239faf5899b5d";
+    let source = format!(
+        r#"jobs:
+  package:
+    steps:
+      - uses: "{action}@{old}" # v3.1.1
+      - uses: {action}@main
+      - uses: {action}@{old}
+      - uses: {action}@{old} # v3.1.2
+      - uses: {action}@v3.1.0 # keep this note
+      - uses: {action}@{pin} # v3.1.2
+      - uses: {action}@1111111111111111111111111111111111111111 # v4.0.0
+"#
+    );
+    fs::write(root.join(path), &source).unwrap();
+    let report = check_json(root, &["--select", "CI102"], 1);
+    assert_eq!(report["skipped"], serde_json::json!([]));
+    let findings = report["diagnostics"].as_array().unwrap();
+    assert_eq!(findings.len(), 5);
+    assert!(findings[1..].iter().all(|f| f["replacement"].is_null()));
+    check(
+        root,
+        &["--select", "CI102", "--fix", "--allow-migration", "CI102"],
+        1,
+    );
+    assert_eq!(
+        fs::read_to_string(root.join(path)).unwrap(),
+        source.replacen(
+            &format!("{old}\" # v3.1.1"),
+            &format!("{pin}\" # v3.1.2"),
+            1
+        )
+    );
 }
 
 #[test]
