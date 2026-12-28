@@ -55,6 +55,15 @@ fn stubs_check_the_active_prek_config_and_consider_all_aliases() {
     }
     fs::write(root.join(config), hooks.replace("pre-push", "manual")).unwrap();
     assert_eq!(result(config)["diagnostics"], serde_json::json!([]));
+    fs::write(
+        root.join(config),
+        format!(
+            "default_stages=['pre-push']\n{}",
+            hooks.replace("pre-push", "manual")
+        ),
+    )
+    .unwrap();
+    assert_eq!(result(config)["diagnostics"].as_array().unwrap().len(), 2);
     fs::remove_file(root.join(config)).unwrap();
     assert_eq!(
         result("noxfile.py")["diagnostics"]

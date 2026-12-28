@@ -283,6 +283,9 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [CI101] reports hooks that let the Python lint workflow pass without running
+  ty. [CI101] and [PREK102] now account for local hook stage defaults. ([#82])
+  ([**@burgholzer**])
 - ⚡ Skip parsing C++ code after the last candidate suppression when only
   comment checks apply. Skip an already ordered Qiskit header pair before
   parsing. ([#81]) ([**@burgholzer**])
@@ -355,6 +358,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#82]: https://github.com/munich-quantum-toolkit/checks/pull/82
 [#81]: https://github.com/munich-quantum-toolkit/checks/pull/81
 [#80]: https://github.com/munich-quantum-toolkit/checks/pull/80
 [#79]: https://github.com/munich-quantum-toolkit/checks/pull/79
