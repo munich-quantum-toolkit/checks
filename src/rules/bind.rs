@@ -17,11 +17,10 @@
 
 use super::{
     Check, Fix, NoxFile, Project, Rule,
-    package::{PATH, canonical, distribution},
+    package::{PATH, canonical, distribution, module_name},
 };
 use crate::diagnostic::{Finding, Span};
-use regex::Regex;
-use std::{collections::BTreeSet, sync::LazyLock};
+use std::collections::BTreeSet;
 use toml_edit::{Array, Value};
 
 const STUBS: &str = "mqt.nox.stubs";
@@ -125,8 +124,6 @@ fn add_requirement(project: &Project, build: &Array) -> Option<String> {
 }
 
 fn modules(file: &NoxFile) -> Vec<Finding> {
-    static IMPORT: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$").unwrap());
     let source = file.source;
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
@@ -161,9 +158,9 @@ fn modules(file: &NoxFile) -> Vec<Finding> {
             {
                 None
             }
-            "string" if raw.starts_with(['\'', '"']) && raw.len() >= 2 => IMPORT
-                .is_match(&raw[1..raw.len() - 1])
-                .then(|| format!("[{raw}]")),
+            "string" if raw.starts_with(['\'', '"']) && raw.len() >= 2 => {
+                module_name(&raw[1..raw.len() - 1]).then(|| format!("[{raw}]"))
+            }
             _ => continue,
         };
         findings.push(Finding {

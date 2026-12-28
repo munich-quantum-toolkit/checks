@@ -29,6 +29,7 @@ mod nox;
 pub use nox::NoxFile;
 mod package;
 pub use package::Project;
+mod qdmi;
 mod release;
 mod review;
 
@@ -59,6 +60,9 @@ pub const RULES: &[Rule] = &[
     nox::SPELLING,
     package::MISSING,
     package::SPELLING,
+    qdmi::ANCHOR,
+    qdmi::LAYOUT,
+    qdmi::OVERLAP,
     release::TARGET,
     release::PULL_REQUESTS,
     release::CONTRIBUTORS,
