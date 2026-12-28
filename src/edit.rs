@@ -55,6 +55,15 @@ fn identity(f: &Finding) -> (&str, &str, &str, Option<&str>) {
     )
 }
 
+fn checked_permissions(path: &str, original: &str) -> Result<fs::Permissions> {
+    let meta = fs::symlink_metadata(path)?;
+    ensure!(
+        meta.is_file() && !meta.permissions().readonly() && fs::read_to_string(path)? == original,
+        "Cannot safely update {path}"
+    );
+    Ok(meta.permissions())
+}
+
 /// Validate the entire batch before performing the first per-file replacement.
 pub fn apply(
     plan: &Plan,
@@ -117,6 +126,7 @@ pub fn apply(
     );
 
     let mut patch = String::new();
+    let mut pending = Vec::new();
     for (path, original) in originals {
         let next = files.get_mut(&path).unwrap();
         if preview {
@@ -132,13 +142,20 @@ pub fn apply(
         let p = Path::new(&path);
         let mut temp = tempfile::NamedTempFile::new_in(p.parent().unwrap())?;
         temp.write_all(next.as_bytes())?;
-        let meta = p.symlink_metadata()?;
-        ensure!(
-            meta.is_file() && !meta.permissions().readonly() && fs::read_to_string(p)? == original,
-            "Cannot safely update {path}"
-        );
-        temp.as_file().set_permissions(meta.permissions())?;
-        temp.persist(p)?;
+        let permissions = checked_permissions(&path, &original)?;
+        temp.as_file().set_permissions(permissions.clone())?;
+        // Close each handle now so large batches do not exhaust the file descriptor limit.
+        pending.push((path, original, permissions, temp.into_temp_path()));
+    }
+    let batch = pending.len() > 1;
+    for (path, original, permissions, temp) in pending {
+        if batch {
+            ensure!(
+                checked_permissions(&path, &original)? == permissions,
+                "Permissions changed for {path}"
+            );
+        }
+        temp.persist(&path)?;
         after.changed.push(path);
     }
     if !preview {

@@ -197,6 +197,11 @@ a release and select individual rule codes to control adoption.
 - ✨ Extend [NOX101] to the minimums, Qiskit, docs and stubs sessions and
   `mqt.nox.utils.install`. ([#14]) ([**@burgholzer**])
 
+### Fixed
+
+- Prepare all `--fix` replacements before changing any files. A read-only
+  destination now leaves earlier files untouched. ([**@burgholzer**])
+
 ## [0.0.1]
 
 _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
