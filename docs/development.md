@@ -37,8 +37,9 @@ uv run --locked --only-dev prek run --all-files
 ## Compare real repositories
 
 The pinned corpus contains public MQT and MQSC projects. Fetching is separate
-from analysis. Place the corpus outside your working tree. Only fetch into an
-empty directory you control. No project code needs to run.
+from analysis. Place the corpus outside your working tree. Start with an empty
+directory you control. Rerun `--fetch` to resume interrupted downloads. Existing
+checkouts stay untouched. No project code needs to run.
 
 ```sh
 uv run scripts/impact.py ../checks-corpus --fetch
@@ -52,9 +53,10 @@ report and a patch for each project in `target/impact`. Add
 edits with another executable. The pinned inputs cover Markdown,
 reStructuredText pages under `docs/` and `doc/`, root Nox and TOML files, GitHub
 workflows, hook and Renovate configurations, Python stubs under `python/`, C and
-C++ sources, the MLIR `.clang-tidy` pair, `.devcontainer/Dockerfile` and
-`cmake/{ExternalDependencies,SetupMLIR}.cmake`. When adding an input type,
-extend the sparse checkout and fetch into a fresh directory.
+C++ sources, `CMakePresets.json`, the MLIR `.clang-tidy` pair,
+`.devcontainer/Dockerfile` and `cmake/{ExternalDependencies,SetupMLIR}.cmake`.
+When adding an input type, extend the sparse checkout and fetch into a fresh
+directory.
 
 The CI job summary and `changes.txt` in the `impact` artifact show rule changes,
 added and removed findings per project, and how many offer fixes. A changed
