@@ -68,7 +68,7 @@ pub const RULES: &[Rule] = &[
     handles::CONST,
     handles::MODULE,
     nox::RULE,
-    nox::DEPENDENCY,
+    nox::script::DEPENDENCY,
     nox::SPELLING,
     package::MISSING,
     package::SPELLING,
