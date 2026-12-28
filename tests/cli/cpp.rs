@@ -236,7 +236,15 @@ struct S {
   /** A description, not necessarily a summary. */
   int n;
   /** @brief One. Two. */
+  int multi;
+  /** @brief One? Two! */
   int other;
+  /** A wrapped
+     description. */
+  int count2;
+  /** Uneven
+       indentation. */
+  int skipped;
   /** @verbatim
    * +----+
    * @endverbatim
@@ -263,7 +271,7 @@ struct S {
     let result = check(dir.path(), &args, 1);
     let report: serde_json::Value = serde_json::from_str(&result).unwrap();
     let findings = report["diagnostics"].as_array().unwrap();
-    assert_eq!(findings.len(), 5);
+    assert_eq!(findings.len(), 4);
     assert!(
         findings
             .iter()
@@ -277,6 +285,16 @@ struct S {
         .replace(
             r"/** \brief A single summary. */",
             r"/// \brief A single summary.",
+        )
+        .replace(
+            "/** A description, not necessarily a summary. */",
+            "/// A description, not necessarily a summary.\n  ///",
+        )
+        .replace("/** @brief One. Two. */", "/// @brief One. Two.\n  ///")
+        .replace("/** @brief One? Two! */", "/// @brief One? Two!\n  ///")
+        .replace(
+            "/** A wrapped\n     description. */",
+            "/// A wrapped\n  /// description.",
         )
         .replace("/// NOLINT", "// NOLINT");
     assert_eq!(fs::read_to_string(&path).unwrap(), crlf(&updated));

@@ -260,6 +260,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [CPP106] can migrate short descriptions and wrapped documentation without
+  promoting the text to a one-line summary. ([**@burgholzer**])
 - [MLIR103] can rename a `ModuleOp` parameter and its direct uses in a function
   or lambda with `--fix --allow-migration MLIR103`. ([#71]) ([**@burgholzer**])
 - [PKG101] and [PKG102] check dependency groups in direct `uv pip install`
