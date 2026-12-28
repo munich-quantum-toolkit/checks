@@ -16,6 +16,7 @@
 // limitations under the License.
 
 pub(super) mod filters;
+pub(super) mod gates;
 pub(super) mod sessions;
 
 use super::{Analysis, Check, Fix, Rule};
@@ -25,6 +26,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use serde::Deserialize;
+use serde_json::Value;
 use serde_saphyr::Spanned;
 use std::{
     cell::{Cell, RefCell},
@@ -83,11 +85,19 @@ pub struct Workflow {
 #[derive(Deserialize)]
 struct Job {
     uses: Option<Spanned<String>>,
-    strategy: Option<serde_json::Value>,
-    #[serde(rename = "if")]
-    condition: Option<Spanned<String>>,
+    strategy: Option<Value>,
+    needs: Option<Spanned<Value>>,
+    #[serde(default)]
+    steps: Vec<gates::Step>,
+    #[serde(rename = "if", default, deserialize_with = "condition")]
+    condition: Option<Spanned<Value>>,
     #[serde(default)]
     with: Inputs,
+}
+
+// A present but empty `if:` must not receive a second condition.
+fn condition<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Spanned<Value>>, D::Error> {
+    Spanned::deserialize(de).map(Some)
 }
 
 #[derive(Default, Deserialize)]
@@ -95,10 +105,10 @@ struct Job {
 struct Inputs {
     enable_ty: Option<String>,
     check_stubs: Option<String>,
-    sessions: Option<Spanned<serde_json::Value>>,
-    draft_sessions: Option<Spanned<serde_json::Value>>,
-    extend_default_filters: Option<Spanned<serde_json::Value>>,
-    additional_filters: Option<Spanned<serde_json::Value>>,
+    sessions: Option<Spanned<Value>>,
+    draft_sessions: Option<Spanned<Value>>,
+    extend_default_filters: Option<Spanned<Value>>,
+    additional_filters: Option<Spanned<Value>>,
 }
 
 #[derive(Deserialize)]
@@ -171,7 +181,7 @@ impl Job {
 
 impl Workflow {
     pub fn parse(source: &str) -> Result<Self> {
-        if !source.contains(WORKFLOWS) {
+        if !source.contains(WORKFLOWS) && !source.contains(gates::ACTION) {
             return Ok(Self::default());
         }
         // An anchor on the whole job or its inputs can share an otherwise plain scalar.

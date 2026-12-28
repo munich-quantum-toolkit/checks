@@ -49,6 +49,9 @@ defaults in MQT Workflows.
 built-in names. [CI107](rules/CI107.md) follows job conditions back to the
 additional filters they consume.
 
+[CI108](rules/CI108.md) checks that a dedicated `alls-green` job has an explicit
+condition. [CI109](rules/CI109.md) matches its exceptions to direct job IDs.
+
 ### CMAKE · Native dependencies
 
 [CMAKE101](rules/CMAKE101.md) checks that the default fetch in

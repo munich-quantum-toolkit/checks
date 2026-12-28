@@ -22,6 +22,7 @@ mod cmake;
 mod core;
 mod cpp;
 mod filters;
+mod gates;
 mod mlir;
 mod qdmi;
 mod review;
