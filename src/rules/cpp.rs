@@ -99,16 +99,18 @@ pub const BLOCK: Rule = rule!(
     "block-doc-comment",
     Fix::Migration,
     Check::Cpp {
-        applies: |_, source| source.contains("/**"),
-        run: |file| {
-            file.source
-                .text
-                .match_indices("/**")
-                .filter_map(|(start, _)| doc_block(file, start))
-                .collect()
-        },
+        applies: |_, source| blocks(source).next().is_some(),
+        run: |file| blocks(file.source.text)
+            .filter_map(|start| doc_block(file, start))
+            .collect(),
     },
 );
+
+fn blocks(source: &str) -> impl Iterator<Item = usize> + '_ {
+    source
+        .match_indices("/*")
+        .filter_map(|(i, _)| source[i + 2..].starts_with(['*', '!']).then_some(i))
+}
 
 fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
     let source = file.source.text;
@@ -119,10 +121,8 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
     if node.kind() != "comment" || node.start_byte() != start {
         return None;
     }
-    let body = source[node.byte_range()]
-        .strip_prefix("/**")?
-        .strip_suffix("*/")?;
-    if !body.starts_with(char::is_whitespace) || body.trim().is_empty() || body.contains("NOLINT") {
+    let body = source[start + 3..node.end_byte()].strip_suffix("*/")?;
+    if body.starts_with(['*', '<']) || body.trim().is_empty() || body.contains("NOLINT") {
         return None;
     }
     let (before, indent) = source[..start]
@@ -130,7 +130,12 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
         .unwrap_or(("", &source[..start]));
     let after = &source[node.end_byte()..];
     let (tail, next) = after.split_once('\n').unwrap_or((after, ""));
-    let previous = before.rsplit('\n').next()?.trim();
+    // A row of slashes can continue earlier documentation.
+    let previous = before
+        .rsplit('\n')
+        .map(str::trim)
+        .find(|line| line.len() <= 3 || !line.bytes().all(|b| b == b'/'))
+        .unwrap_or_default();
     // A line comment would consume a following token or the next physical line.
     if !indent.trim().is_empty()
         || !tail.trim().is_empty()
@@ -155,7 +160,8 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
                 .iter()
                 .any(|marker| next.starts_with(marker));
     let mut span = node.byte_range();
-    let mut replacement = if neighbor {
+    // Doxygen can apply different automatic brief settings to Qt and JavaDoc comments.
+    let mut replacement = if neighbor || source[start..].starts_with("/*!") {
         None
     } else {
         doc_lines(body, indent, tail.ends_with('\r'))
@@ -250,8 +256,8 @@ fn parse_input<'a>(path: &str, source: &'a str, rules: &[&Rule]) -> &'a str {
             continue;
         };
         if rule.code == BLOCK.code {
-            if let Some((_, tail)) = source.rsplit_once("/**") {
-                let Some((_, rest)) = tail.split_once("*/") else {
+            if let Some(start) = blocks(source).last() {
+                let Some((_, rest)) = source[start + 2..].split_once("*/") else {
                     return source;
                 };
                 end = end.max(source.len() - rest.len());

@@ -225,6 +225,38 @@ fn qiskit_migration_leaves_local_headers_macros_and_comments_alone() {
 }
 
 #[test]
+fn recognizes_doxygen_openers_without_requiring_a_space() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("docs.hpp");
+    let args = ["--select", "CPP106", "--fix", "--allow-migration", "CPP106"];
+    fs::write(
+        &path,
+        "//////////\n/**Size.\n * @return Number of wires.\n */\nint size();\n",
+    )
+    .unwrap();
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "//////////\n/// Size.\n/// @return Number of wires.\nint size();\n"
+    );
+    for original in [
+        "/*!Size. More details. */\nint size();\n",
+        "/// Title.\n//////////\n/**Size. */\nint size();\n",
+        "//// Title ////\n/**Size. */\nint size();\n",
+    ] {
+        fs::write(&path, original).unwrap();
+        check(dir.path(), &args, 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+    fs::write(
+        path,
+        "/***** Banner *****/\n/**/\n/**< Previous */\n/*!< Previous */\n",
+    )
+    .unwrap();
+    check(dir.path(), &["--select", "CPP106"], 0);
+}
+
+#[test]
 fn migrate_standalone_doc_blocks_without_absorbing_tokens_or_neighboring_docs() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("docs.hpp");
