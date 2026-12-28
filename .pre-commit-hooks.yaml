@@ -6,6 +6,7 @@
     (?x)
     \.(?:md|c|h|cc|hh|cpp|hpp|cxx|hxx|cu|cuh|inc)$
     | ^python/.*\.pyi$
+    | ^bindings/.*\.txt$
     | ^docs?/.*\.rst$
     | ^(?:
         (?:bindings/)?mlir/\.clang-tidy

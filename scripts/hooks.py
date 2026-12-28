@@ -176,6 +176,17 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         output = run(runner, "run", "mqt-checks", "--files", stub, status=1)
         assert "BIND104" in output, output
 
+        patterns = "bindings/sub/patterns.txt"
+        (root / patterns).parent.mkdir(parents=True)
+        (root / patterns).write_text("demo$:\n    a\ndemo$:\n    b\n", encoding="utf-8")
+        (root / "noxfile.py").write_text(
+            f'mqt.nox.stubs(session, modules=["mqt.demo._ext"], stubgen_args=["-p", "{patterns}"])\n',
+            encoding="utf-8",
+        )
+        run("git", "add", "--", "noxfile.py", patterns)
+        output = run(runner, "run", "mqt-checks", "--files", patterns, status=1)
+        assert "BIND105" in output, output
+
         # The consumer has only mqt-checks, while the workflow also requests ty.
         workflow = Path(".github/workflows/ci.yml")
         (root / workflow.parent).mkdir(parents=True)

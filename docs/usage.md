@@ -34,7 +34,10 @@ Review the diff and run `uv lock` after applying it.
 [BIND103](rules/BIND103.md) catches extensions competing for one output name.
 [BIND104](rules/BIND104.md) checks for generated stubs under `python/`. Passing
 a `.pyi` file there rechecks the layout. Only filenames are needed for this
-check.
+check. [BIND105](rules/BIND105.md) reports repeated nanobind patterns in `.txt`
+files under `bindings/` selected by a literal `--pattern-file` or `-p`. Review
+the first replacement before removing unreachable blocks with
+`--fix --allow-migration BIND105`.
 
 ### CI · MQT Workflows
 

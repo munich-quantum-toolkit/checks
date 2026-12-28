@@ -206,3 +206,77 @@ mqt.nox.stubs(session, modules=["skip.args"], stubgen_args=options)
     .unwrap();
     assert!(check(root, &["--select", "BIND104", "--show-plan"], 0).contains("\"inputs\": []"));
 }
+
+#[test]
+fn shadowed_patterns_require_a_literal_nox_reference_and_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let script = root.join("noxfile.py");
+    let path = "bindings/sub/patterns.txt";
+    fs::create_dir_all(root.join("bindings/sub")).unwrap();
+    let first = "demo\\.π$:\r\n    def π() -> str: ...\r\n\r\n";
+    let last = "demo\\.π$:\r\n    def π() -> int: ...\r\n";
+    let distinct = "demo\\.π$|bar:\r\n    pass";
+    let source = format!("{first}{last}{last}{distinct}");
+    fs::write(root.join(path), &source).unwrap();
+    fs::write(root.join("bindings/other.txt"), &source).unwrap();
+    let call =
+        |args: &str| format!("mqt.nox.stubs(session, modules=['demo'], stubgen_args={args})\n");
+    fs::write(&script, call("args")).unwrap();
+    check(root, &["--select", "BIND105", path], 0);
+    for args in [
+        "['--pattern-file', # file\n'./bindings/sub/patterns.txt']",
+        "('-p', 'bindings/sub/patterns.txt')",
+        "['--pattern-file=bindings/sub/patterns.txt']",
+        "['-pbindings/sub/patterns.txt']",
+    ] {
+        fs::write(&script, call(args)).unwrap();
+        let result = check(
+            root,
+            &["--select", "BIND105", "--fix", "--json", "noxfile.py"],
+            1,
+        );
+        let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+        let issues = report["diagnostics"].as_array().unwrap();
+        assert_eq!(issues.len(), 2);
+        for issue in issues {
+            assert_eq!(issue["related"]["line"], 1);
+            assert_eq!(issue["primary"]["path"], path);
+        }
+        assert_eq!(fs::read_to_string(root.join(path)).unwrap(), source);
+    }
+    let apply = [
+        "--select",
+        "BIND105",
+        "--fix",
+        "--allow-migration",
+        "BIND105",
+        path,
+    ];
+    check(root, &apply, 0);
+    assert_eq!(
+        fs::read_to_string(root.join(path)).unwrap(),
+        format!("{first}{distinct}")
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("bindings/other.txt")).unwrap(),
+        source
+    );
+    check(root, &["--select", "BIND105", "--strict"], 0);
+
+    let mixed = format!("{first}{last}    line\rthird:\n    pass");
+    fs::write(root.join(path), &mixed).unwrap();
+    check(root, &apply, 0);
+    assert_eq!(fs::read_to_string(root.join(path)).unwrap(), mixed);
+
+    let commented = format!("{first}{last}# retained\n{distinct}");
+    fs::write(root.join(path), &commented).unwrap();
+    check(root, &apply, 1);
+    assert_eq!(fs::read_to_string(root.join(path)).unwrap(), commented);
+    fs::write(
+        root.join("mqt-checks.toml"),
+        "[per-file-ignores]\n'noxfile.py' = ['BIND105']",
+    )
+    .unwrap();
+    check(root, &apply, 0);
+}
