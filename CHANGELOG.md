@@ -13,10 +13,10 @@ a release and select individual rule codes to control adoption.
 ### New rules
 
 - **[CI111]** · `missing-release-changelog` · Diagnostic only\
-  Catch broken changelog links in GitHub releases. ([**@burgholzer**])
+  Catch broken changelog links in GitHub releases. ([#76]) ([**@burgholzer**])
 - **[CI112]** · `release-upgrade-guide` · Opt-in migration\
   Check the upgrade guide link and offer to include an existing guide in release
-  notes. ([**@burgholzer**])
+  notes. ([#76]) ([**@burgholzer**])
 - **[REN102]** · `cmake-repository-mismatch` · Opt-in migration\
   Compare the annotated GitHub repository with the one CMake fetches and align
   `depName` on request. ([#74]) ([**@burgholzer**])
@@ -332,6 +332,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#76]: https://github.com/munich-quantum-toolkit/checks/pull/76
 [#75]: https://github.com/munich-quantum-toolkit/checks/pull/75
 [#74]: https://github.com/munich-quantum-toolkit/checks/pull/74
 [#73]: https://github.com/munich-quantum-toolkit/checks/pull/73
