@@ -121,8 +121,8 @@ fn first_config(configs: &[&'static str]) -> Result<Option<&'static str>> {
 pub struct Plan {
     // Supporting inputs have no primary checks of their own.
     tasks: BTreeMap<String, Vec<&'static Rule>>,
-    // The stub layout needs paths only, including for the in-memory recheck.
-    stubs: BTreeSet<String>,
+    // The in-memory recheck also needs paths whose contents we never read.
+    filenames: BTreeSet<String>,
 }
 
 impl Plan {
@@ -226,7 +226,8 @@ impl Plan {
                     && (path.extension().is_some_and(|ext| ext == extension) || path.is_dir())
             })
         };
-        let mut stubs = BTreeSet::new();
+        let mut filenames = BTreeSet::new();
+        let mut patterns = None;
         for &rule in &settings.rules {
             let paths = match rule.check {
                 Check::Snapshot { .. } => continue,
@@ -298,7 +299,7 @@ impl Plan {
                     }
                     continue;
                 }
-                Check::StubPatterns(_) => {
+                Check::StubPatterns(_) | Check::PatternPaths(_) => {
                     let script = "noxfile.py";
                     let all = root || requested.contains(script);
                     let dir = Path::new("bindings");
@@ -308,15 +309,25 @@ impl Plan {
                     {
                         continue;
                     }
-                    let mut paths = BTreeSet::new();
-                    collect_paths(dir, "txt", &mut paths)?;
-                    for path in paths {
-                        if !path.ends_with("/CMakeLists.txt")
-                            && settings.allows(rule, &path)
-                            && (all || requested.iter().any(|p| Path::new(&path).starts_with(p)))
-                        {
-                            tasks.entry(script.into()).or_default();
-                            tasks.entry(path).or_default().push(rule);
+                    if patterns.is_none() {
+                        let mut paths = BTreeSet::new();
+                        collect_paths(dir, "txt", &mut paths)?;
+                        paths.retain(|p| !p.ends_with("/CMakeLists.txt"));
+                        patterns = Some(paths);
+                    }
+                    let paths = patterns
+                        .iter()
+                        .flatten()
+                        .filter(|p| settings.allows(rule, p));
+                    if matches!(rule.check, Check::PatternPaths(_)) {
+                        filenames.extend(paths.cloned());
+                        tasks.entry(script.into()).or_default().push(rule);
+                    } else {
+                        for path in paths {
+                            if all || requested.iter().any(|p| Path::new(path).starts_with(p)) {
+                                tasks.entry(script.into()).or_default();
+                                tasks.entry(path.clone()).or_default().push(rule);
+                            }
                         }
                     }
                     continue;
@@ -332,7 +343,7 @@ impl Plan {
                         && Path::new("noxfile.py").try_exists()?
                     {
                         let (primary, related) = if layout {
-                            collect_paths(Path::new("python"), "pyi", &mut stubs)?;
+                            collect_paths(Path::new("python"), "pyi", &mut filenames)?;
                             ("noxfile.py", "pyproject.toml")
                         } else {
                             ("pyproject.toml", "noxfile.py")
@@ -388,12 +399,13 @@ impl Plan {
                 tasks.entry(config.into()).or_default();
             }
         }
-        Ok(Self { tasks, stubs })
+        Ok(Self { tasks, filenames })
     }
 
     pub fn report(&self, settings: &Settings) -> Report {
-        let mut inputs: Vec<_> = self.tasks.keys().chain(&self.stubs).cloned().collect();
+        let mut inputs: Vec<_> = self.tasks.keys().chain(&self.filenames).cloned().collect();
         inputs.sort_unstable();
+        inputs.dedup();
         Report {
             schema_version: 1,
             version: env!("MQT_CHECKS_VERSION"),
@@ -505,9 +517,12 @@ impl Plan {
                         run(path, doc).into_iter().collect()
                     }
                     Check::Project(check) => check(inputs.project()?),
+                    Check::PatternPaths(check) => {
+                        check(inputs.nox()?.unwrap(), &self.filenames, settings)
+                    }
                     Check::StubPatterns(check) => check(inputs.nox()?.unwrap(), path, source),
                     Check::StubLayout(check) => {
-                        check(inputs.nox()?.unwrap(), inputs.project()?, &self.stubs)
+                        check(inputs.nox()?.unwrap(), inputs.project()?, &self.filenames)
                     }
                     Check::NoxProject(check) => check(inputs.project()?, inputs.nox()?.unwrap())?,
                     Check::Nox(check) => check(

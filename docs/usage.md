@@ -44,7 +44,8 @@ check. [BIND105](rules/BIND105.md) reports repeated nanobind patterns in `.txt`
 files under `bindings/` selected by a literal `--pattern-file` or `-p`. Review
 the first replacement before removing unreachable blocks with
 `--fix --allow-migration BIND105`. [BIND106](rules/BIND106.md) keeps stub
-generation and formatting in the same directory.
+generation and formatting in the same directory. [BIND107](rules/BIND107.md)
+checks those pattern file paths and can update a moved file after review.
 
 ### CI · MQT Workflows
 

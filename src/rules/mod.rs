@@ -54,6 +54,7 @@ pub const RULES: &[Rule] = &[
     bind::COVERAGE,
     bind::patterns::SHADOWED,
     bind::OUTPUT,
+    bind::patterns::MISSING,
     ci::TY_HOOK,
     ci::VERSION,
     ci::STUBS,
@@ -232,6 +233,9 @@ pub enum Check {
         run: fn(&str, &Project) -> Option<Finding>,
     },
     Project(fn(&Project) -> Vec<Finding>),
+    PatternPaths(
+        fn(&NoxFile, &std::collections::BTreeSet<String>, &crate::config::Settings) -> Vec<Finding>,
+    ),
     StubPatterns(fn(&NoxFile, &str, &str) -> Vec<Finding>),
     StubLayout(fn(&NoxFile, &Project, &std::collections::BTreeSet<String>) -> Vec<Finding>),
     NoxProject(fn(&Project, &NoxFile) -> Result<Vec<Finding>>),

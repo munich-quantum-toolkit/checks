@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[BIND107]** · `missing-stub-pattern-file` · Opt-in migration\
+  Reconnect a moved nanobind pattern file to its stub session when the name has
+  one match. ([**@burgholzer**])
 - **[PREK103]** · `ruff-hook-order` · Opt-in migration\
   Run Ruff fixes before formatting by exchanging reversed prek priorities.
   ([#57]) ([**@burgholzer**])
@@ -338,6 +341,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [BIND104]: docs/rules/BIND104.md
 [BIND105]: docs/rules/BIND105.md
 [BIND106]: docs/rules/BIND106.md
+[BIND107]: docs/rules/BIND107.md
 [CI101]: docs/rules/CI101.md
 [CI102]: docs/rules/CI102.md
 [CI103]: docs/rules/CI103.md
