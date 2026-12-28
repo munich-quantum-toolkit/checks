@@ -19,7 +19,7 @@ use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, yaml_range};
 use anyhow::Result;
 use regex::Regex;
 use serde::de::{Deserializer, Error, MapAccess, Visitor};
-use std::{collections::BTreeSet, fmt, ops::Range, sync::LazyLock};
+use std::{collections::BTreeSet, fmt, sync::LazyLock};
 
 pub const FORMAT: Rule = Rule {
     code: "CI106",
@@ -117,15 +117,6 @@ fn names(raw: &str, additional: bool) -> serde_json::Result<BTreeSet<String>> {
     Ok(result)
 }
 
-fn key_range(source: &str, range: &Range<usize>, text: &str) -> Option<Range<usize>> {
-    let mut matches = source[range.clone()].match_indices(text);
-    let start = range.start + matches.next()?.0;
-    matches
-        .next()
-        .is_none()
-        .then_some(start + 1..start + text.len() - 1)
-}
-
 fn check_maps(
     wf: &Workflow,
     path: &str,
@@ -173,7 +164,7 @@ fn check_maps(
                 if key == name {
                     continue;
                 }
-                let span = key_range(source, &range, &format!("\"{name}\""));
+                let span = super::quoted_range(source, &range, &name);
                 let replacement = span
                     .as_ref()
                     .filter(|s| {

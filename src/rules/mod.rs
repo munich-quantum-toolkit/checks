@@ -47,6 +47,7 @@ pub(crate) mod vendor;
 use crate::diagnostic::Finding;
 use anyhow::Result;
 use serde::Serialize;
+use std::collections::BTreeSet;
 
 pub const RULES: &[Rule] = &[
     bind::DEPENDENCY,
@@ -68,6 +69,8 @@ pub const RULES: &[Rule] = &[
     ci::presets::MISSING,
     ci::notes::CHANGELOG,
     ci::notes::GUIDE,
+    ci::docs::PUBLISH,
+    ci::docs::BUILD,
     cmake::MINIMUM,
     cmake::VERSION,
     presets::DOCUMENTED,
@@ -173,6 +176,7 @@ impl Finding {
 
 pub struct Analysis<'a> {
     pub files: &'a crate::Sources,
+    pub filenames: &'a BTreeSet<String>,
     pub(crate) dependencies: Option<Dependencies<'a>>,
     project: std::cell::OnceCell<Project<'a>>,
     nox: std::cell::OnceCell<NoxFile<'a>>,
@@ -181,9 +185,10 @@ pub struct Analysis<'a> {
 }
 
 impl<'a> Analysis<'a> {
-    pub fn new(files: &'a crate::Sources) -> Self {
+    pub fn new(files: &'a crate::Sources, filenames: &'a BTreeSet<String>) -> Self {
         Self {
             files,
+            filenames,
             dependencies: None,
             project: Default::default(),
             nox: Default::default(),
@@ -254,11 +259,9 @@ pub enum Check {
         run: fn(&str, &Project) -> Option<Finding>,
     },
     Project(fn(&Project) -> Vec<Finding>),
-    PatternPaths(
-        fn(&NoxFile, &std::collections::BTreeSet<String>, &crate::config::Settings) -> Vec<Finding>,
-    ),
+    PatternPaths(fn(&NoxFile, &BTreeSet<String>, &crate::config::Settings) -> Vec<Finding>),
     StubPatterns(fn(&NoxFile, &str, &str) -> Vec<Finding>),
-    StubLayout(fn(&NoxFile, &Project, &std::collections::BTreeSet<String>) -> Vec<Finding>),
+    StubLayout(fn(&NoxFile, &Project, &BTreeSet<String>) -> Vec<Finding>),
     NoxProject(fn(&Project, &NoxFile) -> Result<Vec<Finding>>),
     Nox(fn(&NoxFile, &Project, &mut Vec<String>) -> Vec<Finding>),
     Script(fn(&NoxFile) -> Result<Vec<Finding>>),

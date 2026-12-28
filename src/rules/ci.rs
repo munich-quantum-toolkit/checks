@@ -15,6 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod docs;
 pub(super) mod filters;
 pub(super) mod gates;
 pub(super) mod notes;
@@ -71,7 +72,7 @@ pub const STUBS: Rule = Rule {
     fix: Fix::None,
     check: Check::Workflow {
         configs: &["noxfile.py"],
-        run: check_stubs,
+        run: |wf, path, inputs, skipped| check_session(wf, path, inputs, skipped, &STUBS),
     },
 };
 
@@ -83,6 +84,8 @@ const MINIMUM: (u32, u32, u32) = (3, 1, 0);
 pub struct Workflow {
     #[serde(skip)]
     has_anchors: bool,
+    #[serde(default)]
+    on: Value,
     #[serde(default)]
     jobs: BTreeMap<String, Job>,
 }
@@ -108,6 +111,8 @@ fn present<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Spanned<Val
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 struct Inputs {
+    #[serde(default, deserialize_with = "present")]
+    build_workflows: Option<Spanned<Value>>,
     version: Option<Spanned<Value>>,
     #[serde(default, deserialize_with = "present")]
     has_changelog: Option<Spanned<Value>>,
@@ -312,6 +317,16 @@ fn insert_before(
     (span, fix)
 }
 
+fn quoted_range(source: &str, range: &Range<usize>, value: &str) -> Option<Range<usize>> {
+    let text = format!("\"{value}\"");
+    let mut matches = source[range.clone()].match_indices(&text);
+    let start = range.start + matches.next()?.0;
+    matches
+        .next()
+        .is_none()
+        .then_some(start + 1..start + text.len() - 1)
+}
+
 fn literal(raw: &str, value: &str) -> bool {
     raw == value || raw == format!("'{value}'") || raw == format!("\"{value}\"")
 }
@@ -387,36 +402,59 @@ fn check_version(
     Ok(findings)
 }
 
-fn check_stubs(
+fn check_session(
     workflow: &Workflow,
     path: &str,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
+    rule: &Rule,
 ) -> Result<Vec<Finding>> {
-    let calls = workflow.lint_jobs(path, &STUBS, skipped);
+    let (name, helper, calls) = if rule.code == STUBS.code {
+        (
+            "stubs",
+            super::bind::STUBS,
+            workflow.lint_jobs(path, rule, skipped),
+        )
+    } else {
+        ("docs", "mqt.nox.docs", docs::builders(workflow))
+    };
     if calls.is_empty() {
         return Ok(vec![]);
     }
+    let mut related = None;
     if let Some(nox) = inputs.nox()? {
-        match nox.has_session("stubs") {
+        match nox.has_session(name) {
             Some(true) => return Ok(vec![]),
             None => {
-                skipped.push(format!("CI103 dynamic Nox session registration for {path}"));
+                skipped.push(format!(
+                    "{} dynamic Nox session registration for {path}",
+                    rule.code
+                ));
                 return Ok(vec![]);
             }
-            Some(false) => (),
+            Some(false) => {
+                related = nox.calls(helper).find_map(|call| {
+                    let function = call.child_by_field_name("function")?;
+                    Some((nox.source, function))
+                });
+            }
         }
     }
     let mut findings = Vec::new();
     for (job, uses) in calls {
         findings.push(Finding {
-            code: STUBS.code,
+            code: rule.code,
             severity: Default::default(),
             primary: location(path, &inputs.files[path], uses)?,
-            related: None,
-            message: format!("Job `{job}` requests stub checks but Nox has no `stubs` session"),
-            help: "Register a `stubs` session in noxfile.py or disable `check-stubs` for this job"
-                .into(),
+            related: related
+                .map(|(source, function)| Span::new("noxfile.py", source, function.byte_range())),
+            message: format!("Job `{job}` requires a Nox `{name}` session"),
+            help: if name == "stubs" {
+                "Register a `stubs` session in noxfile.py or disable `check-stubs` for this job"
+                    .into()
+            } else {
+                "Register a `docs` session in noxfile.py for the documentation build".into()
+            },
             replacement: None,
         });
     }
