@@ -13,10 +13,11 @@ a release and select individual rule codes to control adoption.
 ### New rules
 
 - **[REL104]** · `missing-pr-reference` · Diagnostic only\
-  Report each unresolved PR reference in release notes. ([**@burgholzer**])
+  Report each unresolved PR reference in release notes. ([#45])
+  ([**@burgholzer**])
 - **[REL105]** · `missing-contributor-reference` · Safe fix\
   Match a broken contributor reference to an existing profile definition for the
-  same login. ([**@burgholzer**])
+  same login. ([#45]) ([**@burgholzer**])
 - **[CORE106]** · `devcontainer-mlir-sdk` · Opt-in migration\
   Align the dev container's setup-mlir archive and SDK version with the CMake
   defaults in one migration. ([#43]) ([**@burgholzer**])
@@ -220,6 +221,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#45]: https://github.com/munich-quantum-toolkit/checks/pull/45
 [#44]: https://github.com/munich-quantum-toolkit/checks/pull/44
 [#43]: https://github.com/munich-quantum-toolkit/checks/pull/43
 [#42]: https://github.com/munich-quantum-toolkit/checks/pull/42
