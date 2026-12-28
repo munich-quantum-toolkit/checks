@@ -7,7 +7,7 @@ of changes, see the [changelog].
 
 With `ALL` or `DOC`, `--fix` quotes extras in simple Markdown installation
 commands. Ignore `DOC103` to opt out. Editing `pyproject.toml` also rechecks
-documented extras in the README and Markdown guides. ([**@burgholzer**])
+documented extras in the README and Markdown guides. ([#61]) ([**@burgholzer**])
 
 With `ALL` or `REL`, `--fix` corrects `/pulls/NUMBER` in GitHub PR definitions
 whose numbers match the labels. Ignore `REL106` to opt out. ([#46])
@@ -88,6 +88,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#61]: https://github.com/munich-quantum-toolkit/checks/pull/61
 [#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
 [#45]: https://github.com/munich-quantum-toolkit/checks/pull/45
 [#42]: https://github.com/munich-quantum-toolkit/checks/pull/42

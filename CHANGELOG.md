@@ -14,9 +14,9 @@ a release and select individual rule codes to control adoption.
 
 - **[DOC103]** · `unquoted-install-extra` · Safe fix\
   Quote literal extras in Markdown installation commands to prevent shell
-  expansion. ([**@burgholzer**])
+  expansion. ([#61]) ([**@burgholzer**])
 - **[DOC104]** · `unknown-install-extra` · Diagnostic only\
-  Check documented extras against the project's optional dependencies.
+  Check documented extras against the project's optional dependencies. ([#61])
   ([**@burgholzer**])
 - **[BIND107]** · `missing-stub-pattern-file` · Opt-in migration\
   Reconnect a moved nanobind pattern file to its stub session when the name has
@@ -289,6 +289,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#61]: https://github.com/munich-quantum-toolkit/checks/pull/61
 [#60]: https://github.com/munich-quantum-toolkit/checks/pull/60
 [#59]: https://github.com/munich-quantum-toolkit/checks/pull/59
 [#58]: https://github.com/munich-quantum-toolkit/checks/pull/58
