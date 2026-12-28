@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule, nodes};
+use super::{Check, Fix, Rule};
 use crate::diagnostic::{Finding, Span};
 use anyhow::{Context, Result};
 use regex::Regex;
@@ -23,9 +23,27 @@ use std::{ops::Range, path::Path, sync::LazyLock};
 
 const fn suppression(run: fn(&CppFile) -> Vec<Finding>) -> Check {
     Check::Cpp {
-        applies: |_, source| source.contains("NOLINT"),
+        applies: |_, source| candidates(source).next().is_some(),
         run,
     }
+}
+
+// Ordinary comments with an adjacent, named list need no syntax tree.
+fn candidates(source: &str) -> impl Iterator<Item = usize> + '_ {
+    source
+        .match_indices("NOLINT")
+        .filter_map(|(start, keyword)| {
+            let rest = source[start + keyword.len()..]
+                .trim_start_matches(|c: char| c.is_ascii_uppercase());
+            let delimiter = rest.strip_prefix('(').and_then(|list| {
+                list.chars()
+                    .find(|c| matches!(c, '(' | ')' | '*' | '\n' | '\r'))
+            });
+            if delimiter == Some(')') && !source[..start].trim_end().ends_with("///") {
+                return None;
+            }
+            Some(start)
+        })
 }
 
 pub const BLANKET: Rule = Rule {
@@ -119,9 +137,15 @@ impl<'a> CppFile<'a> {
         parser.set_language(&tree_sitter_cpp::LANGUAGE.into())?;
         let tree = parser.parse(source, None).context("Failed to parse C++")?;
         let mut comments = Suppressions::default();
-        if source.contains("NOLINT") {
-            for node in nodes(&tree).filter(|node| node.kind() == "comment") {
+        let root = tree.root_node();
+        let mut end = 0;
+        for start in candidates(source) {
+            if start >= end
+                && let Some(node) = root.named_descendant_for_byte_range(start, start + 1)
+                && node.kind() == "comment"
+            {
                 comments.comment(node.start_byte(), &source[node.byte_range()]);
+                end = node.end_byte();
             }
         }
         Ok(Self {
@@ -181,7 +205,7 @@ impl Suppressions {
             ))
             .unwrap()
         });
-        if !text.contains("NOLINT") || text.trim_end().contains('\n') {
+        if text.trim_end().contains('\n') {
             return;
         }
         let Some(m) = DIRECTIVE.captures(text) else {

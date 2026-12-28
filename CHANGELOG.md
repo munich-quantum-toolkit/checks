@@ -113,6 +113,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Skip parsing C++ files when [CPP101], [CPP102] and [CPP103] only encounter
+  ordinary scoped suppressions. ([**@burgholzer**])
 - [BIND102] now accepts Unicode identifiers in module names and leaves
   non-identifiers unchanged. ([#25]) ([**@burgholzer**])
 - ✨ Extend [NOX101] to the minimums, Qiskit, docs and stubs sessions and

@@ -28,6 +28,8 @@ fn edits_only_comment_tokens_and_preserves_suppression_scope() {
         "//// NOLINTNEXTLINE (misc-include-cleaner)\r\n",
         "/// NOLINTNEXTLINE \t(readability-identifier-naming, misc-include-cleaner) reason\r\n",
         "int π = 42; /* NOLINT (clang-analyzer-core.DivideZero) */\r\n",
+        "// NOLINTNEXTLINE(misc-include-cleaner)\r\n",
+        "/// NOLINT(misc-include-cleaner) paired with a later NOLINT\r\n",
         "auto t = \"// NOLINT\"; // NOLINT(*-qualified-auto)\r\n",
     );
     fs::write(&path, source).unwrap();
@@ -38,15 +40,17 @@ fn edits_only_comment_tokens_and_preserves_suppression_scope() {
     );
     let report: serde_json::Value = serde_json::from_str(&before).unwrap();
     let found = report["diagnostics"].as_array().unwrap();
-    assert_eq!(found.len(), 3);
+    assert_eq!(found.len(), 4);
     assert_eq!(found[0]["code"], "CPP103");
     assert_eq!(found[0]["primary"]["line"], 4);
     assert_eq!(found[1]["code"], "CPP102");
     assert_eq!(found[2]["primary"]["column"], 22);
+    assert_eq!(found[3]["code"], "CPP103");
     for _ in 0..2 {
         check(dir.path(), &["--select", "CPP", "--fix", "test.cpp"], 0);
         let expected = source
             .replace("/// NOLINTNEXTLINE \t(", "// NOLINTNEXTLINE(")
+            .replace("/// NOLINT(", "// NOLINT(")
             .replace("/* NOLINT (", "/* NOLINT(");
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     }
