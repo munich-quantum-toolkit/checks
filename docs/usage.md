@@ -99,7 +99,9 @@ handles and views. [MLIR103](rules/MLIR103.md) recommends `moduleOp` for
 either `noxfile.py` or `pyproject.toml` checks both files.
 [NOX102](rules/NOX102.md) checks inline dependencies in `noxfile.py`.
 [NOX103](rules/NOX103.md) fixes the spelling of explicit group references.
-Python is parsed without executing it.
+[NOX104](rules/NOX104.md) compares `mqt-nox` versions in the script and the
+development group. [NOX105](rules/NOX105.md) checks support for custom test
+groups. Python is parsed without executing it.
 
 ### PKG · Python packaging
 

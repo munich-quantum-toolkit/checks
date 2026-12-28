@@ -32,7 +32,7 @@ pub const DEPENDENCY: Rule = Rule {
     explanation: include_str!("../../docs/rules/BIND101.md"),
     default: false,
     fix: Fix::Migration,
-    check: Check::NoxProject(|project, file| dependency(project, file).into_iter().collect()),
+    check: Check::NoxProject(|project, file| Ok(dependency(project, file).into_iter().collect())),
 };
 
 pub const MODULES: Rule = Rule {

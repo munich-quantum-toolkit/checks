@@ -96,6 +96,45 @@ pub(super) fn distribution(requirement: &str) -> &str {
         .unwrap()
 }
 
+pub(super) fn specifier<'a>(requirement: &'a str, package: &str) -> Option<&'a str> {
+    let text = requirement.trim();
+    let name = distribution(text);
+    (canonical(name) == package).then(|| text[name.len()..].trim_start())
+}
+
+/// A single, unconditional requirement bounded to one major.minor line.
+pub(super) struct Pin<'a> {
+    pub line: &'a str,
+    pub spec: &'a str,
+    pub range: std::ops::Range<usize>,
+}
+
+pub(super) fn release_line(spec: &str) -> Option<&str> {
+    static SPEC: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^(~=|==)\s*((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.([0-9]+|\*)$").unwrap()
+    });
+    let caps = SPEC.captures(spec)?;
+    if &caps[1] == "~=" && &caps[3] == "*" {
+        return None;
+    }
+    Some(caps.get(2)?.as_str())
+}
+
+pub(super) fn pin<'a>(values: Option<&'a toml_edit::Array>, package: &str) -> Option<Pin<'a>> {
+    let mut entries = values?
+        .iter()
+        .filter_map(|value| Some((value, specifier(value.as_str()?, package)?)));
+    let (value, spec) = entries.next()?;
+    if entries.next().is_some() {
+        return None;
+    }
+    Some(Pin {
+        line: release_line(spec)?,
+        spec,
+        range: value.span()?,
+    })
+}
+
 pub struct Project<'a> {
     pub(super) doc: Document<&'a str>,
     names: BTreeMap<String, Vec<Key>>,
