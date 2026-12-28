@@ -228,7 +228,7 @@ a release and select individual rule codes to control adoption.
 ### Changed
 
 - ⚡ Reuse source positions for C++, Markdown and stub patterns so large batches
-  of diagnostics avoid repeated full-file scans. ([**@burgholzer**])
+  of diagnostics avoid repeated full-file scans. ([#58]) ([**@burgholzer**])
 - Migration hints name deletions and direct long or multiline edits to `--diff`.
   If skipped inputs prevent a patch, `--strict --diff` now shows all findings.
   ([#44]) ([**@burgholzer**])
@@ -277,6 +277,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#58]: https://github.com/munich-quantum-toolkit/checks/pull/58
 [#57]: https://github.com/munich-quantum-toolkit/checks/pull/57
 [#56]: https://github.com/munich-quantum-toolkit/checks/pull/56
 [#55]: https://github.com/munich-quantum-toolkit/checks/pull/55
