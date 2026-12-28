@@ -338,6 +338,9 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- [QISKIT101] and [QISKIT105] handle trailing spaces and missing final newlines.
+  Both leave includes hidden by line continuations and incomplete branches for
+  manual review. ([#101]) ([**@burgholzer**])
 - Use the declared group name in [NOX108] so [NOX103] can fix a spelling without
   changing the coverage warning. ([#100]) ([**@burgholzer**])
 - Quote filenames with control characters in `--diff` so Git applies each patch
@@ -390,6 +393,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#101]: https://github.com/munich-quantum-toolkit/checks/pull/101
 [#100]: https://github.com/munich-quantum-toolkit/checks/pull/100
 [#99]: https://github.com/munich-quantum-toolkit/checks/pull/99
 [#94]: https://github.com/munich-quantum-toolkit/checks/pull/94

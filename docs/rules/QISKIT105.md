@@ -19,7 +19,7 @@ the Python table first can leave `PyObject` undefined. For the native table,
 ```
 
 The check requires a single pair of angle-bracket includes in the same
-preprocessor branch. A comment between the directives can prevent clang-format
-from sorting them. Review separated includes manually. For adjacent lines,
-`--fix --allow-migration QISKIT105` can move both directives with their trailing
-line comments. Compile the target with its usual extension flags after editing.
+preprocessor branch. For adjacent lines, `--fix --allow-migration QISKIT105` can
+move both directives with their trailing line comments. Review separated
+includes, line continuations and incomplete branches manually. Compile the
+target with its usual extension flags after editing.

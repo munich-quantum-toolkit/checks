@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, CppFile, Fix, Rule, nodes};
+use super::{Check, CppFile, Fix, Rule, cpp::splice, nodes};
 use crate::diagnostic::Finding;
 use tree_sitter::Node;
 
@@ -93,6 +93,31 @@ fn directives<'a>(file: &'a CppFile) -> impl Iterator<Item = (Node<'a>, Node<'a>
         .filter_map(|n| Some((n, n.child_by_field_name("path")?)))
 }
 
+/// Recover an omitted line break or trailing spaces when the include itself parsed cleanly.
+fn directive_text<'a>(node: Node<'_>, source: &'a str) -> Option<&'a str> {
+    let unfinished = std::iter::successors(node.parent(), |n| n.parent()).any(|n| {
+        n.is_error()
+            || n.kind().starts_with("preproc_")
+                && n.children(&mut n.walk()).any(|child| child.is_missing())
+    });
+    let start = node.start_byte() - node.start_position().column;
+    if unfinished || source[..start].lines().next_back().is_some_and(splice) {
+        return None;
+    }
+    if !node.has_error() {
+        return Some(&source[node.byte_range()]);
+    }
+    let tail = source[node.end_byte()..]
+        .split_inclusive('\n')
+        .next()
+        .unwrap_or_default();
+    (tail.trim_ascii().is_empty()
+        && node
+            .children(&mut node.walk())
+            .all(|child| !child.has_error()))
+    .then(|| &source[node.start_byte()..node.end_byte() + tail.len()])
+}
+
 fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
     let mut findings = Vec::new();
     for (directive, path) in directives(file) {
@@ -121,8 +146,8 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
                     None,
                 )
             } else if rule.code == QISKIT.code
-                && !directive.has_error()
                 && matches!(token, "\"qiskit.h\"" | "\"qiskit/funcs_py.h\"")
+                && directive_text(directive, file.source.text).is_some()
             {
                 (
                     "Qiskit C API header uses quotes",
@@ -167,39 +192,43 @@ fn order(file: &CppFile) -> Vec<Finding> {
     // Move whole directives with their trailing line comments. Leave separated
     // includes and comments controlling other tools for manual review.
     let simple = |n: Node| {
-        let line = &source[n.byte_range()];
-        !n.has_error()
-            && line.lines().count() == 1
+        let line = directive_text(n, source)?;
+        (line.lines().count() == 1
+            && !splice(line)
             && !line.contains("/*")
             && !line.contains("NOLINT")
-            && !line.contains("IWYU")
+            && !line.contains("IWYU"))
+        .then_some(line)
     };
-    let swap = first.end_byte() == second.start_byte()
+    let previous = source[..first.start_byte()].lines().next_back();
+    let (primary, related, replacement) = if let (Some(left), Some(right)) =
+        (simple(first), simple(second))
+        && first.start_byte() + left.len() == second.start_byte()
         && first.start_position().column == 0
-        && !source[..first.start_byte()]
-            .lines()
-            .next_back()
-            .is_some_and(|s| s.contains("NOLINTNEXTLINE"))
-        && simple(first)
-        && simple(second);
-    let primary = if swap {
-        first.start_byte()..second.end_byte()
+        && !previous.is_some_and(|s| s.contains("NOLINTNEXTLINE"))
+    {
+        let range = first.start_byte()..second.start_byte() + right.len();
+        let swapped = if right.ends_with('\n') {
+            format!("{right}{left}")
+        } else {
+            let (body, newline) = left.split_at(left.trim_end_matches(['\r', '\n']).len());
+            format!("{right}{newline}{body}")
+        };
+        (range, None, Some(swapped))
     } else {
-        table.byte_range()
+        (
+            table.byte_range(),
+            Some(file.source.span(api.byte_range())),
+            None,
+        )
     };
     vec![Finding {
         code: ORDER.code,
         severity: Default::default(),
         primary: file.source.span(primary),
-        related: (!swap).then(|| file.source.span(api.byte_range())),
+        related,
         message: "Qiskit function table precedes its API declarations".into(),
         help: "Include `<qiskit.h>` before the function table in the same branch".into(),
-        replacement: swap.then(|| {
-            format!(
-                "{}{}",
-                &source[second.byte_range()],
-                &source[first.byte_range()]
-            )
-        }),
+        replacement,
     }]
 }
