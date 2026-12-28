@@ -43,6 +43,7 @@ mod qiskit;
 mod release;
 pub use release::Release;
 mod review;
+mod selectors;
 pub(crate) mod vendor;
 
 use crate::diagnostic::Finding;
@@ -116,6 +117,8 @@ pub const RULES: &[Rule] = &[
     prek::FILTERED,
     prek::order::RUFF,
     prek::uv::LOCK,
+    prek::ty::SELECTOR,
+    prek::ty::FILENAMES,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,

@@ -39,7 +39,7 @@ pub const RUFF: Rule = Rule {
 };
 
 fn fixes(inputs: &Analysis, hook: &Hook) -> Result<bool> {
-    let has = |flags: &[&str]| hook.args.iter().any(|arg| flags.contains(&arg.as_str()));
+    let has = |flags: &[&str]| hook.args().any(|arg| flags.contains(&arg));
     if has(&["--no-fix", "--no-fix-only", "--diff"]) {
         return Ok(false);
     }
@@ -47,8 +47,7 @@ fn fixes(inputs: &Analysis, hook: &Hook) -> Result<bool> {
         return Ok(true);
     }
     if hook
-        .args
-        .iter()
+        .args()
         .any(|a| a == "--isolated" || a.starts_with("--config"))
     {
         return Ok(false);
@@ -114,10 +113,7 @@ fn order(inputs: &Analysis) -> Result<Vec<Finding>> {
             || !["python", "pyi"]
                 .iter()
                 .any(|tag| check.accepts(tag) && format.accepts(tag))
-            || format
-                .args
-                .iter()
-                .any(|arg| matches!(arg.as_str(), "--check" | "--diff"))
+            || format.args().any(|arg| matches!(arg, "--check" | "--diff"))
             || !fixes(inputs, check)?
         {
             continue;
