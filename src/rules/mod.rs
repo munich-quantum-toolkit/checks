@@ -50,6 +50,8 @@ pub const RULES: &[Rule] = &[
     ci::sessions::MISSING,
     ci::filters::FORMAT,
     ci::filters::MISSING,
+    ci::gates::CONDITION,
+    ci::gates::EXCEPTIONS,
     cmake::MINIMUM,
     cmake::VERSION,
     core::REQUIREMENTS,

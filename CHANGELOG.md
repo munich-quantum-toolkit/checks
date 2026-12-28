@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CI108]** · `implicit-success-gate` · Opt-in migration\
+  Let a dedicated aggregate job evaluate failed and skipped dependencies.
+  ([#31]) ([**@burgholzer**])
+- **[CI109]** · `unknown-gate-job` · Diagnostic only\
+  Flag stale exceptions in `alls-green` skip and failure lists. ([#31])
+  ([**@burgholzer**])
 - **[BIND103]** · `stub-output-collision` · Diagnostic only\
   Detect extensions that would write stubs under the same name in one generation
   step. ([#30]) ([**@burgholzer**])
@@ -161,6 +167,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#31]: https://github.com/munich-quantum-toolkit/checks/pull/31
 [#30]: https://github.com/munich-quantum-toolkit/checks/pull/30
 [#29]: https://github.com/munich-quantum-toolkit/checks/pull/29
 [#28]: https://github.com/munich-quantum-toolkit/checks/pull/28
@@ -201,6 +208,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI105]: docs/rules/CI105.md
 [CI106]: docs/rules/CI106.md
 [CI107]: docs/rules/CI107.md
+[CI108]: docs/rules/CI108.md
+[CI109]: docs/rules/CI109.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
 [CORE101]: docs/rules/CORE101.md

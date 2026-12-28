@@ -217,7 +217,7 @@ fn check_conditions(
         let Some(condition) = &caller.condition else {
             continue;
         };
-        for caps in CONTAINS.captures_iter(&condition.value) {
+        for caps in CONTAINS.captures_iter(condition.value.as_str().unwrap_or_default()) {
             let (expr, [producer, name]) = caps.extract();
             let Some((_, call)) = wf
                 .jobs
