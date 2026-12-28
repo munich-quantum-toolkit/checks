@@ -17,6 +17,7 @@
 
 pub(super) mod install;
 pub(super) mod minimum;
+pub(super) mod readme;
 
 use super::{Check, Fix, Project, Rule, package};
 use crate::diagnostic::{Finding, Source, Span};

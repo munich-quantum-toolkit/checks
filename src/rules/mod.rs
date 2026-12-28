@@ -117,6 +117,7 @@ pub const RULES: &[Rule] = &[
     docs::install::MISSING,
     docs::minimum::PYTHON,
     docs::BADGE,
+    docs::readme::RULE,
     lint::RUFF,
     lint::TY,
     mlir::VERIFY,

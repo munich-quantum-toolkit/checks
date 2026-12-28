@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[DOC107]** · `relative-package-readme-link` · Opt-in migration\
+  Check links and images in package READMEs and offer absolute GitHub URLs for
+  relative paths that would resolve against PyPI. ([#115]) ([**@burgholzer**])
 - **[DOC106]** · `readthedocs-badge-project` · Opt-in migration\
   Use the Read the Docs project slug in a linked Shields badge. ([#114])
   ([**@burgholzer**])
@@ -443,6 +446,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#115]: https://github.com/munich-quantum-toolkit/checks/pull/115
 [#114]: https://github.com/munich-quantum-toolkit/checks/pull/114
 [#113]: https://github.com/munich-quantum-toolkit/checks/pull/113
 [#112]: https://github.com/munich-quantum-toolkit/checks/pull/112
@@ -610,6 +614,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [DOC104]: docs/rules/DOC104.md
 [DOC105]: docs/rules/DOC105.md
 [DOC106]: docs/rules/DOC106.md
+[DOC107]: docs/rules/DOC107.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md
