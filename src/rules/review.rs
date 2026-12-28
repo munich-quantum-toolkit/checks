@@ -47,9 +47,10 @@ pub const RENOVATE: Rule = Rule {
     explanation: include_str!("../../docs/rules/REV101.md"),
     default: false,
     fix: Fix::None,
-    check: Check::Review {
+    check: Check::Configured {
+        primary: PATH,
         configs: RENOVATE_CONFIGS,
-        run: |project, inputs| check(project, inputs, &RENOVATE),
+        run: |inputs| check(inputs.project()?, inputs, &RENOVATE),
     },
 };
 
@@ -59,9 +60,10 @@ pub const TYPOS: Rule = Rule {
     explanation: include_str!("../../docs/rules/REV102.md"),
     default: false,
     fix: Fix::None,
-    check: Check::Review {
+    check: Check::Configured {
+        primary: PATH,
         configs: &HOOK_CONFIGS,
-        run: |project, inputs| check(project, inputs, &TYPOS),
+        run: |inputs| check(inputs.project()?, inputs, &TYPOS),
     },
 };
 

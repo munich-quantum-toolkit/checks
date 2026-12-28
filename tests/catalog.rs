@@ -101,7 +101,12 @@ fn rule_pages_match_the_executable() {
         let found = result["diagnostics"].as_array().unwrap();
         assert_eq!(found.len(), 1, "{code}: {result}");
         assert_eq!(found[0]["code"], code);
-        assert_eq!(found[0]["primary"]["path"], path);
+        // A manual correction can change the related declaration in another file.
+        if rule.fix == Fix::None && found[0]["primary"]["path"] != path {
+            assert_eq!(found[0]["related"]["path"], path, "{code}");
+        } else {
+            assert_eq!(found[0]["primary"]["path"], path, "{code}");
+        }
         assert_eq!(found[0]["replacement"].is_null(), rule.fix == Fix::None);
         let file = dir.path().join(path);
         if rule.fix == Fix::None {
