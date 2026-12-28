@@ -86,12 +86,14 @@ pub const VERIFY: Rule = Rule {
         applies: |_, source| {
             static PAIR: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(concat!(
+                    // The preceding initializer must end in a context address or getter.
+                    r"(?:&\w+|\.get\(\))[\s\\]*\)[\s\\]*;[\s\\]*",
                     r"ASSERT_TRUE\s*\(\s*\w+\s*\)\s*;\s*",
                     r"(?:ASSERT|EXPECT)_TRUE\s*\([\w:(\s]*\bverify\s*\(",
                 ))
                 .unwrap()
             });
-            source.contains("parseSourceString") && PAIR.is_match(source)
+            source.contains("parseSourceString<") && PAIR.is_match(source)
         },
         run: |file| {
             nodes(&file.tree)

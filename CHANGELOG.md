@@ -239,6 +239,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Skip parsing C++ files for [MLIR101] when the assertion follows a builder
+  or conversion without a parser context. ([#64]) ([**@burgholzer**])
 - ⚡ Build each batch of edits in source order. When a recheck blocks an edit,
   the error identifies the affected rule and location. ([#60])
   ([**@burgholzer**])
@@ -295,6 +297,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#64]: https://github.com/munich-quantum-toolkit/checks/pull/64
 [#63]: https://github.com/munich-quantum-toolkit/checks/pull/63
 [#62]: https://github.com/munich-quantum-toolkit/checks/pull/62
 [#61]: https://github.com/munich-quantum-toolkit/checks/pull/61
