@@ -432,6 +432,38 @@ test-groups = []
 }
 
 #[test]
+fn wheel_install_groups_must_belong_to_this_checkout() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source=r#"[dependency-groups]
+test-base = []
+[tool.cibuildwheel]
+before-build = 'uv pip install --project "{package}" --group="TEST_BASE" --group missing' # TEST_BASE
+before-test = "uv pip install --group other --project nested"
+[tool.cibuildwheel.windows]
+before-build = "uv pip install --group=other && echo done"
+before-test = ["cd other", "uv pip install --group other"]
+[[tool.cibuildwheel.overrides]]
+select="*-linux*"
+before-build = "uv pip install --group $GROUP"
+before-test = "uv pip install --only-binary cryptography --group TEST.BASE"
+"#.replace('\n',"\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = ["--select", "PKG101,PKG102", "--json", "--fix"];
+    let result = check(dir.path(), &args, 1);
+    let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let issues = parsed["diagnostics"].as_array().unwrap();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(issues[0]["code"], "PKG101");
+    assert!(issues[0]["message"].as_str().unwrap().contains("`missing`"));
+    let expected = source
+        .replace("\"TEST_BASE\"", "\"test-base\"")
+        .replace("TEST.BASE", "test-base");
+    assert_eq!(fs::read_to_string(path).unwrap(), expected);
+    assert!(check(dir.path(), &["--select", "PKG102", "--diff"], 0).is_empty());
+}
+
+#[test]
 fn group_cycles_resolve_aliases_but_allow_repeated_includes_and_diamonds() {
     let dir = tempfile::tempdir().unwrap();
     let source = r#"[dependency-groups]

@@ -264,6 +264,14 @@ impl Rule {
     }
 }
 
+/// Keep the original argument bytes for source edits.
+fn unquote(raw: &str) -> Option<&str> {
+    match raw.chars().next()? {
+        q @ ('\'' | '"') => raw.strip_prefix(q)?.strip_suffix(q),
+        _ => Some(raw),
+    }
+}
+
 fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = tree_sitter::Node<'_>> {
     let mut cursor = tree.walk();
     let mut done = false;

@@ -5,6 +5,10 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `PKG102` enabled, `--fix` now aligns literal `uv pip install --group`
+arguments in cibuildwheel setup commands with `[dependency-groups]` spelling.
+Preview changes with `--diff` or ignore `PKG102` to opt out. ([**@burgholzer**])
+
 With `ALL` or `DOC`, `--fix` quotes extras in simple Markdown installation
 commands. Ignore `DOC103` to opt out. Editing `pyproject.toml` also rechecks
 documented extras in the README and Markdown guides. ([#61]) ([**@burgholzer**])
