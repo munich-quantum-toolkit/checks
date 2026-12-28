@@ -46,6 +46,8 @@ pub const RULES: &[Rule] = &[
     ci::STUBS,
     ci::sessions::FORMAT,
     ci::sessions::MISSING,
+    ci::filters::FORMAT,
+    ci::filters::MISSING,
     cmake::MINIMUM,
     cmake::VERSION,
     core::REQUIREMENTS,

@@ -40,6 +40,10 @@ regeneration have a `stubs` session. Passing a hook configuration or
 [CI105](rules/CI105.md) checks their names against `noxfile.py`, including the
 defaults in MQT Workflows.
 
+[CI106](rules/CI106.md) validates change detection inputs and fixes the case of
+built-in names. [CI107](rules/CI107.md) follows job conditions back to the
+additional filters they consume.
+
 ### CMAKE · Native dependencies
 
 [CMAKE101](rules/CMAKE101.md) checks that the default fetch in

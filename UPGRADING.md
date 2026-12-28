@@ -5,6 +5,11 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `CI`, `--fix` corrects the case of unambiguous built-in names in
+`extend-default-filters`. Ignore `CI106` to opt out. Workflows containing YAML
+anchors require manual edits for `CI106` and the `CI104` migration. ([#29])
+([**@burgholzer**])
+
 `BIND` checks `noxfile.py` even if you ignore `NOX`. With `ALL` or `BIND`,
 `--fix` wraps a literal module name in a list when calling `mqt.nox.stubs`.
 Ignore `BIND102` to opt out. The separate `BIND101` build dependency change
@@ -67,6 +72,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#29]: https://github.com/munich-quantum-toolkit/checks/pull/29
 [#19]: https://github.com/munich-quantum-toolkit/checks/pull/19
 [#16]: https://github.com/munich-quantum-toolkit/checks/pull/16
 [#14]: https://github.com/munich-quantum-toolkit/checks/pull/14

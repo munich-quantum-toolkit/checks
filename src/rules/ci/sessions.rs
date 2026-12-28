@@ -173,7 +173,7 @@ fn check(
                         related: None,
                         message,
                         help: r#"Use a nonempty array such as '["tests"]' with no blank names or flags"#.into(),
-                        replacement: wrap(source, range.clone(), text),
+                        replacement: if workflow.has_anchors { None } else { wrap(source, range.clone(), text) },
                     });
                     break;
                 } else if single_name(text) {
