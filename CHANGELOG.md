@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[PREK103]** · `ruff-hook-order` · Opt-in migration\
   Run Ruff fixes before formatting by exchanging reversed prek priorities.
-  ([**@burgholzer**])
+  ([#57]) ([**@burgholzer**])
 - **[PREK101]** · `missing-stub-hook` · Diagnostic only\
   Check that the hooks called by `mqt.nox.stubs` exist. ([#56])
   ([**@burgholzer**])
@@ -275,6 +275,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#57]: https://github.com/munich-quantum-toolkit/checks/pull/57
 [#56]: https://github.com/munich-quantum-toolkit/checks/pull/56
 [#55]: https://github.com/munich-quantum-toolkit/checks/pull/55
 [#54]: https://github.com/munich-quantum-toolkit/checks/pull/54
