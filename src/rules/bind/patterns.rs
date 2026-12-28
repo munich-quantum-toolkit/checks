@@ -17,7 +17,7 @@
 
 use super::{STUBS, arguments, literal, option};
 use crate::{
-    diagnostic::{Finding, Span},
+    diagnostic::{Finding, Source},
     relative,
     rules::{Check, Fix, NoxFile, Rule},
 };
@@ -85,6 +85,7 @@ fn shadowed(file: &NoxFile, path: &str, source: &str) -> Vec<Finding> {
         }
         offset += line.len();
     }
+    let locations = Source::new(path, source);
     let mut first = BTreeMap::new();
     let mut findings = Vec::new();
     for (i, &(start, query)) in headers.iter().enumerate() {
@@ -103,8 +104,8 @@ fn shadowed(file: &NoxFile, path: &str, source: &str) -> Vec<Finding> {
         };
         findings.push(Finding {
             code: SHADOWED.code,
-            primary: Span::new(path, source, range),
-            related: Some(Span::new(path, source, earlier..earlier + query.len())),
+            primary: locations.span(range),
+            related: Some(locations.span(earlier..earlier + query.len())),
             message: "An earlier identical nanobind pattern always wins".into(),
             help: "Keep the intended replacement in the first block".into(),
             severity: Default::default(),

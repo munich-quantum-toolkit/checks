@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule, nodes};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::Finding;
 
 pub const PARENT: Rule = Rule {
     code: "CPP104",
@@ -85,7 +85,7 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
         let Some(path) = directive.child_by_field_name("path") else {
             continue;
         };
-        let token = &file.source[path.byte_range()];
+        let token = &file.source.text[path.byte_range()];
         // A Windows path such as ..\utils.h can look like an invalid C++ escape.
         let header = match path.kind() {
             "string_literal" => token.strip_prefix('"').and_then(|s| s.strip_suffix('"')),
@@ -124,7 +124,7 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
         findings.push(Finding {
             code: rule.code,
             severity: Default::default(),
-            primary: Span::new(file.path, file.source, path.byte_range()),
+            primary: file.source.span(path.byte_range()),
             related: None,
             message: message.into(),
             help: help.into(),

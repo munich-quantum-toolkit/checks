@@ -227,6 +227,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Reuse source positions for C++, Markdown and stub patterns so large batches
+  of diagnostics avoid repeated full-file scans. ([**@burgholzer**])
 - Migration hints name deletions and direct long or multiline edits to `--diff`.
   If skipped inputs prevent a patch, `--strict --diff` now shows all findings.
   ([#44]) ([**@burgholzer**])

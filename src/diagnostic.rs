@@ -17,7 +17,7 @@
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::ops::Range;
+use std::{cell::OnceCell, ops::Range};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -38,14 +38,64 @@ pub struct Span {
     pub column: usize,
 }
 
+fn advance((line, column): (usize, usize), text: &str) -> (usize, usize) {
+    match text.rsplit_once('\n') {
+        None => (line, column + text.chars().count()),
+        Some((_, tail)) => (
+            line + text.bytes().filter(|b| *b == b'\n').count(),
+            1 + tail.chars().count(),
+        ),
+    }
+}
+
 impl Span {
     pub fn new(path: &str, source: &str, bytes: Range<usize>) -> Self {
-        let before = &source[..bytes.start];
+        let (line, column) = advance((1, 1), &source[..bytes.start]);
         Self {
             path: path.into(),
             bytes,
-            line: 1 + before.bytes().filter(|b| *b == b'\n').count(),
-            column: 1 + before.rsplit('\n').next().unwrap().chars().count(),
+            line,
+            column,
+        }
+    }
+}
+
+/// Index byte blocks so long lines also have bounded Unicode column lookups.
+pub(crate) struct Source<'a> {
+    path: &'a str,
+    pub text: &'a str,
+    positions: OnceCell<Vec<(usize, usize)>>,
+}
+
+impl<'a> Source<'a> {
+    pub fn new(path: &'a str, text: &'a str) -> Self {
+        Self {
+            path,
+            text,
+            positions: OnceCell::new(),
+        }
+    }
+
+    pub fn span(&self, bytes: Range<usize>) -> Span {
+        const BLOCK: usize = 1024;
+        if bytes.start < BLOCK {
+            return Span::new(self.path, self.text, bytes);
+        }
+        let start = |i| self.text.floor_char_boundary(i * BLOCK);
+        let positions = self.positions.get_or_init(|| {
+            let mut out = vec![(1, 1)];
+            for i in 1..=self.text.len() / BLOCK {
+                out.push(advance(out[i - 1], &self.text[start(i - 1)..start(i)]));
+            }
+            out
+        });
+        let i = bytes.start / BLOCK;
+        let (line, column) = advance(positions[i], &self.text[start(i)..bytes.start]);
+        Span {
+            path: self.path.into(),
+            bytes,
+            line,
+            column,
         }
     }
 }
@@ -71,4 +121,28 @@ pub struct Report {
     pub diagnostics: Vec<Finding>,
     pub skipped: Vec<String>,
     pub changed: Vec<String>,
+}
+
+#[test]
+fn indexed_locations_match_unicode_scalars_across_blocks() {
+    // Split a multibyte character and a CRLF pair at different block boundaries.
+    let text = format!(
+        "{}🔍{}\r\n{}",
+        "a".repeat(1023),
+        "π".repeat(510),
+        "α🦀\n\rβ".repeat(256)
+    );
+    let source = Source::new("source", &text);
+    let mut line = 1;
+    let mut column = 1;
+    for (i, ch) in text.char_indices().chain([(text.len(), '\0')]) {
+        let span = source.span(i..i);
+        assert_eq!((span.line, span.column), (line, column), "byte {i}");
+        if ch == '\n' {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+    }
 }
