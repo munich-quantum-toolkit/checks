@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PKG109]** · `misplaced-coverage-options` · Opt-in migration\
+  Detect ignored Coverage.py options and move them into the right run or report
+  table. ([#117]) ([**@burgholzer**])
 - **[DOC107]** · `relative-package-readme-link` · Opt-in migration\
   Check links and images in package READMEs and offer absolute GitHub URLs for
   relative paths that would resolve against PyPI. ([#115]) ([**@burgholzer**])
@@ -449,6 +452,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#117]: https://github.com/munich-quantum-toolkit/checks/pull/117
 [#116]: https://github.com/munich-quantum-toolkit/checks/pull/116
 [#115]: https://github.com/munich-quantum-toolkit/checks/pull/115
 [#114]: https://github.com/munich-quantum-toolkit/checks/pull/114
@@ -612,6 +616,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG106]: docs/rules/PKG106.md
 [PKG107]: docs/rules/PKG107.md
 [PKG108]: docs/rules/PKG108.md
+[PKG109]: docs/rules/PKG109.md
 [DOC101]: docs/rules/DOC101.md
 [DOC102]: docs/rules/DOC102.md
 [DOC103]: docs/rules/DOC103.md
