@@ -87,13 +87,18 @@ impl Tree {
     pub(super) fn scan(
         settings: &Settings,
         requested: &BTreeSet<String>,
-        project: bool,
+        selected: impl Fn(&str) -> bool,
         patterns: bool,
         layout: bool,
     ) -> Result<Self> {
+        let project = selected("pyproject.toml");
         let wants = |test: fn(&Check) -> bool| settings.rules.iter().any(|r| test(&r.check));
         let markdown = wants(|c| matches!(c, Check::Markdown(_)));
-        let docs = wants(|c| matches!(c, Check::ProjectDocs(_)));
+        let docs = wants(|c| matches!(c, Check::ProjectDocs { .. }));
+        let all_docs = settings.rules.iter().any(|r| {
+            matches!(r.check,
+            Check::ProjectDocs {metadata,..} if selected(metadata))
+        });
         let rst = wants(|c| matches!(c, Check::RstPolicy(_)));
         let cpp = wants(|c| matches!(c, Check::Cpp { .. }));
         let patterns = patterns
@@ -111,14 +116,14 @@ impl Tree {
                 Some("md") if docs || markdown => {
                     let name = relative(path)?;
                     if docs
-                        && (project || selected)
-                        && (name == "README.md"
+                        && (all_docs || selected)
+                        && (matches!(name.as_str(), "README.md" | "AGENTS.md")
                             || name.starts_with("docs/")
                             || name.starts_with("doc/"))
                     {
                         tree.docs.insert(name.clone());
                     }
-                    if markdown && selected {
+                    if selected {
                         tree.markdown.insert(name);
                     }
                 }
@@ -149,10 +154,10 @@ impl Tree {
         }
         let all = dirs.iter().any(|p| p.as_os_str().is_empty());
         let mut scan = dirs.clone();
-        if project && (rst || docs) {
+        if (project && rst) || all_docs {
             scan.extend([PathBuf::from("docs"), PathBuf::from("doc")]);
-            if docs {
-                scan.push(PathBuf::from("README.md"));
+            if all_docs {
+                scan.extend([PathBuf::from("README.md"), PathBuf::from("AGENTS.md")]);
             }
         }
         if patterns {

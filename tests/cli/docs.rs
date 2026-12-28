@@ -176,3 +176,64 @@ pip install mqt-demo[example]
     .unwrap();
     check(root, &["--select", "DOC103,DOC104", "--strict"], 0);
 }
+
+#[test]
+fn documented_commands_follow_only_their_own_metadata_and_stage() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let presets = "CMakePresets.json";
+    let project = "pyproject.toml";
+    let instructions = root.join("AGENTS.md");
+    let config = r#"{
+        "configurePresets":[{"name":"release"}],
+        "buildPresets":[{"name":"release","hidden":true}],
+        "testPresets":[{"name":"test"},{"name":"TEST"}]
+    }"#;
+    let text = r#"Install `uv add "demo[old]"`.
+
+```sh
+$ cmake --preset='Release'
+cmake --build --preset release
+ctest --preset Test
+ctest --preset "$preset"
+cmake --preset other -S nested
+wrapper cmake --preset other
+```
+
+```text
+cmake --preset other
+```
+"#
+    .replace('\n', "\r\n");
+    fs::write(root.join(presets), config).unwrap();
+    fs::write(root.join(project), "[project]\nname='demo'").unwrap();
+    fs::write(&instructions, &text).unwrap();
+    for (input, total) in [
+        (project, 1),
+        (presets, 3),
+        ("AGENTS.md", 4),
+        ("mqt-checks.toml", 4),
+    ] {
+        let out = check(root, &["--json", "--select", "DOC104,CMAKE103", input], 1);
+        let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(report["diagnostics"].as_array().unwrap().len(), total);
+    }
+    check(
+        root,
+        &[
+            "--select",
+            "CMAKE103",
+            "--fix",
+            "--allow-migration",
+            "CMAKE103",
+            presets,
+        ],
+        1,
+    );
+    assert_eq!(
+        fs::read_to_string(&instructions).unwrap(),
+        text.replace("'Release'", "'release'")
+    );
+    fs::write(root.join(presets), r#"{"include":["other.json"]}"#).unwrap();
+    check(root, &["--select", "CMAKE103"], 0);
+}

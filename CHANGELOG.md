@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CMAKE103]** · `unknown-documented-preset` · Opt-in migration\
+  Check documented configure, build and test commands and repair unambiguous
+  preset spelling on request. ([**@burgholzer**])
 - **[CI110]** · `missing-cmake-preset` · Opt-in migration\
   Check MQT C++ workflow presets for every required stage and correct
   unambiguous case differences on request. ([#65]) ([**@burgholzer**])
@@ -242,6 +245,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [DOC104] also checks installation examples in the root `AGENTS.md` against the
+  project's optional dependencies. ([**@burgholzer**])
 - ⚡ Skip parsing C++ files for [MLIR101] when the assertion follows a builder
   or conversion without a parser context. ([#64]) ([**@burgholzer**])
 - ⚡ Build each batch of edits in source order. When a recheck blocks an edit,
@@ -381,6 +386,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI110]: docs/rules/CI110.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
+[CMAKE103]: docs/rules/CMAKE103.md
 [CORE101]: docs/rules/CORE101.md
 [CORE102]: docs/rules/CORE102.md
 [CORE103]: docs/rules/CORE103.md

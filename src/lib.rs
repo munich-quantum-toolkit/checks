@@ -85,8 +85,9 @@ impl Plan {
         let requested: BTreeSet<_> = paths.iter().map(|p| relative(p)).collect::<Result<_>>()?;
         let root = requested.contains("") || requested.contains("mqt-checks.toml");
         rules::vendor::plan(settings, &requested, root, &mut tasks)?;
-        let project = root || requested.contains("pyproject.toml");
-        let cmake = root || requested.contains("cmake") || requested.contains(DEPENDENCIES);
+        let selected = |path: &str| root || requested.contains(path);
+        let project = selected("pyproject.toml");
+        let cmake = selected("cmake") || selected(DEPENDENCIES);
         let mut releases = BTreeSet::new();
         if settings
             .rules
@@ -138,13 +139,13 @@ impl Plan {
                     && (path.extension().is_some_and(|ext| ext == extension) || path.is_dir())
             })
         };
-        let script = root || requested.contains("noxfile.py");
+        let script = selected("noxfile.py");
         let patterns = script || in_tree("bindings", "txt");
         let layout = in_tree("python", "pyi");
         let tree = Tree::scan(
             settings,
             &requested,
-            project,
+            selected,
             patterns,
             project || script || layout,
         )?;
@@ -155,8 +156,7 @@ impl Plan {
                 Check::Workflow { configs, .. } if scan_all(configs) => &discovered,
                 Check::Workflow { .. } => &workflows,
                 Check::Markdown(_) => &tree.markdown,
-                Check::ProjectDocs(_) => {
-                    let metadata = "pyproject.toml";
+                Check::ProjectDocs { metadata, .. } => {
                     if !settings.allows(rule, metadata) || !Path::new(metadata).try_exists()? {
                         continue;
                     }
@@ -299,13 +299,19 @@ impl Plan {
             };
             let mut active = false;
             for path in paths {
+                if let Check::ProjectDocs { metadata, .. } = rule.check
+                    && !selected(metadata)
+                    && !tree.markdown.contains(path)
+                {
+                    continue;
+                }
                 if settings.allows(rule, path) {
                     tasks.entry(path.clone()).or_default().push(rule);
                     active = true;
                 }
             }
-            if active && matches!(rule.check, Check::ProjectDocs(_)) {
-                tasks.entry("pyproject.toml".into()).or_default();
+            if active && let Check::ProjectDocs { metadata, .. } = rule.check {
+                tasks.entry(metadata.into()).or_default();
             }
             if active
                 && let Check::Workflow { configs, .. } = rule.check
@@ -415,7 +421,7 @@ impl Plan {
                         check(dependencies.as_ref().unwrap(), inputs.project()?)
                     }
                     Check::Markdown(check) => check(path, source),
-                    Check::ProjectDocs(check) => check(path, source, inputs.project()?),
+                    Check::ProjectDocs { run, .. } => run(path, source, &inputs)?,
                     Check::Release(check) => {
                         check(release.get_or_insert_with(|| Release::parse(path, source)))
                     }

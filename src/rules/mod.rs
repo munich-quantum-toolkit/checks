@@ -36,6 +36,7 @@ pub use nox::NoxFile;
 mod package;
 pub use package::Project;
 mod prek;
+mod presets;
 mod qdmi;
 mod qiskit;
 mod release;
@@ -67,6 +68,7 @@ pub const RULES: &[Rule] = &[
     ci::presets::MISSING,
     cmake::MINIMUM,
     cmake::VERSION,
+    presets::DOCUMENTED,
     core::REQUIREMENTS,
     core::EXCLUSION,
     cmake::CORE,
@@ -167,6 +169,7 @@ pub struct Analysis<'a> {
     project: std::cell::OnceCell<Project<'a>>,
     nox: std::cell::OnceCell<NoxFile<'a>>,
     hooks: std::cell::OnceCell<prek::Hooks>,
+    presets: std::cell::OnceCell<presets::Presets>,
 }
 
 impl<'a> Analysis<'a> {
@@ -176,6 +179,7 @@ impl<'a> Analysis<'a> {
             project: Default::default(),
             nox: Default::default(),
             hooks: Default::default(),
+            presets: Default::default(),
         }
     }
 
@@ -231,7 +235,10 @@ pub enum Check {
     CmakeProject(fn(&Dependencies, &Project) -> Vec<Finding>),
     Release(fn(&Release) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
-    ProjectDocs(fn(&str, &str, &Project) -> Vec<Finding>),
+    ProjectDocs {
+        metadata: &'static str,
+        run: fn(&str, &str, &Analysis) -> Result<Vec<Finding>>,
+    },
     RstPolicy(fn(&Project, &str) -> Vec<Finding>),
     Tool {
         configs: &'static [&'static str],
