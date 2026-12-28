@@ -357,3 +357,65 @@ fn badges_follow_the_linked_project_even_when_copied_from_another_repo() {
             .replace("/other/", "/demo-device/")
     );
 }
+
+#[test]
+fn package_readme_links_resolve_outside_the_repository() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("README.md");
+    let source = r#"π [upgrade](./UPGRADING.md#400) ![alt [x](a.md)](figure.png)
+<a title="href='bogus'" href="LICENSE">License</a>
+
+<picture>
+<!-- <img src="draft.jpg"> -->
+<img width="300"
+     src='media/main.png'>
+</picture>
+
+[here](#local) [ok](https://example.org) `[x](doc.md)`
+"#
+    .replace("\n", "\r\n");
+    fs::write(&path, &source).unwrap();
+    let project = root.join("pyproject.toml");
+    let meta = "[project]\nreadme = { file = 'README.md', content-type = 'text/markdown' }\n";
+    fs::write(&project, meta).unwrap();
+    let fix = |file| {
+        [
+            "--select",
+            "DOC107",
+            "--fix",
+            "--allow-migration",
+            "DOC107",
+            file,
+        ]
+    };
+    let report = check_json(root, &fix("pyproject.toml"), 1);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    let home = "https://github.com/acme/demo";
+    fs::write(
+        &project,
+        format!("{meta}[project.urls]\nHomepage='{home}'\n"),
+    )
+    .unwrap();
+    check(root, &fix("README.md"), 0);
+    let raw = "https://raw.githubusercontent.com/acme/demo/main";
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source
+            .replace("./UPGRADING.md", &format!("{home}/blob/main/UPGRADING.md"))
+            .replace("figure.png", &format!("{raw}/figure.png"))
+            .replace("LICENSE", &format!("{home}/blob/main/LICENSE"))
+            .replace("media/main.png", &format!("{raw}/media/main.png"))
+    );
+    fs::write(
+        &path,
+        "[preview](../file.md) [local][id]\n\n[id]: docs/file.md\n",
+    )
+    .unwrap();
+    let report = check_json(root, &fix("README.md"), 1);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
+    assert!(report["changed"].as_array().unwrap().is_empty());
+    fs::write(&project, "[project]\nreadme = 'OTHER.md'\n").unwrap();
+    check(root, &["--select", "DOC107"], 0);
+}
