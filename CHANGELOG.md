@@ -336,6 +336,9 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- [MLIR102] and [MLIR103] respect local and class aliases that hide MLIR
+  handles, including in out-of-line methods. Both checks reuse name lookup
+  results within each scope. ([#91]) ([**@burgholzer**])
 - Passing `mqt-checks.toml` to the hook now rechecks all selected files.
   Workflow and Nox checks respect exclusions on supporting inputs. JSON reports
   omit a missing `pyproject.toml`. ([#90]) ([**@burgholzer**])
@@ -374,6 +377,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#91]: https://github.com/munich-quantum-toolkit/checks/pull/91
 [#90]: https://github.com/munich-quantum-toolkit/checks/pull/90
 [#88]: https://github.com/munich-quantum-toolkit/checks/pull/88
 [#86]: https://github.com/munich-quantum-toolkit/checks/pull/86

@@ -18,7 +18,10 @@
 use super::{Check, CppFile, Fix, Rule, nodes};
 use crate::diagnostic::{Finding, Severity};
 use regex::Regex;
-use std::sync::LazyLock;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+};
 use tree_sitter::Node;
 
 const HANDLES: &[&str] = &[
@@ -52,11 +55,12 @@ pub const CONST: Rule = Rule {
             source.contains("mlir") && source.contains("const") && CANDIDATE.is_match(source)
         },
         run: |file| {
+            let mut scopes = Scopes::default();
             nodes(&file.tree)
                 .filter(|n| {
                     n.kind() == "type_qualifier" && &file.source.text[n.byte_range()] == "const"
                 })
-                .filter_map(|qualifier| qualifier_finding(file, qualifier))
+                .filter_map(|qualifier| qualifier_finding(file, qualifier, &mut scopes))
                 .collect()
         },
     },
@@ -88,32 +92,101 @@ pub const MODULE: Rule = Rule {
                 .unwrap()
             });
             let indirect = INDIRECT.is_match(file.source.text);
+            let mut scopes = Scopes::default();
             nodes(&file.tree)
                 .filter(|n| {
                     n.kind() == "identifier" && &file.source.text[n.byte_range()] == "module"
                 })
-                .filter_map(|name| module_finding(file, name, indirect))
+                .filter_map(|name| module_finding(file, name, indirect, &mut scopes))
                 .collect()
         },
     },
 };
 
-fn imported(file: &CppFile, mut node: Node, name: &str) -> bool {
-    let text = |n: Node| &file.source.text[n.byte_range()];
-    let imports = |n: Node| {
-        if n.kind() != "using_declaration" {
-            return false;
+#[derive(Default)]
+struct Visibility {
+    declaration: Option<(usize, bool)>,
+    namespace: Option<usize>,
+}
+
+#[derive(Default)]
+struct Scopes<'a> {
+    local: HashMap<(usize, &'a str), Visibility>,
+    members: Option<HashSet<(&'a str, &'a str)>>,
+}
+
+fn type_name(node: Node) -> Option<Node> {
+    match node.kind() {
+        "field_declaration" => type_name(node.child_by_field_name("type")?),
+        "template_declaration" => node.named_children(&mut node.walk()).find_map(type_name),
+        "alias_declaration" | "struct_specifier" | "class_specifier" | "enum_specifier" => {
+            node.child_by_field_name("name")
         }
-        let Some(statement) = text(n)
+        "type_definition" => node.child_by_field_name("declarator"),
+        "using_declaration" => node.named_child(0)?.child_by_field_name("name"),
+        _ => None,
+    }
+}
+
+fn visibility(source: &str, scope: Node, name: &str) -> Visibility {
+    let target = |n: Node| {
+        if n.kind() != "using_declaration" {
+            return "";
+        }
+        source[n.byte_range()]
             .strip_prefix("using")
             .and_then(|s| s.strip_suffix(';'))
-        else {
-            return false;
-        };
-        let target = statement.trim().trim_start_matches("::");
-        matches!(target, "namespace mlir" | "namespace ::mlir")
-            || target.strip_prefix("mlir::") == Some(name)
+            .unwrap_or("")
+            .trim()
+            .trim_start_matches("::")
     };
+    let namespace = |t: &str| matches!(t, "namespace mlir" | "namespace ::mlir");
+    let direct = |t: &str| t.strip_prefix("mlir::") == Some(name);
+    let mut visible = Visibility::default();
+    for child in scope.named_children(&mut scope.walk()) {
+        let using = target(child);
+        let is_mlir = direct(using);
+        if is_mlir || type_name(child).is_some_and(|n| &source[n.byte_range()] == name) {
+            visible.declaration = Some((child.end_byte(), is_mlir));
+            break;
+        }
+        // An unnamed namespace implicitly imports its members into the enclosing scope.
+        if namespace(using)
+            || (child.kind() == "namespace_definition"
+                && child.child_by_field_name("name").is_none()
+                && child.child_by_field_name("body").is_some_and(|body| {
+                    body.named_children(&mut body.walk())
+                        .map(target)
+                        .any(|s| namespace(s) || direct(s))
+                }))
+        {
+            visible.namespace.get_or_insert(child.end_byte());
+        }
+    }
+    visible
+}
+
+fn member_types<'a>(file: &CppFile<'a>) -> HashSet<(&'a str, &'a str)> {
+    let text = |n: Node| &file.source.text[n.byte_range()];
+    nodes(&file.tree)
+        .filter_map(|n| {
+            let ty = type_name(n)?;
+            let body = n
+                .parent()
+                .filter(|p| p.kind() == "field_declaration_list")?;
+            Some((text(body.parent()?.child_by_field_name("name")?), text(ty)))
+        })
+        .collect()
+}
+
+fn imported<'a>(
+    file: &CppFile<'a>,
+    mut node: Node,
+    name: &'a str,
+    scopes: &mut Scopes<'a>,
+) -> bool {
+    let text = |n: Node| &file.source.text[n.byte_range()];
+    let mut via_namespace = false;
     while let Some(parent) = node.parent() {
         if parent.kind() == "namespace_definition"
             && let Some(id) = parent.child_by_field_name("name")
@@ -129,42 +202,55 @@ fn imported(file: &CppFile, mut node: Node, name: &str) -> bool {
         {
             return false;
         }
-        if matches!(
-            parent.kind(),
-            "translation_unit" | "declaration_list" | "compound_statement"
-        ) {
-            while let Some(prev) = node.prev_named_sibling() {
-                node = prev;
-                let id = match prev.kind() {
-                    "alias_declaration" | "struct_specifier" | "class_specifier"
-                    | "enum_specifier" => prev.child_by_field_name("name"),
-                    "type_definition" => prev.child_by_field_name("declarator"),
-                    "using_declaration" if !imports(prev) => prev
-                        .named_child(0)
-                        .and_then(|id| id.child_by_field_name("name")),
-                    _ => None,
-                };
-                if id.is_some_and(|id| text(id) == name) {
-                    return false;
-                }
-                // An unnamed namespace implicitly imports its members into the enclosing scope.
-                if imports(prev)
-                    || (prev.kind() == "namespace_definition"
-                        && prev.child_by_field_name("name").is_none()
-                        && prev
-                            .child_by_field_name("body")
-                            .is_some_and(|body| body.named_children(&mut body.walk()).any(imports)))
-                {
-                    return true;
-                }
+        if parent.kind() == "function_definition"
+            && let Some(qualified) =
+                std::iter::successors(parent.child_by_field_name("declarator"), |n| {
+                    n.child_by_field_name("declarator")
+                })
+                .find(|n| n.kind() == "qualified_identifier")
+        {
+            // Out-of-line definitions have no class ancestor in the syntax tree.
+            let members = scopes.members.get_or_insert_with(|| member_types(file));
+            if text(qualified)
+                .rsplit("::")
+                .skip(1)
+                .filter_map(|owner| owner.split('<').next())
+                .any(|owner| members.contains(&(owner.trim(), name)))
+            {
+                return false;
             }
+        }
+        let class = parent.kind() == "field_declaration_list";
+        if class
+            || matches!(
+                parent.kind(),
+                "translation_unit" | "declaration_list" | "compound_statement"
+            )
+        {
+            let visible = scopes
+                .local
+                .entry((parent.id(), name))
+                .or_insert_with(|| visibility(file.source.text, parent, name));
+            // Method bodies can see members declared later in the class.
+            let at = if class {
+                parent.end_byte()
+            } else {
+                node.start_byte()
+            };
+            if let Some((position, is_mlir)) = visible.declaration
+                && position <= at
+            {
+                return is_mlir;
+            }
+            // A using-directive cannot override a declaration in an enclosing class or namespace.
+            via_namespace |= visible.namespace.is_some_and(|p| p <= at);
         }
         node = parent;
     }
-    false
+    via_namespace
 }
 
-fn handle<'a>(file: &CppFile<'a>, decl: Node) -> Option<&'a str> {
+fn handle<'a>(file: &CppFile<'a>, decl: Node, scopes: &mut Scopes<'a>) -> Option<&'a str> {
     let mut ty = decl.child_by_field_name("type")?;
     let qualified = ty.kind() == "qualified_identifier";
     if qualified {
@@ -180,10 +266,14 @@ fn handle<'a>(file: &CppFile<'a>, decl: Node) -> Option<&'a str> {
         ty = ty.child_by_field_name("name")?;
     }
     let name = &file.source.text[ty.byte_range()];
-    (HANDLES.contains(&name) && (qualified || imported(file, decl, name))).then_some(name)
+    (HANDLES.contains(&name) && (qualified || imported(file, decl, name, scopes))).then_some(name)
 }
 
-fn qualifier_finding(file: &CppFile, qualifier: Node) -> Option<Finding> {
+fn qualifier_finding<'a>(
+    file: &CppFile<'a>,
+    qualifier: Node,
+    scopes: &mut Scopes<'a>,
+) -> Option<Finding> {
     let decl = qualifier.parent()?;
     if !matches!(
         decl.kind(),
@@ -196,7 +286,7 @@ fn qualifier_finding(file: &CppFile, qualifier: Node) -> Option<Finding> {
     ) {
         return None;
     }
-    let ty = handle(file, decl)?;
+    let ty = handle(file, decl, scopes)?;
     let mut span = qualifier.byte_range();
     let mut replacement = None;
     // Removing const can affect overload resolution. Only offer ordinary initialized local copies.
@@ -227,7 +317,12 @@ fn qualifier_finding(file: &CppFile, qualifier: Node) -> Option<Finding> {
     })
 }
 
-fn module_finding(file: &CppFile, name: Node, indirect: bool) -> Option<Finding> {
+fn module_finding<'a>(
+    file: &CppFile<'a>,
+    name: Node,
+    indirect: bool,
+    scopes: &mut Scopes<'a>,
+) -> Option<Finding> {
     let mut declarator = name;
     let mut parent = name.parent()?;
     while matches!(
@@ -241,7 +336,7 @@ fn module_finding(file: &CppFile, name: Node, indirect: bool) -> Option<Finding>
         parent = parent.parent()?;
     }
     if parent.child_by_field_name("declarator")? != declarator
-        || handle(file, parent)? != "ModuleOp"
+        || handle(file, parent, scopes)? != "ModuleOp"
     {
         return None;
     }

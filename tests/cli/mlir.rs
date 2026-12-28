@@ -161,6 +161,27 @@ using mlir::ModuleOp;
 void process(ModuleOp &module);
 ModuleOp module();
 void f(const other::Value value, const mlir::Type type);
+namespace aliases {
+    using Value = int;
+    using namespace mlir;
+    void f() { const Value v = 1; static_assert(v == 1); }
+}
+using namespace mlir;
+struct Scope {
+    void run() { using namespace mlir; const Value v = 2; static_assert(v == 2); }
+    using Value = int;
+    typedef int ModuleOp;
+    void copy(ModuleOp module) { consume(module); }
+    void other();
+};
+void Scope::other() { using namespace mlir; const Value v = 3; static_assert(v == 3); }
+struct Other { void run(); };
+void Other::run() { const Value handle{}; }
+namespace outer {
+    using Value = int;
+    void local() { using namespace mlir; const Value v = 4; static_assert(v == 4); }
+    void direct() { using mlir::Value; const Value handle{}; }
+}
 "#;
     fs::write(dir.path().join("test.cpp"), source).unwrap();
     let out = check(dir.path(), &["--select", "MLIR", "--json"], 1);
@@ -176,7 +197,16 @@ void f(const other::Value value, const mlir::Type type);
             )
         })
         .collect();
-    assert_eq!(found, [("MLIR102", 10), ("MLIR103", 11), ("MLIR103", 16)]);
+    assert_eq!(
+        found,
+        [
+            ("MLIR102", 10),
+            ("MLIR103", 11),
+            ("MLIR103", 16),
+            ("MLIR102", 34),
+            ("MLIR102", 38)
+        ]
+    );
 }
 
 #[test]
