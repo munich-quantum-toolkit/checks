@@ -292,6 +292,10 @@ fn only_a_generated_patch_replaces_migration_diagnostics() {
  */
 void build(mlir::Value input) {
     const mlir::Value local = input;
+    auto ir = mlir::parseSourceString<mlir::ModuleOp>(source, &context);
+    ASSERT_TRUE(ir);
+    ASSERT_TRUE(succeeded(verify(*ir)));
+    checkBody(*ir);
 }
 "#;
     fs::write(root.join("op.cpp"), source).unwrap();
@@ -310,7 +314,7 @@ FetchContent_Declare(dep GIT_TAG ${DEP_REV})
     cli.current_dir(root).args([
         "check",
         "--select",
-        "DOC102,MLIR102,CPP106,CMAKE101",
+        "DOC102,MLIR101,MLIR102,CPP106,CMAKE101",
         "--diff",
     ]);
     let preview = cli.output().unwrap();
@@ -323,6 +327,8 @@ FetchContent_Declare(dep GIT_TAG ${DEP_REV})
     let text = String::from_utf8(strict.stderr).unwrap();
     assert!(text.contains("README.md:2:11"));
     assert!(text.contains("op.cpp:5:5"));
+    assert!(text.contains("ASSERT_TRUE(succeeded(verify(*ir)));"));
+    assert!(!text.contains("checkBody"));
     assert!(text.contains("Replace with https://arxiv.org/abs/2311.03454"));
     assert!(text.contains("Remove the highlighted text with --fix --allow-migration MLIR102"));
     assert!(text.contains("Preview with --diff and apply with --fix --allow-migration CPP106"));
