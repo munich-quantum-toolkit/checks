@@ -47,7 +47,7 @@ pub(super) const ACTION: &str = "re-actors/alls-green@";
 
 #[derive(Deserialize)]
 pub(super) struct Step {
-    uses: Option<String>,
+    pub(super) uses: Option<Spanned<String>>,
     #[serde(default)]
     with: Options,
 }
@@ -62,7 +62,9 @@ struct Options {
 
 impl Step {
     fn gate(&self) -> bool {
-        self.uses.as_deref().is_some_and(|s| s.starts_with(ACTION))
+        self.uses
+            .as_ref()
+            .is_some_and(|s| s.value.starts_with(ACTION))
             && self
                 .with
                 .jobs

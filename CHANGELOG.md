@@ -30,6 +30,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Require MQT Workflows v3.1.2 or newer in jobs and steps. [CI102] reports
+  unverifiable revisions and offers an opt-in migration for outdated pins.
+  ([#116]) ([**@burgholzer**])
 - Require explicit Ruff and ty defaults on Python projects, including those
   using inherited Ruff settings. [LINT101] and [LINT102] can add missing
   sections. The Ruff migration replaces redundant lists and their comments with
@@ -446,6 +449,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#116]: https://github.com/munich-quantum-toolkit/checks/pull/116
 [#115]: https://github.com/munich-quantum-toolkit/checks/pull/115
 [#114]: https://github.com/munich-quantum-toolkit/checks/pull/114
 [#113]: https://github.com/munich-quantum-toolkit/checks/pull/113

@@ -52,9 +52,9 @@ checks those pattern file paths and can update a moved file after review.
 ### CI · MQT Workflows
 
 [CI101](rules/CI101.md) checks that the MQT Python lint workflow can select a
-root `ty` hook. [CI102](rules/CI102.md) checks the minimum version of reusable
-MQT workflows. [CI103](rules/CI103.md) checks that requests for stub
-regeneration have a `stubs` session. Passing a hook configuration or
+root `ty` hook. [CI102](rules/CI102.md) requires MQT Workflows v3.1.2 or newer
+in reusable jobs and action steps. [CI103](rules/CI103.md) checks that requests
+for stub regeneration have a `stubs` session. Passing a hook configuration or
 `noxfile.py` rechecks the corresponding requirement across workflows.
 
 [CI104](rules/CI104.md) checks the format of ready and draft test session lists.
