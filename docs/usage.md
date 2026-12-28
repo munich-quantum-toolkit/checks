@@ -100,7 +100,8 @@ SDK version together. Review both pins before opting into the migration.
 
 ### CPP · C and C++
 
-[CPP101](rules/CPP101.md) flags blanket clang-tidy suppressions.
+[CPP101](rules/CPP101.md) flags blanket clang-tidy suppressions and can convert
+a colon followed by check names to a scoped list on request.
 [CPP102](rules/CPP102.md) fixes whitespace before a named list and
 [CPP103](rules/CPP103.md) keeps suppressions out of Doxygen.
 [CPP104](rules/CPP104.md) detects parent-relative includes and

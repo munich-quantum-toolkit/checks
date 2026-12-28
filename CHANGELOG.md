@@ -223,7 +223,7 @@ a release and select individual rule codes to control adoption.
 - **[MLIR101]** · `redundant-parse-verification` · Opt-in migration\
   Remove immediate repeat verification of successfully parsed MLIR modules in
   C++ tests. ([#17]) ([**@burgholzer**])
-- **[CPP101]** · `unscoped-nolint` · Diagnostic only\
+- **[CPP101]** · `unscoped-nolint` · Opt-in migration\
   Flag blanket clang-tidy suppressions without guessing the intended check.
   ([#16]) ([**@burgholzer**])
 - **[CPP102]** · `spaced-nolint` · Safe fix\
@@ -283,6 +283,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [CPP101] can recover the intended scope of a clang-tidy suppression when check
+  names follow a colon. ([#80]) ([**@burgholzer**])
 - [CPP106] can migrate short descriptions and wrapped documentation without
   promoting the text to a one-line summary. ([#75]) ([**@burgholzer**])
 - [MLIR103] can rename a `ModuleOp` parameter and its direct uses in a function
@@ -350,6 +352,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#80]: https://github.com/munich-quantum-toolkit/checks/pull/80
 [#79]: https://github.com/munich-quantum-toolkit/checks/pull/79
 [#78]: https://github.com/munich-quantum-toolkit/checks/pull/78
 [#77]: https://github.com/munich-quantum-toolkit/checks/pull/77

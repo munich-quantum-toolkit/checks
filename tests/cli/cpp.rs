@@ -426,3 +426,50 @@ fn qiskit_declarations_and_tables_must_share_a_branch_to_move() {
         assert_eq!(fs::read_to_string(&file).unwrap(), input);
     }
 }
+
+#[test]
+fn restores_explicit_colon_lists_without_inferring_a_scope() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("file.cpp");
+    let source = r#"int x; // NOLINT: bugprone-exception-escape
+/* NOLINTNEXTLINE: modernize-use-nullptr, misc-include-cleaner */
+int *π = 0;
+// NOLINT: rationale-only
+// NOLINT: misc-include-cleaner for a generated header
+// NOLINT: misc-include-cleaner, *
+// NOLINTBEGIN: misc-include-cleaner
+// NOLINTEND: misc-include-cleaner
+auto text = "// NOLINT: misc-include-cleaner";
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = ["--select", "CPP101", "--fix", "--json"];
+    check(dir.path(), &args, 1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    let aligned = source
+        .replace(
+            "NOLINT: bugprone-exception-escape",
+            "NOLINT(bugprone-exception-escape)",
+        )
+        .replace(
+            "NOLINTNEXTLINE: modernize-use-nullptr, misc-include-cleaner",
+            "NOLINTNEXTLINE(modernize-use-nullptr, misc-include-cleaner)",
+        );
+    let output = check(
+        dir.path(),
+        &[args.as_slice(), &["--allow-migration", "CPP101"]].concat(),
+        1,
+    );
+    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(fs::read_to_string(&path).unwrap(), aligned);
+
+    let truncated = "// NOLINT: modernize-use-nullptr\0 and a reason\n";
+    fs::write(&path, truncated).unwrap();
+    check(
+        dir.path(),
+        &[args.as_slice(), &["--allow-migration", "CPP101"]].concat(),
+        0,
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), truncated);
+}
