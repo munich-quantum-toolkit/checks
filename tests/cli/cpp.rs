@@ -249,6 +249,15 @@ struct S {
   int width; ///< Previous member.
   /** @brief Height. */
   int height;
+  /** @name Operators
+   * @brief Combine values.
+   */
+  ///@{
+  int next;
+  ///@}
+
+  /** @brief Build from a value. */
+  S(int n); // NOLINT(google-explicit-constructor)
   /// NOLINT(readability-magic-numbers)
   /** @brief Separate. */
   int last;
@@ -259,7 +268,7 @@ struct S {
     let args = ["--select", "CPP", "--fix", "--allow-migration", "CPP106"];
     let report = check_json(dir.path(), &args, 1);
     let findings = report["diagnostics"].as_array().unwrap();
-    assert_eq!(findings.len(), 4);
+    assert_eq!(findings.len(), 3);
     assert!(
         findings
             .iter()
@@ -283,6 +292,15 @@ struct S {
         .replace(
             "/** A wrapped\n     description. */",
             "/// A wrapped\n  /// description.",
+        )
+        .replace("  /** @brief Height. */", "\n  /// @brief Height.")
+        .replace(
+            "/** @name Operators\n   * @brief Combine values.\n   */",
+            "/// @name Operators\n  /// @brief Combine values.",
+        )
+        .replace(
+            "/** @brief Build from a value. */",
+            "/// @brief Build from a value.",
         )
         .replace("/// NOLINT", "// NOLINT");
     assert_eq!(fs::read_to_string(&path).unwrap(), crlf(&updated));

@@ -139,28 +139,40 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
     {
         return None;
     }
-    // A following /// can turn a trailing ///< brief into a multi-line description.
     let next = next.split('\n').next()?.trim_start();
+    // Adjacent /// lines can turn a trailing ///< brief into a detailed description.
+    let separate = previous
+        .split_once("///<")
+        .is_some_and(|(code, _)| code.trim_end().ends_with(';'));
+    let group = body.trim_start().starts_with("@name ") && next.trim_end() == "///@{";
     let neighbor = previous.ends_with("*/")
-        || previous.contains("///")
+        || previous.contains("///") && !separate
         || previous.contains("//!")
         || previous.contains("NOLINT")
-        || next.contains("NOLINT")
-        || ["///", "//!", "/**", "/*!"]
-            .iter()
-            .any(|marker| next.starts_with(marker));
+        || next.starts_with("//") && next.contains("NOLINT")
+        || !group
+            && ["///", "//!", "/**", "/*!"]
+                .iter()
+                .any(|marker| next.starts_with(marker));
+    let mut span = node.byte_range();
+    let mut replacement = if neighbor {
+        None
+    } else {
+        doc_lines(body, indent, tail.ends_with('\r'))
+    };
+    if separate && let Some(lines) = &mut replacement {
+        span.start -= indent.len();
+        let newline = if before.ends_with('\r') { "\r\n" } else { "\n" };
+        *lines = format!("{newline}{indent}{lines}");
+    }
     Some(Finding {
         code: BLOCK.code,
         severity: Default::default(),
-        primary: file.source.span(node.byte_range()),
+        primary: file.source.span(span),
         related: None,
         message: "Documentation uses a block comment".into(),
         help: "Use /// for standalone documentation and review the rendered summary".into(),
-        replacement: if neighbor {
-            None
-        } else {
-            doc_lines(body, indent, tail.ends_with('\r'))
-        },
+        replacement,
     })
 }
 
