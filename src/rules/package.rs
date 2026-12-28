@@ -135,6 +135,29 @@ pub(super) fn pin<'a>(values: Option<&'a toml_edit::Array>, package: &str) -> Op
     })
 }
 
+/// Restrict edits to complete, direct uv commands that use this checkout.
+fn install_groups(raw: &str) -> Option<Vec<&str>> {
+    let mut args = raw.split_ascii_whitespace();
+    if !args.by_ref().take(3).eq(["uv", "pip", "install"]) {
+        return None;
+    }
+    let mut groups = Vec::new();
+    while let Some(arg) = args.next() {
+        let (flag, value) = match arg.split_once('=') {
+            Some(pair) => pair,
+            None => (arg, args.next()?),
+        };
+        let value = super::unquote(value)?;
+        match flag {
+            "--group" if valid_name(value) => groups.push(value),
+            "--project" if matches!(value, "{package}" | "{project}" | ".") => (),
+            "--only-binary" if valid_name(value) || value == ":all:" => (),
+            _ => return None,
+        }
+    }
+    Some(groups)
+}
+
 pub struct Project<'a> {
     pub(super) doc: Document<&'a str>,
     names: BTreeMap<String, Vec<Key>>,
@@ -318,9 +341,11 @@ impl<'a> Project<'a> {
                 self.reference(group, "default-groups", rule, &mut findings);
             }
         }
-        self.wheel_values("test-groups", |group| {
-            self.reference(group, "test-groups", rule, &mut findings);
-        });
+        for field in ["test-groups", "before-build", "before-test"] {
+            self.wheel_values(field, |value| {
+                self.reference(value, field, rule, &mut findings);
+            });
+        }
         findings
     }
 
@@ -331,6 +356,10 @@ impl<'a> Project<'a> {
         let mut visit = |table: &dyn TableLike| {
             if let Some(value) = table.get(field).and_then(Item::as_value) {
                 if let Some(array) = value.as_array() {
+                    // Earlier shell commands can change the working directory.
+                    if matches!(field, "before-build" | "before-test") && array.len() > 1 {
+                        return;
+                    }
                     for item in array {
                         consume(item);
                     }
@@ -363,7 +392,6 @@ impl<'a> Project<'a> {
     }
 
     fn reference(&self, value: &Value, field: &str, rule: &Rule, findings: &mut Vec<Finding>) {
-        static NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\S+").unwrap());
         let (Some(raw), Some(span)) = (value.as_str(), value.span()) else {
             return;
         };
@@ -372,12 +400,11 @@ impl<'a> Project<'a> {
         if source.get(span.start + 1..span.end - 1) != Some(raw) {
             return;
         }
-        for part in NAME.find_iter(raw) {
-            let name = part.as_str();
-            if (field != "test-groups" && name != raw) || !valid_name(name) {
-                continue;
+        let mut visit = |name: &str| {
+            if !valid_name(name) {
+                return;
             }
-            let start = span.start + 1 + part.start();
+            let start = span.start + 1 + raw.substr_range(name).unwrap().start;
             let primary = || Span::new(PATH, source, start..start + name.len());
             if rule.code == SPELLING.code {
                 findings.extend(self.spelling(rule, name, primary));
@@ -393,6 +420,15 @@ impl<'a> Project<'a> {
                     replacement: None,
                 });
             }
+        };
+        match field {
+            "test-groups" => raw.split_whitespace().for_each(visit),
+            "before-build" | "before-test" => {
+                if let Some(groups) = install_groups(raw) {
+                    groups.into_iter().for_each(visit);
+                }
+            }
+            _ => visit(raw),
         }
     }
 

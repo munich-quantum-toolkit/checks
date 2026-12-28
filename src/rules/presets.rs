@@ -126,10 +126,7 @@ fn command<'a, 'b>(
     } else {
         flag.strip_prefix("--preset=")?
     };
-    let name = match raw.chars().next()? {
-        q @ ('\'' | '"') => raw.strip_prefix(q)?.strip_suffix(q)?,
-        _ => raw,
-    };
+    let name = crate::rules::unquote(raw)?;
     if name.is_empty()
         || !name
             .bytes()

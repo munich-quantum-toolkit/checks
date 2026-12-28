@@ -69,10 +69,7 @@ fn command<'a>(line: &'a str, found: &mut Vec<Requirement<'a>>) {
 }
 
 fn requirement(raw: &str) -> Option<Requirement<'_>> {
-    let value = match raw.chars().next()? {
-        q @ ('\'' | '"') => raw.strip_prefix(q)?.strip_suffix(q)?,
-        _ => raw,
-    };
+    let value = crate::rules::unquote(raw)?;
     let (package, extras) = value.strip_suffix(']')?.split_once('[')?;
     ((package == "." || valid_name(package)) && extras.split(',').all(valid_name)).then_some(
         Requirement {
