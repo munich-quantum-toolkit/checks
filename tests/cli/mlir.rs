@@ -212,3 +212,50 @@ fn only_declared_mirrors_require_a_matching_policy() {
     .unwrap();
     check(root, &["--select", "MLIR104", b], 0);
 }
+
+#[test]
+fn rename_only_complete_module_parameters_with_direct_uses() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.cpp");
+    let run = || {
+        check(
+            dir.path(),
+            &[
+                "--select",
+                "MLIR",
+                "--fix",
+                "--allow-migration",
+                "MLIR102",
+                "--allow-migration",
+                "MLIR103",
+            ],
+            0,
+        )
+    };
+    let prefix = "auto f = [](mlir::ModuleOp module) { module.walk(visit); use(module); };\r\n";
+    let rest = r#"void other(int module) { use(module); }
+void conflict(mlir::ModuleOp module) { use(moduleOp, module); }
+void shadow(mlir::ModuleOp module) { { int module = 0; print(module); } }
+void nested(mlir::ModuleOp module) { run([&] { use(module); }); }
+void macro(mlir::ModuleOp module) { LOG(module); }
+void qualified(mlir::ModuleOp module) { use(other.module, module); }
+void adjacent(mlir::ModuleOp module) { const mlir::Value y = get(); use(module); }
+"#;
+    fs::write(&path, format!("{prefix}{rest}")).unwrap();
+    run();
+    run();
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        prefix.replace("module", "moduleOp") + &rest.replace("const mlir::Value", "mlir::Value"),
+    );
+    for annotation in [
+        "/// @p module",
+        "/// \\param[in] module input",
+        "#define HANDLE module",
+    ] {
+        let text = format!("{annotation}\nvoid f(mlir::ModuleOp module) {{ use(module); }}");
+        fs::write(&path, &text).unwrap();
+        run();
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+}

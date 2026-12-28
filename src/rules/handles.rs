@@ -67,7 +67,7 @@ pub const MODULE: Rule = Rule {
     name: "module-handle-name",
     explanation: include_str!("../../docs/rules/MLIR103.md"),
     default: false,
-    fix: Fix::None,
+    fix: Fix::Migration,
     check: Check::Cpp {
         applies: |_, source| {
             static NAME: LazyLock<Regex> = LazyLock::new(|| {
@@ -79,11 +79,20 @@ pub const MODULE: Rule = Rule {
                 && NAME.is_match(source)
         },
         run: |file| {
+            // Macro expansion and Doxygen references can depend on the old spelling.
+            static INDIRECT: LazyLock<Regex> = LazyLock::new(|| {
+                Regex::new(concat!(
+                    r"#\s*define\b[^\n]*(?:\(|\bmodule(?:Op)?\b)|\\\r?\n",
+                    r"|[@\\](?:[apc]|param\b[^\n]*)\s+module\b",
+                ))
+                .unwrap()
+            });
+            let indirect = INDIRECT.is_match(file.source.text);
             nodes(&file.tree)
                 .filter(|n| {
                     n.kind() == "identifier" && &file.source.text[n.byte_range()] == "module"
                 })
-                .filter_map(|name| module_finding(file, name))
+                .filter_map(|name| module_finding(file, name, indirect))
                 .collect()
         },
     },
@@ -218,7 +227,7 @@ fn qualifier_finding(file: &CppFile, qualifier: Node) -> Option<Finding> {
     })
 }
 
-fn module_finding(file: &CppFile, name: Node) -> Option<Finding> {
+fn module_finding(file: &CppFile, name: Node, indirect: bool) -> Option<Finding> {
     let mut declarator = name;
     let mut parent = name.parent()?;
     while matches!(
@@ -236,13 +245,83 @@ fn module_finding(file: &CppFile, name: Node) -> Option<Finding> {
     {
         return None;
     }
+    let (span, replacement) = if !indirect && let Some((span, edit)) = rename_parameter(file, name)
+    {
+        (span, Some(edit))
+    } else {
+        (name.byte_range(), None)
+    };
     Some(Finding {
         code: MODULE.code,
         severity: Severity::Warning,
-        primary: file.source.span(name.byte_range()),
+        primary: file.source.span(span),
         related: None,
         message: "An MLIR ModuleOp handle is named `module`".into(),
         help: "Rename the handle and its uses to `moduleOp`".into(),
-        replacement: None,
+        replacement,
     })
+}
+
+fn rename_parameter(file: &CppFile, name: Node) -> Option<(std::ops::Range<usize>, String)> {
+    let decl = name.parent()?;
+    if decl.kind() != "parameter_declaration" {
+        return None;
+    }
+    let params = decl.parent()?;
+    let owner = params.parent()?.parent()?;
+    if !matches!(owner.kind(), "function_definition" | "lambda_expression") || owner.has_error() {
+        return None;
+    }
+    let body = owner.child_by_field_name("body")?;
+    let source = file.source.text;
+    static MACRO: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"#|\b[A-Z_][A-Z_0-9]*\s*\(").unwrap());
+    if MACRO.is_match(&source[owner.byte_range()]) {
+        return None;
+    }
+    let mut end = name.start_byte();
+    let mut edit = String::new();
+    for token in super::subtree(owner).filter(|n| n.child_count() == 0) {
+        let text = &source[token.byte_range()];
+        // Keep this single replacement disjoint from comment and handle edits.
+        if text == "moduleOp"
+            || token.kind() == "comment"
+            || (token.start_byte() > name.end_byte() && HANDLES.contains(&text))
+        {
+            return None;
+        }
+        if text != "module" {
+            continue;
+        }
+        if token != name && !direct_use(token, body) {
+            return None;
+        }
+        edit.push_str(&source[end..token.start_byte()]);
+        edit.push_str("moduleOp");
+        end = token.end_byte();
+    }
+    Some((name.start_byte()..end, edit))
+}
+
+fn direct_use(node: Node, body: Node) -> bool {
+    if node.kind() != "identifier" || node.start_byte() < body.start_byte() {
+        return false;
+    }
+    let Some(parent) = node
+        .parent()
+        .filter(|n| matches!(n.kind(), "field_expression" | "argument_list"))
+    else {
+        return false;
+    };
+    !std::iter::successors(Some(parent), |n| n.parent())
+        .take_while(|n| *n != body)
+        .any(|n| {
+            matches!(
+                n.kind(),
+                "lambda_expression"
+                    | "function_definition"
+                    | "struct_specifier"
+                    | "class_specifier"
+            )
+        })
 }

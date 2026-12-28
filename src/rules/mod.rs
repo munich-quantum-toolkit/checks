@@ -287,7 +287,11 @@ fn unquote(raw: &str) -> Option<&str> {
 }
 
 fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = tree_sitter::Node<'_>> {
-    let mut cursor = tree.walk();
+    subtree(tree.root_node())
+}
+
+fn subtree(root: tree_sitter::Node) -> impl Iterator<Item = tree_sitter::Node> {
+    let mut cursor = root.walk();
     let mut done = false;
     std::iter::from_fn(move || {
         if done {
