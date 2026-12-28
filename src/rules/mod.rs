@@ -69,6 +69,7 @@ pub const RULES: &[Rule] = &[
     mlir::VERIFY,
     handles::CONST,
     handles::MODULE,
+    mlir::MIRROR,
     nox::RULE,
     nox::script::DEPENDENCY,
     nox::SPELLING,
@@ -158,6 +159,10 @@ impl<'a> Analysis<'a> {
 type WorkflowCheck = fn(&Workflow, &str, &Analysis, &mut Vec<String>) -> Result<Vec<Finding>>;
 
 pub enum Check {
+    RelatedFiles {
+        paths: &'static [&'static str],
+        run: fn(&str, &crate::Sources) -> Vec<Finding>,
+    },
     Workflow {
         configs: &'static [&'static str],
         run: WorkflowCheck,

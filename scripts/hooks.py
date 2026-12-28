@@ -101,6 +101,17 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         output = run(runner, "run", "mqt-checks", "--files", "cmake/ExternalDependencies.cmake", status=1)
         assert "CMAKE101" in output, output
 
+        for path in ("mlir/.clang-tidy", "bindings/mlir/.clang-tidy"):
+            policy = root / path
+            policy.parent.mkdir(parents=True)
+            policy.write_text(
+                f"# Mirror: mlir/.clang-tidy and bindings/mlir/.clang-tidy must stay identical.\n# {path}\n",
+                encoding="utf-8",
+            )
+            run("git", "add", "--", path)
+            output = run(runner, "run", "mqt-checks", "--files", path, status=1)
+            assert "MLIR104" in output, output
+
         header_file = root / "example.hpp"
         header_file.write_text("/// NOLINTNEXTLINE (misc-include-cleaner)\n", encoding="utf-8")
         run("git", "add", "--", header_file.name)

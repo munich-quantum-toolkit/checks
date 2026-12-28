@@ -177,3 +177,37 @@ void f(const other::Value value, const mlir::Type type);
         .collect();
     assert_eq!(found, [("MLIR102", 10), ("MLIR103", 11), ("MLIR103", 16)]);
 }
+
+#[test]
+fn only_declared_mirrors_require_a_matching_policy() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let a = "mlir/.clang-tidy";
+    let b = "bindings/mlir/.clang-tidy";
+    let header = "# Mirror: mlir/.clang-tidy and bindings/mlir/.clang-tidy must stay identical.\n";
+    for path in [a, b] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), format!("# {path}\n")).unwrap();
+    }
+    check(root, &["--select", "MLIR104"], 0);
+    fs::write(root.join(a), header).unwrap();
+    for input in [a, "bindings", "."] {
+        let json = check(root, &["--select", "MLIR104", "--json", input], 1);
+        let report: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let [finding] = &report["diagnostics"].as_array().unwrap()[..] else {
+            panic!("{report}")
+        };
+        assert_eq!(finding["primary"]["path"], b);
+        assert_eq!(finding["related"]["path"], a);
+    }
+    fs::remove_file(root.join(a)).unwrap();
+    check(root, &["--select", "MLIR104", b], 0);
+    fs::write(root.join(b), header).unwrap();
+    check(root, &["--select", "MLIR104", b], 1);
+    fs::write(
+        root.join("mqt-checks.toml"),
+        format!("[per-file-ignores]\n'{a}'=['MLIR104']"),
+    )
+    .unwrap();
+    check(root, &["--select", "MLIR104", b], 0);
+}
