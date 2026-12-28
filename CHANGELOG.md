@@ -336,6 +336,9 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- Passing `mqt-checks.toml` to the hook now rechecks all selected files.
+  Workflow and Nox checks respect exclusions on supporting inputs. JSON reports
+  omit a missing `pyproject.toml`. ([#90]) ([**@burgholzer**])
 - Apply ancestor ignore files when checking a subdirectory and share traversal
   across overlapping directory arguments. Explicit file arguments still work.
   ([#62]) ([**@burgholzer**])
@@ -371,6 +374,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#90]: https://github.com/munich-quantum-toolkit/checks/pull/90
 [#88]: https://github.com/munich-quantum-toolkit/checks/pull/88
 [#86]: https://github.com/munich-quantum-toolkit/checks/pull/86
 [#85]: https://github.com/munich-quantum-toolkit/checks/pull/85

@@ -17,7 +17,6 @@
 
 use crate::{
     Plan, Sources,
-    config::Settings,
     diagnostic::{Finding, Report},
     rules::Fix,
 };
@@ -108,7 +107,6 @@ pub fn apply(
     plan: &Plan,
     report: &mut Report,
     files: &mut Sources,
-    settings: &Settings,
     preview: bool,
     allowed: &[String],
 ) -> Result<String> {
@@ -121,7 +119,7 @@ pub fn apply(
     let mut after = None;
     // A repair can unlock a different fix, such as sorting a now-valid PR section.
     // Bound the rounds by the selected rules and reject any outstanding edits below.
-    for _ in 0..settings.rules.len() {
+    for _ in 0..plan.settings.rules.len() {
         let current = after.as_ref().unwrap_or(report);
         let mut groups = BTreeMap::new();
         for f in &current.diagnostics {
@@ -141,7 +139,7 @@ pub fn apply(
             let original = std::mem::replace(source, next);
             originals.entry(path.clone()).or_insert(original);
         }
-        let next = plan.analyze(settings, files)?;
+        let next = plan.analyze(files)?;
         check_preserved(report, &next, eligible)?;
         after = Some(next);
     }

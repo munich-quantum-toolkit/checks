@@ -140,6 +140,7 @@ DOC102="warning"
     }
     fs::write(root.join("mqt-checks.toml"), config).unwrap();
     let all = check(root, &["--json"], 0);
+    assert_eq!(all, check(root, &["--json", "mqt-checks.toml"], 0));
     let explicit = check(
         root,
         &[

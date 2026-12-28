@@ -255,19 +255,18 @@ fn check(args: Check, json: bool) -> Result<u8> {
             "Unknown or inactive migration {code}"
         );
     }
-    let plan = Plan::new(&settings, &args.paths)?;
+    let plan = Plan::new(settings, &args.paths)?;
     if args.show_plan {
-        output(write_json(&plan.report(&settings), true))?;
+        output(write_json(&plan.report(), true))?;
         return Ok(0);
     }
-    let (mut report, mut files) = plan.run(&settings)?;
+    let (mut report, mut files) = plan.run()?;
     let incomplete = args.strict && !report.skipped.is_empty();
     if (args.fix || args.diff) && !incomplete {
         let patch = edit::apply(
             &plan,
             &mut report,
             &mut files,
-            &settings,
             args.diff,
             &args.allow_migration,
         )?;

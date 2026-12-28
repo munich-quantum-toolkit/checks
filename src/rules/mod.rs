@@ -212,7 +212,7 @@ impl<'a> Analysis<'a> {
         if let Some(project) = self.project.get() {
             return Ok(project);
         }
-        let project = Project::parse(&self.files[package::PATH])?;
+        let project = Project::parse(self.files.get(package::PATH).map_or("", String::as_str))?;
         Ok(self.project.get_or_init(|| project))
     }
 
