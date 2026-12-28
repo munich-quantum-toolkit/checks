@@ -56,7 +56,7 @@ def main(directory: Path) -> None:
         for rule, line in zip(rules, index, strict=True):
             assert line.split()[:2] == [rule["code"], rule["name"]], line
             assert policies[rule["fix"]] in line, line
-            assert ("(default)" in line) == rule["default"], line
+            assert rule["default"], line
             assert rule["explanation"] == pages.pop(rule["code"]), rule["code"]
         assert not pages, pages.keys()
         assert run("rule", "NOX").splitlines() == [line for line in index if line.startswith("NOX")]
@@ -65,7 +65,8 @@ def main(directory: Path) -> None:
         run("check", "--select", "INVALID", status=2)
         note = Path(work) / "note.md"
         note.write_bytes(b"[a](https://arxiv.org/pdf/2311.03454v2.pdf)\r\n")
-        report = json.loads(run("check", "--select", "DOC", "--json", status=1))
+        report = json.loads(run("check", "--json", status=1))
+        assert report["selected"] == [r["code"] for r in rules]
         assert report["version"] == version
         assert report["diagnostics"][0]["primary"]["column"] == 5
         run("check", "--select", "DOC102", "--fix", "--allow-migration", "DOC102")

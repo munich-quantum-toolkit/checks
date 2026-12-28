@@ -19,6 +19,6 @@ simulator = "demo.qdmi.simulator"
 demo = "demo.qdmi"
 ```
 
-The check warns about each redundant search root. Decide whether one broad entry
-or several independent package roots should be public. The check never removes
-an entry point.
+The check reports each redundant search root. Decide whether one broad entry or
+several independent package roots should be public. The check never removes an
+entry point.

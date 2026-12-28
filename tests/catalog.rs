@@ -57,11 +57,14 @@ fn report(cli: &mut Command) -> Value {
     let output = cli.output().unwrap();
     let report: Value =
         serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{cli:?}: {output:?}"));
-    let error = report["diagnostics"][0]["severity"] == "error";
+    let diagnostics = report["diagnostics"].as_array().unwrap();
+    for diagnostic in diagnostics {
+        assert_eq!(diagnostic["severity"], "error", "{cli:?}");
+    }
     assert_eq!(
         output.status.code(),
-        Some(i32::from(error)),
-        "{cli:?}: {output:?}"
+        Some(i32::from(!diagnostics.is_empty())),
+        "{cli:?}"
     );
     assert_eq!(report["skipped"], json!([]));
     report

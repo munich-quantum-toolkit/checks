@@ -19,7 +19,7 @@ use super::{
     Check, Finding, Fix, NoxFile, Project, Rule, keyword, literal, requested, sequence_arguments,
 };
 use crate::{
-    diagnostic::{Severity, Span},
+    diagnostic::Span,
     rules::package::{PATH, requires, specifier},
 };
 use std::collections::BTreeSet;
@@ -143,7 +143,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
         };
         findings.push(Finding {
             code: PYTEST_COV.code,
-            severity: Severity::Warning,
+            severity: Default::default(),
             primary: Span::new(PATH, project.doc.raw(), range),
             related: Some(Span::new("noxfile.py", source, function.byte_range())),
             message: format!(

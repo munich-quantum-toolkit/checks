@@ -18,7 +18,7 @@
 use super::{Analysis, Check, Fix, Project, Rule, package::PATH};
 use crate::{
     HOOK_CONFIGS,
-    diagnostic::{Finding, Severity, Span},
+    diagnostic::{Finding, Span},
 };
 use anyhow::{Context, Result};
 use std::ops::Range;
@@ -116,7 +116,7 @@ fn check(project: &Project, inputs: &Analysis, rule: &Rule) -> Result<Vec<Findin
     }
     Ok(vec![Finding {
         code: rule.code,
-        severity: Severity::Warning,
+        severity: Default::default(),
         message: format!("{waiver} mentions {tool} but no local {evidence} was found"),
         primary: Span::new(PATH, project.doc.raw(), range),
         related: None,

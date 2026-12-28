@@ -28,7 +28,11 @@ fn checks_named_replacements_on_either_input_and_honors_severity() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let project = root.join("pyproject.toml");
-    fs::write(&project, WAIVERS).unwrap();
+    fs::write(
+        &project,
+        format!("{WAIVERS}\n[tool.mqt-checks.severity]\nREV101='warning'\nREV102='warning'"),
+    )
+    .unwrap();
     let parsed = check_json(root, &["--select", "REV", "pyproject.toml"], 0);
     let found = parsed["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 2);
@@ -40,11 +44,7 @@ fn checks_named_replacements_on_either_input_and_honors_severity() {
             .all(|f| f["severity"] == "warning" && f["replacement"].is_null())
     );
 
-    fs::write(
-        &project,
-        format!("{WAIVERS}\n[tool.mqt-checks.severity]\nREV101='error'\nREV102='error'"),
-    )
-    .unwrap();
+    fs::write(&project, WAIVERS).unwrap();
     let package = root.join("package.json");
     fs::write(&package, r#"{"scripts":{"renovate":"noop"}}"#).unwrap();
     check(root, &["--select", "REV", "package.json"], 1);
@@ -79,6 +79,10 @@ fn ignores_unrelated_waivers_and_handles_embedded_prek() {
     fs::write(root.join("package.json"), "invalid").unwrap();
     let parsed = check_json(root, &["--select", "REV"], 0);
     assert_eq!(parsed["diagnostics"], serde_json::json!([]));
-    fs::write(&project,format!("{WAIVERS}\n[tool.prek]\nrepos=[{{hooks=[{{id='typos'}}]}}]\n[tool.mqt-checks.severity]\nREV102='error'")).unwrap();
+    fs::write(
+        &project,
+        format!("{WAIVERS}\n[tool.prek]\nrepos=[{{hooks=[{{id='typos'}}]}}]"),
+    )
+    .unwrap();
     check(root, &["--select", "REV102"], 0);
 }

@@ -73,7 +73,7 @@ fn compares_path_segments_and_reports_both_sources() {
         "{GROUP}\nchild='π.π.data'\nroot='π.π'\nalias='π.π'\nsibling='π.π2'\n[tool.scikit-build.wheel]\ninstall-dir='π/π'\n"
     );
     fs::write(&file, &source).unwrap();
-    let report = check_json(dir.path(), &["--select", "QDMI", "--strict"], 0);
+    let report = check_json(dir.path(), &["--select", "QDMI", "--strict"], 1);
     let diagnostics = report["diagnostics"].as_array().unwrap();
     let rows: Vec<_> = diagnostics
         .iter()

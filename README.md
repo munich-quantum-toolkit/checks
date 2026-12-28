@@ -63,13 +63,16 @@ mqt-checks rule NOX
 mqt-checks rule NOX101
 ```
 
-The default check covers MQT Nox dependency groups. For MQT and MQSC projects,
-enable all rules and list exceptions in `pyproject.toml`.
+All rules run as errors by default. Keep exceptions in `pyproject.toml`. For
+example, to allow archived documentation to retain direct PDF links, use
 
 ```toml
-[tool.mqt-checks]
-select = ["ALL"]
+[tool.mqt-checks.per-file-ignores]
+"docs/archive/**" = ["DOC102"]
 ```
+
+With 0.0.2, set `select = ["ALL"]` under `[tool.mqt-checks]` to enable the full
+catalog.
 
 The
 [usage guide](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/usage.md)

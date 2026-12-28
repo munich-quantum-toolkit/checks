@@ -72,7 +72,7 @@ jobs:
     fs::write(root.join(path), &source).unwrap();
     let missing = "ci: {skip: [ty]}\nrepos: [{repo: local, hooks: [{id: typos}]}]\n";
     fs::write(root.join(hooks), missing).unwrap();
-    check(root, &[], 0);
+    check(root, &[], 1);
     let from_hooks = check(root, &["--select", "CI101", "--json", hooks], 1);
     let from_job = check(root, &["--select", "CI101", "--json", path, path], 1);
     assert_eq!(from_hooks, from_job);

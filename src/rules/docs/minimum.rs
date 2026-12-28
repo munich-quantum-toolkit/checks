@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Finding, Fix, Rule, Severity, Source, Span};
+use super::{Check, Finding, Fix, Rule, Source, Span};
 use crate::rules::{CMAKE_ROOT, numeric_version, package};
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use regex::Regex;
@@ -152,7 +152,7 @@ fn check(
         }
         findings.push(Finding {
             code: rule.code,
-            severity: Severity::Warning,
+            severity: Default::default(),
             primary: document.span(span),
             related: Some(Span::new(file, metadata, anchor.clone())),
             message: format!(

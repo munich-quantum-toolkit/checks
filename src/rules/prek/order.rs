@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Severity, Span};
+use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Span};
 use crate::rules::{ci::yaml_range, lint::RUFF_CONFIGS};
 use anyhow::Result;
 use std::ops::Range;
@@ -144,7 +144,7 @@ fn order(inputs: &Analysis) -> Result<Vec<Finding>> {
         };
         findings.push(Finding {
             code: RUFF.code,
-            severity: Severity::Warning,
+            severity: Default::default(),
             primary: Span::new(path, source, primary),
             related,
             message: "Ruff fixes may run during or after formatting".into(),

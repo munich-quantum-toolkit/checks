@@ -259,7 +259,7 @@ fn rename_only_complete_module_parameters_with_direct_uses() {
                 "--allow-migration",
                 "MLIR103",
             ],
-            0,
+            1,
         )
     };
     let prefix = "auto f = [](mlir::ModuleOp module) { module.walk(visit); use(module); };\r\n";

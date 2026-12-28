@@ -19,7 +19,7 @@ pub(super) mod install;
 pub(super) mod minimum;
 
 use super::{Check, Fix, Project, Rule};
-use crate::diagnostic::{Finding, Severity, Source, Span};
+use crate::diagnostic::{Finding, Source, Span};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -37,7 +37,7 @@ fn waiver(project: &Project, example: &str) -> Vec<Finding> {
     };
     vec![Finding {
         code: WAIVER.code,
-        severity: Severity::Warning,
+        severity: Default::default(),
         primary: Span::new("pyproject.toml", project.doc.raw(), range),
         related: None,
         message: "PC170 is waived but the project has reStructuredText documentation".into(),

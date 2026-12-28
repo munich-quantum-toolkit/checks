@@ -24,5 +24,5 @@ The migration renames plain function and lambda parameters whose uses are direct
 arguments or member accesses. It skips ambiguous scopes, apparent macros,
 Doxygen parameter references and collisions with `moduleOp`.
 
-This is a syntax check. Use a compiler-aware rename for the remaining warnings
+This is a syntax check. Use a compiler-aware rename for the remaining findings
 and rebuild to check for names or macros introduced by headers.

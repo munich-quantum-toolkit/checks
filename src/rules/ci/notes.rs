@@ -18,7 +18,6 @@
 use super::{
     Analysis, Check, Finding, Fix, Rule, Span, Workflow, insert_before, location, yaml_range,
 };
-use crate::diagnostic::Severity;
 use anyhow::Result;
 
 pub const CHANGELOG: Rule = rule!(
@@ -79,7 +78,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
         }
         let mut primary = location(path, source, uses)?;
         let mut replacement = None;
-        let (severity, message, help) = if exists {
+        let (message, help) = if exists {
             if let Some(version) = &args.version {
                 let (range, edit) = insert_before(
                     source,
@@ -92,7 +91,6 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                 replacement = edit;
             }
             (
-                Severity::Warning,
                 format!("Job `{job}` omits the upgrade guide from its release notes"),
                 "Set `has-upgrade-guide` to true to link it or explicitly opt out with false"
                     .into(),
@@ -102,14 +100,13 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                 primary = Span::new(path, source, yaml_range(flag, source)?);
             }
             (
-                Severity::Error,
                 format!("Job `{job}` links to missing `{file}`"),
                 format!("Add `{file}` or set `{option}: false` for this job"),
             )
         };
         findings.push(Finding {
             code: rule.code,
-            severity,
+            severity: Default::default(),
             primary,
             related: None,
             message,

@@ -14,10 +14,10 @@ mqt-checks check --select DOC102 --diff README.md
 mqt-checks check --select DOC102 --fix --allow-migration DOC102 README.md
 ```
 
-Directory scans respect Git ignore files and skip common build and environment
-directories. Explicit Markdown and C++ file arguments bypass Git ignore
-patterns. Configured exclusions still apply. Only the `VENDOR` checks scan
-`vendor/` for imported headers.
+Directory scans respect Git ignore files. Explicit Markdown and C++ file
+arguments bypass Git ignore patterns. Both respect configured exclusions and
+skip build, environment and vendor directories. The `VENDOR` checks inspect
+imported headers separately.
 
 Use `--statistics` to see which rules account for the most findings. The table
 on stdout separates errors and warnings and counts available safe fixes and
@@ -27,10 +27,10 @@ inputs and changed files still go to stderr.
 ## Rule families
 
 Use `--select` with the family prefix or follow a code to see an example and its
-correction. `mqt-checks rule` lists each code, name and fix policy and marks the
-built-in defaults. Pass a family such as `rule NOX` to narrow the index, a code
-to read one explanation, or `rule --all` to read every explanation. With
-`--json`, each form returns an array of matching rules with full explanations.
+correction. `mqt-checks rule` lists each code, name and fix policy. Pass a
+family such as `rule NOX` to narrow the index, a code to read one explanation,
+or `rule --all` to read every explanation. With `--json`, each form returns an
+array of matching rules with full explanations.
 
 ### BIND · Python bindings
 
@@ -112,7 +112,7 @@ third-party trees using `exclude`.
 
 ### DOC · Documentation
 
-[DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
+[DOC101](rules/DOC101.md) reports repo-review waivers when reStructuredText
 pages exist. [DOC102](rules/DOC102.md) checks arXiv citations.
 [DOC103](rules/DOC103.md) quotes extras in installation commands.
 [DOC104](rules/DOC104.md) checks documented extras against
@@ -140,16 +140,15 @@ they explicitly declare a mirror.
 
 ### NOX · MQT Nox sessions
 
-[NOX101](rules/NOX101.md) checks MQT Nox dependency groups by default. Passing
-either `noxfile.py` or `pyproject.toml` checks both files.
-[NOX102](rules/NOX102.md) checks inline dependencies in `noxfile.py`.
-[NOX103](rules/NOX103.md) fixes the spelling of explicit group references.
-[NOX104](rules/NOX104.md) compares `mqt-nox` versions in the script and the
-development group. [NOX105](rules/NOX105.md) checks support for custom test
-groups. [NOX106](rules/NOX106.md) catches single strings expanded into
-individual characters. [NOX107](rules/NOX107.md) checks the groups and extras
-passed to `uv sync` through `install_args`. Python is parsed without executing
-it.
+[NOX101](rules/NOX101.md) checks MQT Nox dependency groups. Passing either
+`noxfile.py` or `pyproject.toml` checks both files. [NOX102](rules/NOX102.md)
+checks inline dependencies in `noxfile.py`. [NOX103](rules/NOX103.md) fixes the
+spelling of explicit group references. [NOX104](rules/NOX104.md) compares
+`mqt-nox` versions in the script and the development group.
+[NOX105](rules/NOX105.md) checks support for custom test groups.
+[NOX106](rules/NOX106.md) catches single strings expanded into individual
+characters. [NOX107](rules/NOX107.md) checks the groups and extras passed to
+`uv sync` through `install_args`. Python is parsed without executing it.
 
 [NOX108](rules/NOX108.md) checks that the test groups supply pytest-cov for MQT
 Nox's coverage options. Review the dependency and run `uv lock` after applying
@@ -223,8 +222,8 @@ with the GitHub URL in the corresponding CMake fetch declaration.
 ### REV · repo-review waivers
 
 [REV101](rules/REV101.md) and [REV102](rules/REV102.md) check repo-review
-waivers that name Renovate or typos. Both warn by default. Projects with central
-configuration can ignore these checks.
+waivers that name Renovate or typos. Projects with central configuration can
+ignore these checks.
 
 ### VENDOR · SDK snapshots
 
@@ -238,14 +237,12 @@ imported files unchanged.
 
 ## Configuration
 
-For MQT and MQSC projects, start with `ALL` and list the exceptions. With
-[0.0.2](../UPGRADING.md#002) or later, new rules then take effect when you
-upgrade. For example, a project with its own Nox conventions and archived
-citations could use this `pyproject.toml` configuration.
+By default, every rule runs as an error. New rules take effect when you upgrade.
+A project with its own Nox conventions and archived citations could list its
+exceptions in `pyproject.toml`.
 
 ```toml
 [tool.mqt-checks]
-select = ["ALL"]
 ignore = ["NOX101"]
 exclude = ["generated/**"]
 
@@ -257,12 +254,13 @@ DOC102 = "warning"
 ```
 
 Alternatively, use `mqt-checks.toml` with the same keys at the top level.
-Configure the tool in one file only. `--select ALL` enables the entire catalog
-for one run. `--select` replaces the configured selection. A family such as
-`DOC` enables all its members, including future additions. Use exact codes to
-adopt new checks individually. `ignore` and `per-file-ignores` take precedence.
-Set severity per code to `warning` or `error`. Use `--isolated` to ignore
-project configuration. Use `--strict` to fail on reported analysis skips.
+Configure the tool in one file only. `select` limits the enabled rules and
+`--select` replaces that selection for one run. A family such as `DOC` enables
+all its members, including future additions. Use exact codes to adopt new checks
+individually. `ignore` and `per-file-ignores` take precedence even with
+`--select ALL`. Set severity per code to `warning` or `error`. Use `--isolated`
+to ignore project configuration. Use `--strict` to fail on reported analysis
+skips.
 
 ## Reviewing changes
 

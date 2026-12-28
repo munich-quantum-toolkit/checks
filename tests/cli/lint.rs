@@ -33,7 +33,7 @@ fn lint_policy_follows_tool_precedence_and_preserves_overrides() {
     let report = check_json(
         root,
         &["--select", "LINT", "--strict", "--fix", "pyproject.toml"],
-        0,
+        1,
     );
     assert_eq!(
         report["inputs"],
@@ -80,7 +80,7 @@ fn blanket_ruff_ignore_requires_review_even_when_all_is_selected() {
         "[lint]\nselect = ['ALL']\nignore = ['ALL']",
     )
     .unwrap();
-    let report = check_json(dir.path(), &["--select", "LINT101"], 0);
+    let report = check_json(dir.path(), &["--select", "LINT101"], 1);
     assert_eq!(report["diagnostics"][0]["code"], "LINT101");
     assert!(report["diagnostics"][0]["replacement"].is_null());
 }

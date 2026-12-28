@@ -22,7 +22,7 @@ use super::{
     nox::{keyword, literal},
     package::{PATH, module_name, requires, valid_name},
 };
-use crate::diagnostic::{Finding, Severity, Span};
+use crate::diagnostic::{Finding, Span};
 use std::collections::{BTreeMap, BTreeSet};
 use toml_edit::Array;
 use tree_sitter::Node;
@@ -339,7 +339,7 @@ fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<
             }
             findings.push(Finding {
                 code: COVERAGE.code,
-                severity: Severity::Warning,
+                severity: Default::default(),
                 primary: Span::new("noxfile.py", file.source, node.byte_range()),
                 related: None,
                 message: format!("No generated stub for `{name}` under `python/{dir}`"),

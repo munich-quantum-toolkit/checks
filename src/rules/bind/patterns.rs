@@ -18,7 +18,7 @@
 use super::{STUBS, arguments, literal, option};
 use crate::{
     config::Settings,
-    diagnostic::{Finding, Severity, Source, Span},
+    diagnostic::{Finding, Source, Span},
     relative,
     rules::{Check, Fix, NoxFile, Rule},
 };
@@ -111,7 +111,7 @@ fn missing(file: &NoxFile, paths: &BTreeSet<String>, settings: &Settings) -> Vec
             related: None,
             message: format!("Missing nanobind pattern file `{path}`"),
             help: "Check the pattern path against the files under `bindings/`".into(),
-            severity: Severity::Warning,
+            severity: Default::default(),
             replacement: replacement.cloned(),
         });
     }
