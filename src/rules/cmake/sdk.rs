@@ -20,6 +20,7 @@ use crate::diagnostic::{Finding, Span};
 use anyhow::Result;
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use regex::Regex;
+use std::ops::Range;
 use std::sync::LazyLock;
 use tree_sitter::Tree;
 
@@ -69,6 +70,7 @@ pub const DEFAULT: Rule = Rule {
 
 pub struct Sdk<'a> {
     source: &'a str,
+    installer: Option<Range<usize>>,
     series: Version<'a>,
     version: Version<'a>,
 }
@@ -88,6 +90,7 @@ impl<'a> Sdk<'a> {
             source,
             series,
             version,
+            installer: installer(&tree, source),
         }))
     }
 
@@ -185,4 +188,132 @@ fn documented(sdk: &Sdk, source: &str) -> Vec<Finding> {
         help: "Document the default of MQT_CORE_MLIR_VERSION".into(),
         replacement: Some(sdk.version.text.into()),
     }]
+}
+
+const DOCKERFILE: &str = ".devcontainer/Dockerfile";
+const ARCHIVE: &str = "https://github.com/munich-quantum-software/setup-mlir/archive/";
+
+pub const CONTAINER: Rule = Rule {
+    code: "CORE106",
+    name: "devcontainer-mlir-sdk",
+    explanation: include_str!("../../../docs/rules/CORE106.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::Sdk {
+        target: DOCKERFILE,
+        run: container,
+    },
+};
+
+fn installer(tree: &Tree, source: &str) -> Option<Range<usize>> {
+    let mut revision = None;
+    for (name, _, list) in commands(tree, source) {
+        if !name.eq_ignore_ascii_case("FetchContent_Declare") {
+            continue;
+        }
+        let mut cursor = list.walk();
+        let mut args = list
+            .named_children(&mut cursor)
+            .filter(|n| n.kind() == "argument");
+        if !args
+            .next()
+            .is_some_and(|n| argument(source, n) == "setup_mlir")
+        {
+            continue;
+        }
+        if revision.is_some() || argument(source, args.next()?) != "URL" {
+            return None;
+        }
+        let url = args.next()?;
+        if args
+            .next()
+            .is_some_and(|n| argument(source, n) != "URL_HASH")
+        {
+            return None;
+        }
+        revision = Some(archive_pin(source, url.byte_range())?);
+    }
+    revision
+}
+
+fn archive_pin(source: &str, range: Range<usize>) -> Option<Range<usize>> {
+    let url = &source[range.clone()];
+    let sha = url
+        .trim_matches('"')
+        .strip_prefix(ARCHIVE)?
+        .strip_suffix(".tar.gz")?;
+    if sha.len() != 40 || !sha.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let start = range.start + url.find(sha)?;
+    Some(start..start + sha.len())
+}
+
+fn recipe(source: &str) -> Option<(Range<usize>, Range<usize>)> {
+    // Migrate only one literal archive extraction followed by its own installer.
+    if source.matches("setup-mlir.sh").count() != 1
+        || source.matches(ARCHIVE).count() != 1
+        || source.contains("<<")
+        || source.lines().any(|line| {
+            line.trim_start()
+                .strip_prefix('#')
+                .is_some_and(|s| s.trim_start().to_ascii_lowercase().starts_with("escape"))
+        })
+    {
+        return None;
+    }
+    static RUN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?m-u)^[ \t]*RUN[ \t]+(?:mkdir -p [\w./-]+ &&[ \t]*(?:\\\r?\n[ \t]*)?)?",
+            r"curl[ \t]+(?:-[LsSf]+[ \t]+)*(?<url>https://[\w./-]+)[ \t]*\|[ \t]*",
+            r"tar -xz -C (?<dest>[\w./-]+) --strip-components=1[ \t]*\r?\n",
+            r"[ \t]*RUN[ \t]+bash (?<dir>[\w./-]+)/installation/setup-mlir\.sh ",
+            r"-v (?<sdk>[0-9]+\.[0-9]+\.[0-9]+) -p [\w./-]+",
+            r"(?: -a (?:ON|OFF))?(?: && rm -rf [\w./-]+)?[ \t]*\r?$"
+        ))
+        .unwrap()
+    });
+    let pins = RUN.captures(source)?;
+    let previous = source[..pins.get(0)?.start()]
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'));
+    if pins["dest"] != pins["dir"] || previous.is_some_and(|s| s.ends_with('\\')) {
+        return None;
+    }
+    Some((
+        archive_pin(source, pins.name("url")?.range())?,
+        pins.name("sdk")?.range(),
+    ))
+}
+
+fn container(sdk: &Sdk, source: &str) -> Vec<Finding> {
+    let Some(rev) = &sdk.installer else {
+        return vec![];
+    };
+    let Some((archive, version)) = recipe(source) else {
+        return vec![];
+    };
+    if !sdk.compatible() {
+        return vec![];
+    }
+    [
+        ("setup-mlir revision", archive, rev),
+        ("MLIR SDK version", version, &sdk.version.range),
+    ]
+    .into_iter()
+    .filter_map(|(name, current, target)| {
+        let pin = &sdk.source[target.clone()];
+        (source[current.clone()] != *pin).then(|| Finding {
+            code: CONTAINER.code,
+            severity: Default::default(),
+            primary: Span::new(DOCKERFILE, source, current),
+            related: Some(Span::new(SETUP, sdk.source, target.clone())),
+            message: format!("Dev container {name} differs from CMake"),
+            help: "Update the installer and SDK version together".into(),
+            replacement: Some(pin.into()),
+        })
+    })
+    .collect()
 }

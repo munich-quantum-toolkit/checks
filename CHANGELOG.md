@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CORE106]** · `devcontainer-mlir-sdk` · Opt-in migration\
+  Align the dev container's setup-mlir archive and SDK version with the CMake
+  defaults in one migration. ([**@burgholzer**])
 - **[CORE104]** · `mlir-sdk-series` · Diagnostic only\
   Report a default LLVM/MLIR download outside the required release series.
   ([#42]) ([**@burgholzer**])
@@ -268,6 +271,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CORE103]: docs/rules/CORE103.md
 [CORE104]: docs/rules/CORE104.md
 [CORE105]: docs/rules/CORE105.md
+[CORE106]: docs/rules/CORE106.md
 [CPP101]: docs/rules/CPP101.md
 [CPP102]: docs/rules/CPP102.md
 [CPP103]: docs/rules/CPP103.md

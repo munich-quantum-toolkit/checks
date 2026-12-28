@@ -63,6 +63,7 @@ pub const RULES: &[Rule] = &[
     cmake::CORE,
     cmake::sdk::SERIES,
     cmake::sdk::DEFAULT,
+    cmake::sdk::CONTAINER,
     cpp::BLANKET,
     cpp::SPACING,
     cpp::DOC_COMMENT,

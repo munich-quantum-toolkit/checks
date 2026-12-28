@@ -102,9 +102,11 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         assert "CMAKE101" in output, output
 
         setup = "cmake/SetupMLIR.cmake"
+        archive = f"https://github.com/munich-quantum-software/setup-mlir/archive/{'a' * 40}.tar.gz"
         (root / setup).write_text(
             'set(MQT_MLIR_MIN_VERSION "23.1" CACHE STRING "series")\n'
-            'set(MQT_CORE_MLIR_VERSION "23.1.8" CACHE STRING "sdk")\n',
+            'set(MQT_CORE_MLIR_VERSION "23.1.8" CACHE STRING "sdk")\n'
+            f"FetchContent_Declare(setup_mlir URL {archive})\n",
             encoding="utf-8",
         )
         guide = root / "docs" / "installation.md"
@@ -113,6 +115,17 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         run("git", "add", "--", setup, "docs/installation.md")
         run(runner, "run", "mqt-checks", "--files", setup, status=1)
         assert guide.read_text(encoding="utf-8") == table.replace("23.1.7", "23.1.8")
+
+        dockerfile = ".devcontainer/Dockerfile"
+        (root / dockerfile).parent.mkdir()
+        (root / dockerfile).write_text(
+            f"RUN curl -fsSL {archive} | tar -xz -C /sdk --strip-components=1\n"
+            "RUN bash /sdk/installation/setup-mlir.sh -v 23.1.7 -p /opt/llvm\n",
+            encoding="utf-8",
+        )
+        run("git", "add", "--", dockerfile)
+        output = run(runner, "run", "mqt-checks", "--files", dockerfile, status=1)
+        assert "CORE106" in output, output
 
         for path in ("mlir/.clang-tidy", "bindings/mlir/.clang-tidy"):
             policy = root / path
