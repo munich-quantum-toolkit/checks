@@ -79,13 +79,7 @@ impl<'a> Version<'a> {
                 return None;
             }
         }
-        let mut parts = [0; 4];
-        for (i, part) in text.split('.').enumerate() {
-            if !part.bytes().all(|c| c.is_ascii_digit()) {
-                return None;
-            }
-            *parts.get_mut(i)? = part.parse().ok()?;
-        }
+        let parts = super::numeric_version(text)?;
         Some(Self { text, parts, range })
     }
 }
@@ -135,6 +129,36 @@ fn commands<'a>(
             let name = &source[command.named_child(0)?.byte_range()];
             Some((name, command, command.named_child(1)?))
         })
+}
+
+pub(crate) const ROOT: &str = "CMakeLists.txt";
+
+pub(crate) fn cmake_minimum<'a>(
+    source: &'a str,
+    skipped: &mut Vec<String>,
+) -> Result<Option<&'a str>> {
+    let Some(tree) = parse(source, ROOT, skipped)? else {
+        return Ok(None);
+    };
+    let mut minimum = None;
+    for (name, command, list) in commands(&tree, source) {
+        if !name.eq_ignore_ascii_case("cmake_minimum_required") {
+            continue;
+        }
+        let mut cursor = list.walk();
+        let mut args = list
+            .named_children(&mut cursor)
+            .filter(|n| n.kind() == "argument")
+            .map(|n| argument(source, n));
+        if minimum.is_some()
+            || command.parent() != Some(tree.root_node())
+            || args.next() != Some("VERSION")
+        {
+            return Ok(None);
+        }
+        minimum = args.next().and_then(|range| range.split("...").next());
+    }
+    Ok(minimum)
 }
 
 type Bindings<'a> = BTreeMap<&'a str, Option<(Node<'a>, Node<'a>)>>;

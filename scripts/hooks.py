@@ -31,7 +31,7 @@ def main(directory: Path) -> None:
     hook = (
         Path(".pre-commit-hooks.yaml")
         .read_text(encoding="utf-8")
-        .replace(" check\n", " check --select ALL --fix --allow-migration DOC102\n")
+        .replace(" check\n", " check --select ALL --fix --allow-migration DOC102,CMAKE104\n")
     )
     # Development builds exercise the next wheel while the public hook stays on the last release.
     (wheel,) = directory.glob("*.whl")
@@ -213,6 +213,12 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         for path in (workflow.as_posix(), config.name):
             output = run(runner, "run", "mqt-checks", "--files", path, status=1)
             assert "CI101" in output, output
+
+        (root / "CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.28...4.5)\n", encoding="utf-8")
+        (root / "README.md").write_text("CMake 3.24 or newer.\n", encoding="utf-8")
+        run("git", "add", "--", "CMakeLists.txt", "README.md")
+        run(runner, "run", "mqt-checks", "--files", "CMakeLists.txt", status=1)
+        assert (root / "README.md").read_text(encoding="utf-8") == "CMake 3.28 or newer.\n"
 
         presets = "CMakePresets.json"
         (root / presets).write_text('{"version":3}', encoding="utf-8")

@@ -16,6 +16,7 @@
 // limitations under the License.
 
 pub(super) mod install;
+pub(super) mod minimum;
 
 use super::{Check, Fix, Project, Rule};
 use crate::diagnostic::{Finding, Severity, Source, Span};

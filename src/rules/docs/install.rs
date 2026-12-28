@@ -36,6 +36,7 @@ pub const MISSING: Rule = Rule {
     fix: Fix::None,
     explanation: include_str!("../../../docs/rules/DOC104.md"),
     check: Check::ProjectDocs {
+        applies: |_| true,
         metadata: "pyproject.toml",
         run: |path, source, inputs| Ok(missing(path, source, inputs.project()?)),
     },

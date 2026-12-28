@@ -23,6 +23,7 @@ pub use cmake::{
     Dependencies, PATH as DEPENDENCIES,
     sdk::{SETUP, Sdk},
 };
+pub(crate) use cmake::{ROOT as CMAKE_ROOT, cmake_minimum};
 mod core;
 mod cpp;
 pub use cpp::CppFile;
@@ -74,6 +75,7 @@ pub const RULES: &[Rule] = &[
     cmake::MINIMUM,
     cmake::VERSION,
     presets::DOCUMENTED,
+    docs::minimum::CMAKE,
     core::REQUIREMENTS,
     core::EXCLUSION,
     cmake::CORE,
@@ -90,6 +92,7 @@ pub const RULES: &[Rule] = &[
     docs::RULE,
     docs::install::QUOTES,
     docs::install::MISSING,
+    docs::minimum::PYTHON,
     lint::RUFF,
     lint::TY,
     mlir::VERIFY,
@@ -177,6 +180,7 @@ impl Finding {
 pub struct Analysis<'a> {
     pub files: &'a crate::Sources,
     pub filenames: &'a BTreeSet<String>,
+    pub(crate) cmake_minimum: Option<&'a str>,
     pub(crate) dependencies: Option<Dependencies<'a>>,
     project: std::cell::OnceCell<Project<'a>>,
     nox: std::cell::OnceCell<NoxFile<'a>>,
@@ -189,6 +193,7 @@ impl<'a> Analysis<'a> {
         Self {
             files,
             filenames,
+            cmake_minimum: None,
             dependencies: None,
             project: Default::default(),
             nox: Default::default(),
@@ -250,6 +255,7 @@ pub enum Check {
     Release(fn(&Release) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
     ProjectDocs {
+        applies: fn(&str) -> bool,
         metadata: &'static str,
         run: fn(&str, &str, &Analysis) -> Result<Vec<Finding>>,
     },
@@ -275,17 +281,20 @@ impl Rule {
     }
 }
 
-fn version_triplet(tag: &str) -> Option<(u32, u32, u32)> {
-    if !tag.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
-        return None;
+fn numeric_version(text: &str) -> Option<[u32; 4]> {
+    let mut parts = [0; 4];
+    for (i, part) in text.split('.').enumerate() {
+        if !part.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        *parts.get_mut(i)? = part.parse().ok()?;
     }
-    let (major, rest) = tag.split_once('.')?;
-    let (minor, patch) = rest.split_once('.')?;
-    Some((
-        major.parse().ok()?,
-        minor.parse().ok()?,
-        patch.parse().ok()?,
-    ))
+    Some(parts)
+}
+
+fn version_triplet(tag: &str) -> Option<(u32, u32, u32)> {
+    let [major, minor, patch, _] = numeric_version(tag)?;
+    (tag.matches('.').count() == 2).then_some((major, minor, patch))
 }
 
 /// Keep the original argument bytes for source edits.

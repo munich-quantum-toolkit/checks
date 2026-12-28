@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CMAKE104]** · `documented-cmake-minimum` · Opt-in migration\
+  Warn when setup instructions recommend an older CMake than the root build
+  accepts and offer to align the version. ([#78]) ([**@burgholzer**])
+- **[DOC105]** · `documented-python-minimum` · Opt-in migration\
+  Check documented Python minimums against the package metadata and update them
+  on request. ([#78]) ([**@burgholzer**])
 - **[CI113]** · `invalid-docs-workflows` · Diagnostic only\
   Report malformed builder lists and stale workflow paths that prevent
   documentation publication. ([#77]) ([**@burgholzer**])
@@ -338,6 +344,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#78]: https://github.com/munich-quantum-toolkit/checks/pull/78
 [#77]: https://github.com/munich-quantum-toolkit/checks/pull/77
 [#76]: https://github.com/munich-quantum-toolkit/checks/pull/76
 [#75]: https://github.com/munich-quantum-toolkit/checks/pull/75
@@ -435,6 +442,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
 [CMAKE103]: docs/rules/CMAKE103.md
+[CMAKE104]: docs/rules/CMAKE104.md
 [CORE101]: docs/rules/CORE101.md
 [CORE102]: docs/rules/CORE102.md
 [CORE103]: docs/rules/CORE103.md
@@ -470,6 +478,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [DOC102]: docs/rules/DOC102.md
 [DOC103]: docs/rules/DOC103.md
 [DOC104]: docs/rules/DOC104.md
+[DOC105]: docs/rules/DOC105.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md
