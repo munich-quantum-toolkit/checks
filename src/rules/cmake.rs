@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule, nodes};
+use super::{Check, Fix, Project, Rule, nodes, package};
 use crate::diagnostic::{Finding, Span};
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
@@ -40,6 +40,15 @@ pub const VERSION: Rule = Rule {
     default: false,
     fix: Fix::Migration,
     check: Check::Cmake(|file| file.check(&VERSION)),
+};
+
+pub const CORE: Rule = Rule {
+    code: "CORE103",
+    name: "incompatible-core-discovery",
+    explanation: include_str!("../../docs/rules/CORE103.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::CmakeProject(|file, project| file.core_discovery(project).into_iter().collect()),
 };
 
 struct Version<'a> {
@@ -83,6 +92,7 @@ struct Pin<'a> {
     minimum: Version<'a>,
     revision: Version<'a>,
     version: Option<Version<'a>>,
+    finds_core: bool,
 }
 
 pub struct Dependencies<'a> {
@@ -98,7 +108,7 @@ fn argument<'a>(source: &'a str, node: Node) -> &'a str {
 }
 
 impl<'a> Dependencies<'a> {
-    pub fn parse(source: &'a str, skipped: &mut Vec<String>) -> Result<Self> {
+    pub fn parse(source: &'a str, all: bool, skipped: &mut Vec<String>) -> Result<Self> {
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_cmake::LANGUAGE.into())?;
         let tree = parser
@@ -138,16 +148,27 @@ impl<'a> Dependencies<'a> {
                     .and_modify(|v| *v = None)
                     .or_insert(binding);
             } else if name.eq_ignore_ascii_case("FetchContent_Declare")
+                && let Some(package) = args.next()
                 && args.any(|n| argument(source, n) == "GIT_TAG")
                 && let Some(tag) = args.next()
                 && let Some(prefix) = argument(source, tag)
                     .strip_prefix("${")
                     .and_then(|s| s.strip_suffix("_REV}"))
             {
-                fetched.entry(prefix).or_insert(command);
+                let finds_core = prefix == "MQT_CORE"
+                    && argument(source, package) == "mqt-core"
+                    && args.any(|n| argument(source, n) == "FIND_PACKAGE_ARGS")
+                    && args
+                        .next()
+                        .is_some_and(|n| argument(source, n) == "${MQT_CORE_MINIMUM_VERSION}")
+                    && args.next().is_none();
+                fetched.entry(prefix).or_insert((command, finds_core));
             }
         }
-        for (name, fetch) in fetched {
+        for (name, (fetch, finds_core)) in fetched {
+            if !all && !finds_core {
+                continue;
+            }
             let minimum = format!("{name}_MINIMUM_VERSION");
             if !values.contains_key(minimum.as_str()) {
                 continue;
@@ -169,6 +190,7 @@ impl<'a> Dependencies<'a> {
                 continue;
             };
             file.pins.push(Pin {
+                finds_core,
                 name,
                 minimum,
                 revision,
@@ -178,6 +200,46 @@ impl<'a> Dependencies<'a> {
         Ok(file)
     }
 
+    fn core_discovery(&self, project: &Project) -> Option<Finding> {
+        let pin = self.pins.iter().find(|p| p.finds_core)?;
+        let build = project.core_requirement(&["build-system", "requires"])?;
+        let minimum = &pin.minimum;
+        if !minimum.text.contains('.') {
+            return None;
+        }
+        let [major, minor, patch, tweak] = minimum.parts;
+        // Core exports SameMinorVersion. Even a newer installed minor can trigger a fallback.
+        if build.line == format!("{major}.{minor}") {
+            let exact = build
+                .spec
+                .strip_prefix("==")?
+                .rsplit_once('.')?
+                .1
+                .parse::<u32>()
+                .ok()?;
+            if [exact, 0] >= [patch, tweak] {
+                return None;
+            }
+        }
+        let revision = &pin.revision;
+        let replacement = (revision.parts[0] == major
+            && revision.parts[1] > minor
+            && build.spec.strip_prefix("~=") == Some(revision.text))
+        .then(|| revision.text.to_owned());
+        Some(Finding {
+            code: CORE.code,
+            severity: Default::default(),
+            primary: Span::new(PATH, self.source, minimum.range.clone()),
+            related: Some(Span::new(package::PATH, project.doc.raw(), build.range)),
+            message: format!(
+                "CMake requests MQT Core {} but the build requires mqt-core{}",
+                minimum.text, build.spec
+            ),
+            help: "Align FIND_PACKAGE_ARGS with the Core wheel to avoid a source build".into(),
+            replacement,
+        })
+    }
+
     fn check(&self, rule: &Rule) -> Vec<Finding> {
         let mut findings = Vec::new();
         for Pin {
@@ -185,6 +247,7 @@ impl<'a> Dependencies<'a> {
             minimum,
             revision,
             version,
+            ..
         } in &self.pins
         {
             let span = |v: &Version| Span::new(PATH, self.source, v.range.clone());

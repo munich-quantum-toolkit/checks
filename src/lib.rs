@@ -184,6 +184,7 @@ impl Plan {
         }
         let root = requested.contains("") || requested.contains("mqt-checks.toml");
         let project = root || requested.contains("pyproject.toml");
+        let cmake = root || requested.contains("cmake") || requested.contains(DEPENDENCIES);
         if wants_rst && project {
             for dir in [Path::new("docs"), Path::new("doc")] {
                 collect_paths(dir, "rst", &mut rst)?;
@@ -277,12 +278,17 @@ impl Plan {
                     }
                     continue;
                 }
-                Check::Project(_) | Check::Nox(_) | Check::Script(_) | Check::Cmake(_) => {
+                Check::Project(_)
+                | Check::Nox(_)
+                | Check::Script(_)
+                | Check::Cmake(_)
+                | Check::CmakeProject(_) => {
                     let path = match rule.check {
-                        Check::Cmake(_)
-                            if root
-                                || requested.contains("cmake")
-                                || requested.contains(DEPENDENCIES) =>
+                        Check::Cmake(_) if cmake => DEPENDENCIES,
+                        Check::CmakeProject(_)
+                            if (project || cmake)
+                                && settings.allows(rule, "pyproject.toml")
+                                && Path::new("pyproject.toml").try_exists()? =>
                         {
                             DEPENDENCIES
                         }
@@ -296,7 +302,7 @@ impl Plan {
                         _ => continue,
                     };
                     if settings.allows(rule, path) && Path::new(path).try_exists()? {
-                        if matches!(rule.check, Check::Nox(_)) {
+                        if matches!(rule.check, Check::Nox(_) | Check::CmakeProject(_)) {
                             tasks.entry("pyproject.toml".into()).or_default();
                         }
                         tasks.entry(path.into()).or_default().push(rule);
@@ -366,6 +372,7 @@ impl Plan {
                 matches!(
                     rule.check,
                     Check::Project(_)
+                        | Check::CmakeProject(_)
                         | Check::RstPolicy(_)
                         | Check::Nox(_)
                         | Check::NoxProject(_)
@@ -377,7 +384,12 @@ impl Plan {
             .transpose()?;
         let dependencies = files
             .get(DEPENDENCIES)
-            .map(|s| Dependencies::parse(s, &mut report.skipped))
+            .map(|s| {
+                let all = self.tasks[DEPENDENCIES]
+                    .iter()
+                    .any(|r| matches!(r.check, Check::Cmake(_)));
+                Dependencies::parse(s, all, &mut report.skipped)
+            })
             .transpose()?;
         let inputs = Analysis::new(files);
         for (path, rules) in &self.tasks {
@@ -408,6 +420,9 @@ impl Plan {
                         run(file)
                     }
                     Check::Cmake(check) => check(dependencies.as_ref().unwrap()),
+                    Check::CmakeProject(check) => {
+                        check(dependencies.as_ref().unwrap(), project.as_ref().unwrap())
+                    }
                     Check::Markdown(check) => check(path, source),
                     Check::Release(check) => {
                         let parser =

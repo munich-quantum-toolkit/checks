@@ -124,3 +124,86 @@ message([=[set(DEP_REV v1.2)]=])
     fs::write(&path, format!("{prefix}set(DEP_REV v1.2)\n# {declare}\n")).unwrap();
     check(root, &args, 0);
 }
+
+#[test]
+fn core_discovery_links_both_files_and_only_raises_a_confirmed_floor() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("cmake")).unwrap();
+    let deps = root.join(PATH);
+    let project = root.join("pyproject.toml");
+    let source = r#"# π
+set(OTHER_MINIMUM_VERSION 9)
+set(OTHER_REV main)
+FetchContent_Declare(other GIT_TAG ${OTHER_REV})
+set(MQT_CORE_MINIMUM_VERSION "3.9.4" CACHE STRING "Installed version")
+set(MQT_CORE_REV "0123456789abcdef0123456789abcdef01234567" # tag=v3.10.0
+  CACHE STRING "Fallback")
+FetchContent_Declare(mqt-core GIT_TAG "${MQT_CORE_REV}" SYSTEM
+                     EXCLUDE_FROM_ALL FIND_PACKAGE_ARGS "${MQT_CORE_MINIMUM_VERSION}")
+"#
+    .replace('\n', "\r\n");
+    fs::write(&deps, &source).unwrap();
+    let requires = |spec: &str| {
+        fs::write(
+            &project,
+            format!("[build-system]\nrequires = ['MQT.Core{spec}']\n"),
+        )
+        .unwrap()
+    };
+    requires("~=3.10.0");
+    for path in [PATH, "cmake", "pyproject.toml"] {
+        let result = check(
+            root,
+            &["--select", "CORE103", "--strict", "--json", "--fix", path],
+            1,
+        );
+        let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(report["skipped"], serde_json::json!([]));
+        assert_eq!(report["diagnostics"][0]["primary"]["line"], 5);
+        assert_eq!(report["diagnostics"][0]["related"]["line"], 2);
+    }
+    assert_eq!(fs::read_to_string(&deps).unwrap(), source);
+    let migrate = [
+        "--select",
+        "CORE103",
+        "--fix",
+        "--allow-migration",
+        "CORE103",
+        "pyproject.toml",
+    ];
+    for spec in ["==3.9.3", "~=3.11.0", "==3.10.*", "~=3.10.1", "~=4.1.0"] {
+        requires(spec);
+        check(root, &migrate, 1);
+        assert_eq!(fs::read_to_string(&deps).unwrap(), source);
+    }
+    for spec in ["==3.9.4", "==3.9.5", "~=3.9.0", "==3.9.*", ">=3.10"] {
+        requires(spec);
+        check(root, &migrate, 0);
+    }
+    requires("~=3.10.0");
+    check(root, &migrate, 0);
+    assert_eq!(
+        fs::read_to_string(&deps).unwrap(),
+        source.replace("3.9.4", "3.10.0")
+    );
+    for other in [
+        source.replace("FIND_PACKAGE_ARGS", "SOURCE_SUBDIR"),
+        source.replace("mqt-core", "vendor"),
+        source.replace("MINIMUM_VERSION}\"", "MINIMUM_VERSION}\" EXACT"),
+    ] {
+        fs::write(&deps, &other).unwrap();
+        check(root, &migrate, 0);
+        assert_eq!(fs::read_to_string(&deps).unwrap(), other);
+    }
+    fs::write(&deps, &source).unwrap();
+    for path in [PATH, "pyproject.toml"] {
+        fs::write(
+            root.join("mqt-checks.toml"),
+            format!("[per-file-ignores]\n'{path}' = ['CORE103']\n"),
+        )
+        .unwrap();
+        check(root, &migrate, 0);
+    }
+    assert_eq!(fs::read_to_string(&deps).unwrap(), source);
+}

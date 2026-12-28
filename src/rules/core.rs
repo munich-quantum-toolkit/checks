@@ -42,15 +42,20 @@ pub const EXCLUSION: Rule = Rule {
     check: Check::Project(|project| check(project, &EXCLUSION)),
 };
 
+impl Project<'_> {
+    pub(super) fn core_requirement(&self, path: &[&str]) -> Option<Pin<'_>> {
+        pin(self.get(path).and_then(Item::as_array), "mqt-core")
+    }
+}
+
 fn check(project: &Project, rule: &Rule) -> Vec<Finding> {
     let source = project.doc.raw();
     let mut findings = Vec::new();
-    let requirement = |path: &[&str]| pin(project.get(path).and_then(Item::as_array), "mqt-core");
-    let Some(build) = requirement(&["build-system", "requires"]) else {
+    let Some(build) = project.core_requirement(&["build-system", "requires"]) else {
         return findings;
     };
-    let runtime = requirement(&["project", "dependencies"]);
-    let group = requirement(&["dependency-groups", "build"]);
+    let runtime = project.core_requirement(&["project", "dependencies"]);
+    let group = project.core_requirement(&["dependency-groups", "build"]);
     for (field, other) in [("runtime", &runtime), ("build group", &group)] {
         let Some(other) = other else { continue };
         if other.line == build.line {
