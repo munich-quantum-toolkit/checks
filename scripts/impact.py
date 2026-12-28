@@ -31,8 +31,44 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 PINS = Path(__file__).with_name("corpus.tsv")
+INPUTS = (
+    ".gitignore",
+    ".gitattributes",
+    "*.md",
+    *(f"*.{ext}" for ext in ("c", "h", "cc", "hh", "cpp", "hpp", "cxx", "hxx", "cu", "cuh", "inc")),
+    "/docs/**/*.rst",
+    "/doc/**/*.rst",
+    "/CMakeLists.txt",
+    "/CMakePresets.json",
+    "/cmake/ExternalDependencies.cmake",
+    "/cmake/SetupMLIR.cmake",
+    "/.devcontainer/Dockerfile",
+    "/mlir/.clang-tidy",
+    "/bindings/mlir/.clang-tidy",
+    "/noxfile.py",
+    "/python/**/*.pyi",
+    "/bindings/**/*.txt",
+    "/vendor/*/*/PROVENANCE.json",
+    "/vendor/*/*/LICENSE",
+    "/pyproject.toml",
+    "/.ruff.toml",
+    "/ruff.toml",
+    "/ty.toml",
+    "/uv.toml",
+    "/.github/workflows/*.yml",
+    "/.github/workflows/*.yaml",
+    "/.pre-commit-config.yaml",
+    "/.pre-commit-config.yml",
+    "/prek.toml",
+    "/renovate.json*",
+    "/.github/renovate.json*",
+    "/.gitlab/renovate.json*",
+    "/.renovaterc*",
+    "/package.json",
+)
 
 
 def fetch(root: Path, repo: str, revision: str) -> None:
@@ -45,44 +81,7 @@ def fetch(root: Path, repo: str, revision: str) -> None:
     git("init", "-q")
     git("remote", "add", "origin", f"https://github.com/{repo}.git")
     git("fetch", "--quiet", "--depth=1", "--filter=blob:none", "origin", revision)
-    git(
-        "sparse-checkout",
-        "set",
-        "--no-cone",
-        ".gitignore",
-        ".gitattributes",
-        "*.md",
-        *(f"*.{ext}" for ext in ("c", "h", "cc", "hh", "cpp", "hpp", "cxx", "hxx", "cu", "cuh", "inc")),
-        "/docs/**/*.rst",
-        "/doc/**/*.rst",
-        "/CMakeLists.txt",
-        "/CMakePresets.json",
-        "/cmake/ExternalDependencies.cmake",
-        "/cmake/SetupMLIR.cmake",
-        "/.devcontainer/Dockerfile",
-        "/mlir/.clang-tidy",
-        "/bindings/mlir/.clang-tidy",
-        "/noxfile.py",
-        "/python/**/*.pyi",
-        "/bindings/**/*.txt",
-        "/vendor/*/*/PROVENANCE.json",
-        "/vendor/*/*/LICENSE",
-        "/pyproject.toml",
-        "/.ruff.toml",
-        "/ruff.toml",
-        "/ty.toml",
-        "/uv.toml",
-        "/.github/workflows/*.yml",
-        "/.github/workflows/*.yaml",
-        "/.pre-commit-config.yaml",
-        "/.pre-commit-config.yml",
-        "/prek.toml",
-        "/renovate.json*",
-        "/.github/renovate.json*",
-        "/.gitlab/renovate.json*",
-        "/.renovaterc*",
-        "/package.json",
-    )
+    git("sparse-checkout", "set", "--no-cone", *INPUTS)
     git("checkout", "--quiet", "--detach", revision)
 
 
@@ -107,52 +106,46 @@ def rules(tool: Path) -> set[str]:
     return {r["code"] for r in json.loads(subprocess.check_output([tool, "rule", "--all", "--json"]))}
 
 
-def analyze(tool: Path, root: Path) -> dict[str, str]:
+def analyze(tool: Path, root: Path, out: Path | None = None) -> tuple[dict[str, Any], str]:
     """Collect deterministic reports and patches without editing the corpus.
 
     Returns:
-        The machine report and the proposed patch.
+        The report without the version and rule list, and the original patch.
 
     Raises:
         SystemExit: The executable could not analyze a project.
     """
-    ids = ",".join(sorted(rules(tool)))
-    result = {}
-    for mode in ("json", "diff"):
-        proc = subprocess.run(
-            [tool, "check", "--isolated", "--select", ids, f"--{mode}"],
-            cwd=root,
-            capture_output=True,
-            encoding="utf-8",
-            check=False,
-        )
+    codes = sorted(rules(tool))
+    command = [tool, "check", "--isolated", "--select", ",".join(codes)]
+
+    def run(option: str) -> bytes:
+        proc = subprocess.run([*command, option], cwd=root, capture_output=True, check=False)
         if proc.returncode not in {0, 1}:
-            raise SystemExit(proc.stderr)
-        result[mode] = proc.stdout
-    if set(json.loads(result["json"])["selected"]) != rules(tool):
+            raise SystemExit(proc.stderr.decode())
+        return proc.stdout
+
+    raw = run("--json")
+    report = json.loads(raw)
+    if sorted(report.pop("selected")) != codes:
         msg = f"Incomplete rule selection in {root} with {tool}"
         raise SystemExit(msg)
-    return result
+    report.pop("version")
+    patch = run("--diff")
+    if out is not None:
+        (out / f"{root.name}.json").write_bytes(raw)
+        path = out / f"{root.name}.diff"
+        path.write_bytes(patch)
+        if patch:
+            subprocess.run(["git", "apply", "--check", "--whitespace=nowarn", path.resolve()], cwd=root, check=True)
+    return report, patch.decode()
 
 
-def normalize(report: str) -> str:
-    """Compare coverage and diagnostics independently of the package version.
-
-    Returns:
-        Stable line-oriented JSON for unified diffs.
-    """
-    parsed = json.loads(report)
-    parsed.pop("version")
-    return json.dumps(parsed, sort_keys=True, indent=2) + "\n"
-
-
-def changes(previous: dict[str, str], candidate: dict[str, str]) -> str:
+def changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     """Summarize additions and removals, including edits to an existing finding.
 
     Returns:
-        Per-rule deltas and changes to coverage or proposed patches.
+        Per-rule deltas and changes to coverage.
     """
-    old, new = json.loads(previous["json"]), json.loads(candidate["json"])
     before, after = (
         Counter((d["code"], d["replacement"] is not None, json.dumps(d, sort_keys=True)) for d in report["diagnostics"])
         for report in (old, new)
@@ -163,11 +156,9 @@ def changes(previous: dict[str, str], candidate: dict[str, str]) -> str:
         for code in sorted({code for code, _ in counts}):
             edits = counts[code, True]
             parts.append(f"{code} {sign}{edits + counts[code, False]} ({edits} fixable)")
-    fields = (old.keys() | new.keys()) - {"diagnostics", "selected", "version"}
+    fields = (old.keys() | new.keys()) - {"diagnostics"}
     parts.extend(f"{field} changed" for field in sorted(fields) if old.get(field) != new.get(field))
-    if previous["diff"] != candidate["diff"]:
-        parts.append("patch changed")
-    return ", ".join(parts)
+    return parts
 
 
 def main() -> None:
@@ -179,15 +170,6 @@ def main() -> None:
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--out", type=Path, default=Path("target/impact"))
     args = parser.parse_args()
-    details: list[str] = []
-    if not args.fetch:
-        args.binary = args.binary.resolve(strict=True)
-        if args.baseline:
-            args.baseline = args.baseline.resolve(strict=True)
-            old, new = rules(args.baseline), rules(args.binary)
-            for label, codes in (("Added", new - old), ("Removed", old - new)):
-                if codes:
-                    print(f"{label} rules: {', '.join(sorted(codes))}")
     snapshots: dict[str, tuple[Path, str, str]] = {}
     for line in PINS.read_text(encoding="utf-8").splitlines()[1:]:
         slug, revision = line.split()
@@ -211,41 +193,53 @@ def main() -> None:
             list(pool.map(fetch_missing, snapshots.values()))
         return
 
+    # Sparse patterns without a leading slash match at any depth.
+    specs = [":(glob)" + (p[1:] if p.startswith("/") else f"**/{p}") for p in INPUTS]
     for root, _, revision in snapshots.values():
-        repo = root.name
         if not (root / ".git").is_dir():
             parser.error(f"Fetch the pinned corpus first. Missing checkout at {root}")
         actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
         if actual != revision or subprocess.check_output(["git", "status", "--porcelain"], cwd=root):
             parser.error(f"Unexpected corpus changes in {root}")
-        candidate = analyze(args.binary, root)
-        args.out.mkdir(exist_ok=True, parents=True)
-        for kind, body in candidate.items():
-            (args.out / f"{repo}.{kind}").write_text(body, encoding="utf-8")
-        data = json.loads(candidate["json"])
+        files = subprocess.check_output(["git", "ls-files", "-t", "--", *specs], cwd=root)
+        if any(line.startswith(b"S ") for line in files.splitlines()):
+            parser.error(f"Missing tracked inputs at {root}. Fetch into a new directory.")
+
+    binary = args.binary.resolve(strict=True)
+    baseline = args.baseline.resolve(strict=True) if args.baseline else None
+    if baseline:
+        old, new = rules(baseline), rules(binary)
+        for label, codes in (("Added", new - old), ("Removed", old - new)):
+            if codes:
+                print(f"{label} rules: {', '.join(sorted(codes))}")
+
+    args.out.mkdir(exist_ok=True, parents=True)
+    details: list[str] = []
+    for root, _, _ in snapshots.values():
+        repo = root.name
+        data, patch = analyze(binary, root, args.out)
         summary = f"{repo}: {len(data['diagnostics'])} findings, {len(data['skipped'])} skips"
-        if args.baseline:
-            previous = analyze(args.baseline, root)
+        if baseline:
+            old, previous_patch = analyze(baseline, root)
             details.append(summary + "\n")
-            if delta := changes(previous, candidate):
-                summary += f" | {delta}"
-            for kind, current in candidate.items():
-                old = previous[kind]
-                body = current
-                if kind == "json":
-                    old = normalize(old)
-                    body = normalize(current)
+            delta = changes(old, data)
+            if previous_patch != patch:
+                delta.append("patch changed")
+            if delta:
+                summary += f" | {', '.join(delta)}"
+            before_json, after_json = (json.dumps(r, sort_keys=True, indent=2) + "\n" for r in (old, data))
+            for kind, before, after in (("json", before_json, after_json), ("diff", previous_patch, patch)):
                 details.extend(
                     difflib.unified_diff(
-                        old.splitlines(keepends=True),
-                        body.splitlines(keepends=True),
+                        before.splitlines(keepends=True),
+                        after.splitlines(keepends=True),
                         fromfile=f"before/{repo}.{kind}",
                         tofile=f"after/{repo}.{kind}",
                     )
                 )
         print(summary)
     if details:
-        (args.out / "details.txt").write_text("".join(details), encoding="utf-8")
+        (args.out / "details.txt").write_text("".join(details), encoding="utf-8", newline="")
 
 
 if __name__ == "__main__":

@@ -48,15 +48,12 @@ uv run scripts/impact.py ../checks-corpus
 ```
 
 The last command checks all registered rules in isolation and writes a JSON
-report and a patch for each project in `target/impact`. Add
+report and a patch for each project in `target/impact`. It runs
+`git apply --check` on each nonempty patch. Add
 `--baseline /path/to/previous/mqt-checks` to compare diagnostics and proposed
-edits with another executable. The pinned inputs cover Markdown,
-reStructuredText pages under `docs/` and `doc/`, root Nox and TOML files, GitHub
-workflows, hook and Renovate configurations, Python stubs under `python/`, C and
-C++ sources, `CMakePresets.json`, the MLIR `.clang-tidy` pair,
-`.devcontainer/Dockerfile` and `cmake/{ExternalDependencies,SetupMLIR}.cmake`.
-When adding an input type, extend the sparse checkout and fetch into a fresh
-directory.
+edits with another executable. When adding an input type, update `INPUTS` in
+[the comparison script](../scripts/impact.py) and fetch into a fresh directory.
+The script rejects a sparse checkout that omits a required tracked file.
 
 The CI job summary and `changes.txt` in the `impact` artifact show rule changes,
 added and removed findings per project, and how many offer fixes. A changed
