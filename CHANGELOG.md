@@ -14,9 +14,9 @@ a release and select individual rule codes to control adoption.
 
 - **[CI108]** · `implicit-success-gate` · Opt-in migration\
   Let a dedicated aggregate job evaluate failed and skipped dependencies.
-  ([**@burgholzer**])
+  ([#31]) ([**@burgholzer**])
 - **[CI109]** · `unknown-gate-job` · Diagnostic only\
-  Flag stale exceptions in `alls-green` skip and failure lists.
+  Flag stale exceptions in `alls-green` skip and failure lists. ([#31])
   ([**@burgholzer**])
 - **[BIND103]** · `stub-output-collision` · Diagnostic only\
   Detect extensions that would write stubs under the same name in one generation
@@ -167,6 +167,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#31]: https://github.com/munich-quantum-toolkit/checks/pull/31
 [#30]: https://github.com/munich-quantum-toolkit/checks/pull/30
 [#29]: https://github.com/munich-quantum-toolkit/checks/pull/29
 [#28]: https://github.com/munich-quantum-toolkit/checks/pull/28
