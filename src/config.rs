@@ -33,6 +33,12 @@ pub struct Config {
     pub per_file_ignores: BTreeMap<String, Vec<String>>,
 }
 
+pub(crate) fn tool_section(source: &str, name: &str) -> Result<Option<toml::Value>> {
+    let mut project: toml::Table = toml::from_str(source)?;
+    let tools = project.get_mut("tool").and_then(toml::Value::as_table_mut);
+    Ok(tools.and_then(|table| table.remove(name)))
+}
+
 impl Config {
     pub fn load() -> Result<Self> {
         let standalone = Path::new("mqt-checks.toml");
@@ -40,8 +46,7 @@ impl Config {
         let mut config = None;
         if project.try_exists()? {
             let text = fs::read_to_string(project)?;
-            let doc: toml::Value = toml::from_str(&text).context("invalid pyproject.toml")?;
-            config = doc.get("tool").and_then(|t| t.get("mqt-checks")).cloned();
+            config = tool_section(&text, "mqt-checks").context("invalid pyproject.toml")?;
         }
         if standalone.try_exists()? {
             ensure!(config.is_none(), "Configure MQT Checks in one file only");

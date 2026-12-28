@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Rule, Span};
-use crate::rules::{Project, ci::yaml_range, lint::config, package::PATH, selectors, unquote};
+use crate::rules::{ci::yaml_range, package::PATH, selectors, unquote};
 use anyhow::Result;
 
 const REPO: &str = "https://github.com/astral-sh/ty-pre-commit";
@@ -64,10 +64,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
         return Ok(vec![]);
     }
     let hooks = inputs.hooks()?;
-    let toml = path
-        .ends_with(".toml")
-        .then(|| Project::parse(source))
-        .transpose()?;
+    let repos = inputs.toml_repos(path)?;
     let mut findings = Vec::new();
     for (i, repo) in hooks.repos.iter().enumerate() {
         if !repo.is_ty() {
@@ -80,13 +77,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
             {
                 continue;
             }
-            let item = toml.as_ref().and_then(|doc| {
-                config(doc, path, "prek")?
-                    .get("repos")?
-                    .get(i)?
-                    .get("hooks")?
-                    .get(j)
-            });
+            let item = repos.and_then(|r| r.get(i)?.get("hooks")?.get(j));
             if rule.code == FILENAMES.code {
                 let Some(flag) = hook.pass_filenames.as_ref().filter(|v| v.value) else {
                     continue;

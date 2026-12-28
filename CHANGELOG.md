@@ -292,6 +292,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Reuse parsed TOML across rules in each analysis pass and include the
+  filename in project metadata errors. ([#94]) ([**@burgholzer**])
 - ⚡ Render only the lines covered by a diagnostic, reducing the cost of
   reporting many findings in one file. ([#88]) ([**@burgholzer**])
 - [CI105] checks versioned session names against literal Nox interpreter lists,
@@ -384,6 +386,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#94]: https://github.com/munich-quantum-toolkit/checks/pull/94
 [#93]: https://github.com/munich-quantum-toolkit/checks/pull/93
 [#92]: https://github.com/munich-quantum-toolkit/checks/pull/92
 [#91]: https://github.com/munich-quantum-toolkit/checks/pull/91

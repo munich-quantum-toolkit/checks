@@ -93,16 +93,10 @@ impl Presets {
 
 impl Analysis<'_> {
     pub fn presets(&self) -> Result<&Presets> {
-        if let Some(file) = self.presets.get() {
-            return Ok(file);
-        }
-        let presets = self
-            .files
-            .get(PATH)
-            .map(|s| serde_json::from_str(s).context(PATH))
-            .transpose()?
-            .unwrap_or_default();
-        Ok(self.presets.get_or_init(|| presets))
+        crate::cached(&self.presets, || match self.files.get(PATH) {
+            Some(s) => serde_json::from_str(s).context(PATH),
+            None => Ok(Presets::default()),
+        })
     }
 }
 

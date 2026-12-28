@@ -16,10 +16,8 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Span};
-use crate::rules::{
-    Project, ci::yaml_range, lint::config, package::PATH, unquote, version_triplet,
-};
-use anyhow::{Context, Result};
+use crate::rules::{ci::yaml_range, lint::config, package::PATH, unquote, version_triplet};
+use anyhow::Result;
 
 const CONFIGS: &[&str] = &["uv.toml", PATH];
 const REPO: &str = "https://github.com/astral-sh/uv-pre-commit";
@@ -60,12 +58,8 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
     let Some(&metadata) = CONFIGS.iter().find(|p| inputs.files.contains_key(**p)) else {
         return Ok(vec![]);
     };
-    let project = if metadata == PATH {
-        inputs.project()?
-    } else {
-        &Project::parse(&inputs.files[metadata]).context(metadata)?
-    };
-    let Some(requirement) = config(project, metadata, "uv").and_then(|t| t.get("required-version"))
+    let Some(requirement) =
+        config(inputs.toml(metadata)?, metadata, "uv").and_then(|t| t.get("required-version"))
     else {
         return Ok(vec![]);
     };
@@ -94,11 +88,8 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
         {
             continue;
         }
-        let range = if path.ends_with(".toml") {
-            let doc = Project::parse(source)?;
-            let Some(span) = config(&doc, path, "prek")
-                .and_then(|root| root.get("repos")?.get(i)?.get("rev")?.span())
-            else {
+        let range = if let Some(repos) = inputs.toml_repos(path)? {
+            let Some(span) = repos.get(i).and_then(|repo| repo.get("rev")?.span()) else {
                 continue;
             };
             span
