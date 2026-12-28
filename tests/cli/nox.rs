@@ -274,3 +274,38 @@ other.tests(session, groups=["test"])
         check(dir.path(), &args, 0);
     }
 }
+
+#[test]
+fn string_arguments_require_a_known_helper_and_an_unambiguous_token_for_edits() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("noxfile.py");
+    let source = r#"mqt.nox.tests(s, groups='test', extra_deps='qiskit~=2.5')
+mqt.nox.utils.run_sphinx(s, sphinx_args="-b html")
+mqt.nox.stubs(s, modules='demo', stubgen_args="--quiet")
+mqt.nox.utils.install(s, install_args='\n')
+mqt.nox.qiskit(s, pytest_args=options)
+mqt.nox.docs(s, groups='unrelated', install_args=['--frozen'])
+other.tests(s, pytest_args='--quiet')
+"#;
+    fs::write(&path, source).unwrap();
+    let args = [
+        "--select",
+        "NOX106",
+        "--fix",
+        "--allow-migration",
+        "NOX106",
+        "--json",
+    ];
+    let result = check(dir.path(), &args, 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let remaining = report["diagnostics"].as_array().unwrap();
+    assert_eq!(remaining.len(), 2);
+    assert!(remaining.iter().all(|d| d["replacement"].is_null()));
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        source
+            .replace("groups='test'", "groups=['test']")
+            .replace("extra_deps='qiskit~=2.5'", "extra_deps=['qiskit~=2.5']")
+            .replace("stubgen_args=\"--quiet\"", "stubgen_args=[\"--quiet\"]")
+    );
+}

@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[NOX106]** · `string-session-argument` · Opt-in migration\
+  Wrap a single MQT Nox argument to prevent character-by-character expansion.
+  ([#53]) ([**@burgholzer**])
 - **[QISKIT102]** · `adapter-header-version` · Diagnostic only\
   Check the vendored Qiskit release against the C++ dispatch minimum. ([#50])
   ([**@burgholzer**])
@@ -254,6 +257,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#53]: https://github.com/munich-quantum-toolkit/checks/pull/53
 [#52]: https://github.com/munich-quantum-toolkit/checks/pull/52
 [#51]: https://github.com/munich-quantum-toolkit/checks/pull/51
 [#50]: https://github.com/munich-quantum-toolkit/checks/pull/50
@@ -340,6 +344,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [NOX103]: docs/rules/NOX103.md
 [NOX104]: docs/rules/NOX104.md
 [NOX105]: docs/rules/NOX105.md
+[NOX106]: docs/rules/NOX106.md
 [PKG101]: docs/rules/PKG101.md
 [PKG102]: docs/rules/PKG102.md
 [PKG103]: docs/rules/PKG103.md
