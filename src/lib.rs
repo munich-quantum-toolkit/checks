@@ -364,12 +364,7 @@ impl Plan {
         let mut inputs = Analysis::new(files);
         inputs.dependencies = files
             .get(DEPENDENCIES)
-            .map(|s| {
-                let all = self.tasks[DEPENDENCIES]
-                    .iter()
-                    .any(|r| matches!(r.check, Check::Cmake(_)));
-                Dependencies::parse(s, all, &mut report.skipped)
-            })
+            .map(|s| Dependencies::parse(s, &self.tasks[DEPENDENCIES], &mut report.skipped))
             .transpose()?;
         let sdk = files
             .get(SETUP)

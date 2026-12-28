@@ -102,6 +102,7 @@ pub struct Dependencies<'a> {
     source: &'a str,
     pins: Vec<Pin<'a>>,
     tree: Option<Tree>,
+    links: Vec<renovate::Link<'a>>,
 }
 
 fn argument<'a>(source: &'a str, node: Node) -> &'a str {
@@ -136,18 +137,37 @@ fn commands<'a>(
         })
 }
 
+type Bindings<'a> = BTreeMap<&'a str, Option<(Node<'a>, Node<'a>)>>;
+
+fn binding<'a>(values: &Bindings<'a>, key: &str, usage: Node) -> Option<Node<'a>> {
+    let (value, scope) = (*values.get(key)?)?;
+    let mut ancestors = std::iter::successors(usage.parent(), |n| n.parent());
+    (value.end_byte() < usage.start_byte() && ancestors.any(|n| n == scope)).then_some(value)
+}
+
 impl<'a> Dependencies<'a> {
-    pub fn parse(source: &'a str, all: bool, skipped: &mut Vec<String>) -> Result<Self> {
+    pub fn parse(source: &'a str, rules: &[&Rule], skipped: &mut Vec<String>) -> Result<Self> {
         let mut file = Self {
             source,
             pins: vec![],
             tree: parse(source, PATH, skipped)?,
+            links: vec![],
         };
         let Some(tree) = &file.tree else {
             return Ok(file);
         };
+        let all = rules.iter().any(|r| matches!(r.check, Check::Cmake(_)));
+        let core = rules
+            .iter()
+            .any(|r| matches!(r.check, Check::CmakeProject(_)));
+        let links = rules.iter().any(|r| r.code == renovate::REPOSITORY.code)
+            && source.contains("# renovate:");
+        if !all && !core && !links {
+            return Ok(file);
+        }
         let mut values = BTreeMap::new();
         let mut fetched = BTreeMap::new();
+        let mut declarations = vec![];
         for (name, command, list) in commands(tree, source) {
             let mut cursor = list.walk();
             let mut args = list
@@ -167,26 +187,32 @@ impl<'a> Dependencies<'a> {
                     .entry(key)
                     .and_modify(|v| *v = None)
                     .or_insert(binding);
-            } else if name.eq_ignore_ascii_case("FetchContent_Declare")
-                && let Some(package) = args.next()
-                && args.any(|n| argument(source, n) == "GIT_TAG")
-                && let Some(tag) = args.next()
-                && let Some(prefix) = argument(source, tag)
-                    .strip_prefix("${")
-                    .and_then(|s| s.strip_suffix("_REV}"))
-            {
-                let finds_core = prefix == "MQT_CORE"
-                    && argument(source, package) == "mqt-core"
-                    && args.any(|n| argument(source, n) == "FIND_PACKAGE_ARGS")
-                    && args
+            } else if name.eq_ignore_ascii_case("FetchContent_Declare") {
+                let args: Vec<_> = args.map(|n| argument(source, n)).collect();
+                let mut options = args.iter().copied();
+                if let Some(package) = options.next()
+                    && options.any(|arg| arg == "GIT_TAG")
+                    && let Some(prefix) = options
                         .next()
-                        .is_some_and(|n| argument(source, n) == "${MQT_CORE_MINIMUM_VERSION}")
-                    && args.next().is_none();
-                fetched.entry(prefix).or_insert((command, finds_core));
+                        .and_then(|tag| tag.strip_prefix("${"))
+                        .and_then(|s| s.strip_suffix("_REV}"))
+                {
+                    let finds_core = prefix == "MQT_CORE"
+                        && package == "mqt-core"
+                        && options.any(|arg| arg == "FIND_PACKAGE_ARGS")
+                        && options.eq(["${MQT_CORE_MINIMUM_VERSION}"]);
+                    fetched.entry(prefix).or_insert((command, finds_core));
+                }
+                if links {
+                    declarations.push((command, args));
+                }
             }
         }
+        if links {
+            file.links = renovate::links(source, &values, declarations);
+        }
         for (name, (fetch, finds_core)) in fetched {
-            if !all && !finds_core {
+            if !(all || core && finds_core) {
                 continue;
             }
             let minimum = format!("{name}_MINIMUM_VERSION");
@@ -194,11 +220,7 @@ impl<'a> Dependencies<'a> {
                 continue;
             }
             let read = |key: &str, rev| {
-                let (value, scope) = (*values.get(key)?)?;
-                let mut ancestors = std::iter::successors(fetch.parent(), |n| n.parent());
-                if value.end_byte() >= fetch.start_byte() || !ancestors.any(|n| n == scope) {
-                    return None;
-                }
+                let value = binding(&values, key, fetch)?;
                 Version::parse(source, value, rev)
             };
             let (Some(minimum), Some(revision)) =
