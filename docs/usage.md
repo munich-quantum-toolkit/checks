@@ -13,8 +13,8 @@ mqt-checks check --select DOC102 --diff README.md
 mqt-checks check --select DOC102 --fix --allow-migration DOC102 README.md
 ```
 
-Directory scans respect Git ignore files and skip common build, vendor and
-environment directories.
+Directory scans respect Git ignore files and skip common build and environment
+directories. Only the `VENDOR` checks scan `vendor/` for imported headers.
 
 ## Rule families
 
@@ -149,6 +149,16 @@ when both rules are selected.
 [REV101](rules/REV101.md) and [REV102](rules/REV102.md) check repo-review
 waivers that name Renovate or typos. Both warn by default. Projects with central
 configuration can ignore these checks.
+
+### VENDOR · SDK snapshots
+
+Checks apply to `vendor/<component>/<version>/PROVENANCE.json` when the version
+starts with a digit, including prereleases such as `0.16.0b3`.
+[VENDOR101](rules/VENDOR101.md) checks the embedded version,
+[VENDOR102](rules/VENDOR102.md) checks the license and header inventory, and
+[VENDOR103](rules/VENDOR103.md) checks their digests. Selecting a header,
+license or manifest checks that snapshot. All checks work offline and leave the
+imported files unchanged.
 
 ## Configuration
 

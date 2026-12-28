@@ -60,6 +60,8 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         "/bindings/mlir/.clang-tidy",
         "/noxfile.py",
         "/python/**/*.pyi",
+        "/vendor/*/*/PROVENANCE.json",
+        "/vendor/*/*/LICENSE",
         "/pyproject.toml",
         "/.github/workflows/*.yml",
         "/.github/workflows/*.yaml",
