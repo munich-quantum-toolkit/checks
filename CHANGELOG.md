@@ -14,9 +14,9 @@ a release and select individual rule codes to control adoption.
 
 - **[MLIR102]** · `const-mlir-handle` · Opt-in migration\
   Check explicit MLIR handles and views for `const` and offer to update
-  initialized local copies. ([**@burgholzer**])
+  initialized local copies. ([#32]) ([**@burgholzer**])
 - **[MLIR103]** · `module-handle-name` · Diagnostic only\
-  Recommend `moduleOp` for MLIR module handles named `module`.
+  Recommend `moduleOp` for MLIR module handles named `module`. ([#32])
   ([**@burgholzer**])
 - **[CI108]** · `implicit-success-gate` · Opt-in migration\
   Let a dedicated aggregate job evaluate failed and skipped dependencies.
@@ -173,6 +173,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#32]: https://github.com/munich-quantum-toolkit/checks/pull/32
 [#31]: https://github.com/munich-quantum-toolkit/checks/pull/31
 [#30]: https://github.com/munich-quantum-toolkit/checks/pull/30
 [#29]: https://github.com/munich-quantum-toolkit/checks/pull/29
