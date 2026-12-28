@@ -48,6 +48,9 @@ jobs:
       - name: Test and build a native wheel
         if: runner.os != 'Linux'
         shell: bash
+        # Match maturin's Apple silicon target so Cargo can reuse the tested C grammars.
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
         run: |
           cargo test --locked --release
           uv run --locked --only-group build maturin build --release --locked --out dist
