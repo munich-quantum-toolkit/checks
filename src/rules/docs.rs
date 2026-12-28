@@ -22,7 +22,22 @@ use super::{Check, Fix, Project, Rule};
 use crate::diagnostic::{Finding, Source, Span};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 use regex::Regex;
-use std::sync::LazyLock;
+use std::{ops::Range, sync::LazyLock};
+
+/// Markdown renders links and code inside an image description as plain alt text.
+pub(super) fn outside_alt_text() -> impl FnMut(&(Event<'_>, Range<usize>)) -> bool {
+    let mut depth = 0;
+    move |(event, _)| {
+        if matches!(event, Event::End(TagEnd::Image)) {
+            depth -= 1;
+        }
+        let visible = depth == 0;
+        if matches!(event, Event::Start(Tag::Image { .. })) {
+            depth += 1;
+        }
+        visible
+    }
+}
 
 pub const WAIVER: Rule = rule!(
     "DOC101",
@@ -64,7 +79,10 @@ fn check(path: &str, source: &str) -> Vec<Finding> {
     }
     let file = Source::new(path, source);
     let mut findings = Vec::new();
-    for (event, range) in Parser::new(source).into_offset_iter() {
+    for (event, range) in Parser::new(source)
+        .into_offset_iter()
+        .filter(outside_alt_text())
+    {
         let Event::Start(Tag::Link {
             link_type: LinkType::Inline,
             dest_url,
@@ -106,6 +124,7 @@ pub(super) fn commands(source: &str) -> impl Iterator<Item = &str> {
     let mut shell = false;
     Parser::new(source)
         .into_offset_iter()
+        .filter(outside_alt_text())
         .filter_map(move |(event, range)| {
             match event {
                 Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(language))) => {
