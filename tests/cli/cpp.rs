@@ -178,8 +178,11 @@ fn qiskit_migration_leaves_local_headers_macros_and_comments_alone() {
 #define API "qiskit.h"
 #include API
 /* #include "qiskit.h" */
-"#
-    .replace('\n', "\r\n");
+// hidden??/
+  #include "qiskit.h"
+#include extra "qiskit.h"
+#include "qiskit.h" // EOF"#
+        .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
     check(dir.path(), &["--select", "QISKIT", "--fix"], 1);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
@@ -392,16 +395,23 @@ fn qiskit_declarations_and_tables_must_share_a_branch_to_move() {
     let allowed = apply(&format!("{table}{api}"), 0);
     assert_eq!(allowed["changed"], serde_json::json!(["adapter.h"]));
     assert_eq!(fs::read_to_string(&file).unwrap(), format!("{api}{table}"));
+    let padded = "#include <qiskit/funcs.h>\t";
+    apply(&format!("{padded}\r\n{}", api.trim_end()), 0);
+    assert_eq!(fs::read_to_string(&file).unwrap(), format!("{api}{padded}"));
     let separate = format!("#if A\r\n{table}#else\r\n{api}#endif\r\n");
     assert_eq!(apply(&separate, 0)["diagnostics"], serde_json::json!([]));
     for input in [
         format!("{table}// API\r\n{api}"),
         format!("// NOLINTNEXTLINE\r\n{table}{api}"),
+        format!("// hidden\\ \r\n{table}{api}"),
+        format!("{table}#include <qiskit.h> // splice\\ \r\n"),
+        format!("#if A\r\n{table}{api}"),
+        format!("#if A\r\n#if B\r\n{table}{api}"),
     ] {
         let issue = &apply(&input, 1)["diagnostics"][0];
         assert_eq!(issue["code"], "QISKIT105");
         assert!(issue["replacement"].is_null());
-        assert_eq!(issue["related"]["line"], 3);
+        assert_eq!(issue["related"]["line"], input.lines().count());
         assert_eq!(fs::read_to_string(&file).unwrap(), input);
     }
 }

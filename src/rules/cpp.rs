@@ -164,7 +164,7 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
     })
 }
 
-fn splice(line: &str) -> bool {
+pub(super) fn splice(line: &str) -> bool {
     let line = line.trim_end();
     line.ends_with('\\') || line.ends_with("??/")
 }
