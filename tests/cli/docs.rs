@@ -78,6 +78,7 @@ fn doc102_edits_are_local_previewable_and_idempotent() {
     let path = dir.path().join("a.md");
     let source = concat!(
         "π [a](https://arxiv.org/pdf/2311.03454v2.pdf) and [b](https://arxiv.org/html/quant-ph/0208043)\r\n",
+        "![See [paper](https://arxiv.org/pdf/1905.06903)](plot.png)\r\n",
         "[figure](https://arxiv.org/html/1905.06903v3#S0.F3)\r\n",
         "[download PDF](https://arxiv.org/pdf/1905.06903)\r\n",
         "[label](https://arxiv.org/pdf/1905.06903?x=3)\r\n",
@@ -130,6 +131,7 @@ uv pip install "mqt-demo[qt-api]" 'other[test]'
 ```python
 pip install mqt-demo[example]
 ```
+![Install `uv add mqt-demo[omitted]`](help.png)
 `uv add --group test mqt-demo[example]` and `uv add ${pkg}[example]`
 "#
     .replace('\n', "\r\n");
@@ -188,6 +190,8 @@ ctest --preset "$preset"
 cmake --preset other -S nested
 wrapper cmake --preset other
 ```
+
+![Example `cmake --preset unseen`](example.svg)
 
 ```text
 cmake --preset other

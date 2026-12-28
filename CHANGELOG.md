@@ -38,6 +38,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Ignore links and commands inside Markdown image descriptions. This keeps
+  citation, installation, preset and release checks focused on rendered links
+  and code. ([#112]) ([**@burgholzer**])
 - Apply build, environment and vendor directory exclusions to explicit hook
   paths. ([#111]) ([**@burgholzer**])
 - Stop terminal highlights for whole-line edits such as [MLIR101] at the last
@@ -432,6 +435,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#112]: https://github.com/munich-quantum-toolkit/checks/pull/112
 [#111]: https://github.com/munich-quantum-toolkit/checks/pull/111
 [#109]: https://github.com/munich-quantum-toolkit/checks/pull/109
 [#108]: https://github.com/munich-quantum-toolkit/checks/pull/108

@@ -66,6 +66,7 @@ fn release_references_use_active_markdown_and_unambiguous_profiles() {
     let path = dir.path().join("UPGRADING.md");
     let source = r#"- ([#42], [#42]) ([**@Ada]) ([@bob]) ([@unknown]) ([**@both])
 - [#1](https://example.org) [#2][] [escaped][#3] ![#4] `[#5]` \[#6]
+- ![Example ![nested [#9]](nested.png) [@Ada]](credit.png)
 <!-- [#7] -->
 
 ```markdown

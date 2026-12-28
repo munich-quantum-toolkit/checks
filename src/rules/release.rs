@@ -52,6 +52,7 @@ impl<'a> Release<'a> {
         let mut heading = false;
         let missing = parser
             .by_ref()
+            .filter(super::docs::outside_alt_text())
             .filter_map(|(event, span)| {
                 let starts_heading = heading;
                 heading = matches!(
