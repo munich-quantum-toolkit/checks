@@ -21,6 +21,61 @@ use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;
 
+const BINDINGS: &str = "bindings/mlir/.clang-tidy";
+const DIALECTS: &str = "mlir/.clang-tidy";
+const DECLARATION: &str =
+    "# Mirror: mlir/.clang-tidy and bindings/mlir/.clang-tidy must stay identical.";
+
+pub const MIRROR: Rule = Rule {
+    code: "MLIR104",
+    name: "clang-tidy-mirror",
+    explanation: include_str!("../../docs/rules/MLIR104.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::RelatedFiles {
+        paths: &[BINDINGS, DIALECTS],
+        run: |path, files| {
+            let other = if path == BINDINGS { DIALECTS } else { BINDINGS };
+            let source = &files[path];
+            let mirror = files.get(other);
+            let target = mirror.map_or("", String::as_str);
+            if source == target
+                || ![source.as_str(), target]
+                    .iter()
+                    .any(|s| s.lines().next() == Some(DECLARATION))
+            {
+                return vec![];
+            }
+            let start: usize = source
+                .split_inclusive('\n')
+                .zip(target.split_inclusive('\n'))
+                .take_while(|(a, b)| a == b)
+                .map(|(line, _)| line.len())
+                .sum();
+            let span = |name: &str, text: &str| {
+                Span::new(
+                    name,
+                    text,
+                    start..start + text[start..].lines().next().unwrap_or("").len(),
+                )
+            };
+            vec![Finding {
+                code: MIRROR.code,
+                severity: Default::default(),
+                primary: span(path, source),
+                related: mirror.map(|s| span(other, s)),
+                message: if mirror.is_some() {
+                    format!("MLIR clang-tidy policy differs from `{other}`")
+                } else {
+                    format!("Missing declared clang-tidy mirror `{other}`")
+                },
+                help: "Review both MLIR policies and keep the declared copies identical".into(),
+                replacement: None,
+            }]
+        },
+    },
+};
+
 pub const VERIFY: Rule = Rule {
     code: "MLIR101",
     name: "redundant-parse-verification",

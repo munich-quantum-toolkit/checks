@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[MLIR104]** · `clang-tidy-mirror` · Diagnostic only\
+  Report a missing or divergent MLIR clang-tidy file when the policy declares an
+  identical mirror. ([#41]) ([**@burgholzer**])
 - **[CPP106]** · `block-doc-comment` · Opt-in migration\
   Convert standalone Doxygen blocks to `///` while keeping the documentation
   commands and skipping continued macros. ([#38]) ([**@burgholzer**])
@@ -200,6 +203,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#41]: https://github.com/munich-quantum-toolkit/checks/pull/41
 [#39]: https://github.com/munich-quantum-toolkit/checks/pull/39
 [#38]: https://github.com/munich-quantum-toolkit/checks/pull/38
 [#37]: https://github.com/munich-quantum-toolkit/checks/pull/37
@@ -264,6 +268,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [MLIR101]: docs/rules/MLIR101.md
 [MLIR102]: docs/rules/MLIR102.md
 [MLIR103]: docs/rules/MLIR103.md
+[MLIR104]: docs/rules/MLIR104.md
 [NOX101]: docs/rules/NOX101.md
 [NOX102]: docs/rules/NOX102.md
 [NOX103]: docs/rules/NOX103.md

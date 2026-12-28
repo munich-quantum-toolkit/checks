@@ -231,6 +231,22 @@ impl Plan {
                     }
                     continue;
                 }
+                Check::RelatedFiles { paths, .. } => {
+                    let changed = root
+                        || requested
+                            .iter()
+                            .any(|name| paths.iter().any(|path| Path::new(path).starts_with(name)));
+                    if changed && paths.iter().all(|path| settings.allows(rule, path)) {
+                        // The first existing file owns the diagnostic. The rest are supporting inputs.
+                        let mut primary = Some(rule);
+                        for &path in paths {
+                            if Path::new(path).try_exists()? {
+                                tasks.entry(path.into()).or_default().extend(primary.take());
+                            }
+                        }
+                    }
+                    continue;
+                }
                 Check::Review { configs, .. } => {
                     let path = "pyproject.toml";
                     let changed = configs.iter().any(|&file| {
@@ -403,6 +419,7 @@ impl Plan {
             let mut cpp = None;
             for rule in rules {
                 let mut found = match rule.check {
+                    Check::RelatedFiles { run, .. } => run(path, files),
                     Check::Workflow { run, .. } => run(
                         workflow.as_ref().unwrap(),
                         path,
