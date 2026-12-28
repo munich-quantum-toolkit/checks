@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[PKG106]** · `unknown-package-extra` · Diagnostic only\
   Catch undeclared extras requested by cibuildwheel or another extra in the same
-  distribution. ([**@burgholzer**])
+  distribution. ([#72]) ([**@burgholzer**])
 - **[PREK104]** · `outdated-uv-lock-hook` · Opt-in migration\
   Check the uv version in the lock hook against the project minimum and raise
   outdated tags on request. ([#70]) ([**@burgholzer**])
@@ -319,6 +319,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#72]: https://github.com/munich-quantum-toolkit/checks/pull/72
 [#71]: https://github.com/munich-quantum-toolkit/checks/pull/71
 [#70]: https://github.com/munich-quantum-toolkit/checks/pull/70
 [#69]: https://github.com/munich-quantum-toolkit/checks/pull/69
