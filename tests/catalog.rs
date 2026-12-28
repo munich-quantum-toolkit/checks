@@ -29,6 +29,7 @@ fn examples(section: &str) -> impl Iterator<Item = (&str, &str)> {
             "cmake" => "cmake/ExternalDependencies.cmake",
             "cmake cmake/SetupMLIR.cmake" => "cmake/SetupMLIR.cmake",
             "markdown docs/installation.md" => "docs/installation.md",
+            "dockerfile" => ".devcontainer/Dockerfile",
             "cpp" => "src/example.cpp",
             "markdown" => "CHANGELOG.md",
             "python" => "noxfile.py",

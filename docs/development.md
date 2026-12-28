@@ -52,7 +52,7 @@ report and a patch for each project in `target/impact`. Add
 edits with another executable. The pinned inputs cover Markdown,
 reStructuredText pages under `docs/` and `doc/`, root Nox and TOML files, GitHub
 workflows, hook and Renovate configurations, Python stubs under `python/`, C and
-C++ sources, the MLIR `.clang-tidy` pair and
+C++ sources, the MLIR `.clang-tidy` pair, `.devcontainer/Dockerfile` and
 `cmake/{ExternalDependencies,SetupMLIR}.cmake`. When adding an input type,
 extend the sparse checkout and fetch into a fresh directory.
 

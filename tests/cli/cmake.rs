@@ -256,3 +256,53 @@ fn edits_only_an_unambiguous_table_default_from_consistent_cache_settings() {
         assert_eq!(fs::read_to_string(&guide).unwrap(), ignored);
     }
 }
+
+#[test]
+fn migrates_the_installer_and_sdk_together_only_for_a_literal_recipe() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let setup = "cmake/SetupMLIR.cmake";
+    let docker = root.join(".devcontainer/Dockerfile");
+    fs::create_dir(root.join("cmake")).unwrap();
+    fs::create_dir(root.join(".devcontainer")).unwrap();
+    let url = "https://github.com/munich-quantum-software/setup-mlir/archive/";
+    let new = "a".repeat(40);
+    let old = "b".repeat(40);
+    let cache = format!(
+        r#"set(MQT_MLIR_MIN_VERSION "23.1" CACHE STRING "series")
+set(MQT_CORE_MLIR_VERSION "23.1.8" CACHE STRING "sdk")
+FetchContent_Declare(setup_mlir URL "{url}{new}.tar.gz")
+"#
+    );
+    let recipe = format!(
+        "RUN curl -fsSL {url}{old}.tar.gz | tar -xz -C /sdk --strip-components=1\r\nRUN bash /sdk/installation/setup-mlir.sh -v 23.1.7 -p /opt/llvm -a OFF\r\n"
+    );
+    fs::write(root.join(setup), &cache).unwrap();
+    fs::write(&docker, &recipe).unwrap();
+    check(root, &["--select", "CORE106", "--fix", setup], 1);
+    assert_eq!(fs::read_to_string(&docker).unwrap(), recipe);
+    let args = [
+        "--select",
+        "CORE106",
+        "--fix",
+        "--allow-migration",
+        "CORE106",
+        setup,
+    ];
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&docker).unwrap(),
+        recipe.replace(&old, &new).replace("23.1.7", "23.1.8")
+    );
+    for input in [
+        recipe.repeat(2),
+        recipe.replace("23.1.7", "$VERSION"),
+        recipe.replace("bash /sdk", "bash /other"),
+        format!("RUN cat <<EOF\n{recipe}EOF\n"),
+        format!("RUN echo \\\n# example\n{recipe}"),
+    ] {
+        fs::write(&docker, &input).unwrap();
+        check(root, &args, 0);
+        assert_eq!(fs::read_to_string(&docker).unwrap(), input);
+    }
+}
