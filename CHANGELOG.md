@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[NOX107]** · `unknown-sync-selector` · Opt-in migration\
+  Check group and extra names in MQT Nox install arguments. Switch the flag on
+  request when the name belongs to the other table. ([#68]) ([**@burgholzer**])
 - **[CMAKE103]** · `unknown-documented-preset` · Opt-in migration\
   Check documented configure, build and test commands and repair unambiguous
   preset spelling on request. ([#67]) ([**@burgholzer**])
@@ -305,6 +308,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#68]: https://github.com/munich-quantum-toolkit/checks/pull/68
 [#67]: https://github.com/munich-quantum-toolkit/checks/pull/67
 [#65]: https://github.com/munich-quantum-toolkit/checks/pull/65
 [#64]: https://github.com/munich-quantum-toolkit/checks/pull/64
@@ -412,6 +416,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [NOX104]: docs/rules/NOX104.md
 [NOX105]: docs/rules/NOX105.md
 [NOX106]: docs/rules/NOX106.md
+[NOX107]: docs/rules/NOX107.md
 [PKG101]: docs/rules/PKG101.md
 [PKG102]: docs/rules/PKG102.md
 [PKG103]: docs/rules/PKG103.md

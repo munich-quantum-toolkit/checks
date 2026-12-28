@@ -16,6 +16,8 @@
 // limitations under the License.
 
 pub(super) mod script;
+mod sync;
+pub use sync::SELECTOR;
 
 use super::{Check, Fix, Project, Rule, nodes};
 use crate::diagnostic::{Finding, Span};
@@ -50,9 +52,9 @@ pub const SEQUENCE: Rule = Rule {
     check: Check::Script(|file| Ok(sequences(file))),
 };
 
-fn sequences(file: &NoxFile) -> Vec<Finding> {
+fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, Node<'a>)> {
     let source = file.source;
-    let mut findings = Vec::new();
+    let mut arguments = Vec::new();
     for call in nodes(&file.tree).filter(|n| n.kind() == "call") {
         let Some(helper) = call
             .child_by_field_name("function")
@@ -82,24 +84,35 @@ fn sequences(file: &NoxFile) -> Vec<Finding> {
                     | ("docs" | "utils.run_sphinx", "sphinx_args")
                     | ("stubs", "stubgen_args")
             );
-            let raw = &source[value.byte_range()];
-            if !accepts_sequence || value.kind() != "string" || !raw.starts_with(['\'', '"']) {
-                continue;
+            if accepts_sequence {
+                arguments.push((name, value));
             }
-            let replacement = literal(value, source)
-                .filter(|s| !s.is_empty() && !s.contains(char::is_whitespace))
-                .filter(|s| name != "groups" || super::package::valid_name(s))
-                .map(|_| format!("[{raw}]"));
-            findings.push(Finding {
-                code: SEQUENCE.code,
-                severity: Default::default(),
-                primary: Span::new("noxfile.py", source, value.byte_range()),
-                message: format!("MQT Nox expands `{name}` one character at a time"),
-                help: "Pass a list with one item per argument".into(),
-                related: None,
-                replacement,
-            });
         }
+    }
+    arguments
+}
+
+fn sequences(file: &NoxFile) -> Vec<Finding> {
+    let source = file.source;
+    let mut findings = Vec::new();
+    for (name, value) in sequence_arguments(file) {
+        let raw = &source[value.byte_range()];
+        if value.kind() != "string" || !raw.starts_with(['\'', '"']) {
+            continue;
+        }
+        let replacement = literal(value, source)
+            .filter(|s| !s.is_empty() && !s.contains(char::is_whitespace))
+            .filter(|s| name != "groups" || super::package::valid_name(s))
+            .map(|_| format!("[{raw}]"));
+        findings.push(Finding {
+            code: SEQUENCE.code,
+            severity: Default::default(),
+            primary: Span::new("noxfile.py", source, value.byte_range()),
+            message: format!("MQT Nox expands `{name}` one character at a time"),
+            help: "Pass a list with one item per argument".into(),
+            related: None,
+            replacement,
+        });
     }
     findings
 }

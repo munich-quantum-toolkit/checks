@@ -309,3 +309,52 @@ other.tests(s, pytest_args='--quiet')
             .replace("stubgen_args=\"--quiet\"", "stubgen_args=[\"--quiet\"]")
     );
 }
+
+#[test]
+fn sync_selectors_require_local_names_and_an_unambiguous_flag_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("noxfile.py");
+    let project = dir.path().join("pyproject.toml");
+    let metadata = "[project]\nname='sample'\n[project.optional-dependencies]\ngpu_tools=[]\n[dependency-groups]\nbuild=[]\n";
+    fs::write(&project, metadata).unwrap();
+    let source = r#"mqt.nox.tests(s, install_args=['--no-editable', '--extra=build'])
+mqt.nox.utils.install(s, install_args=('--group', 'GPU-tools'))
+mqt.nox.minimums(s, install_args=['--extra', 'unknown'])
+mqt.nox.docs(s, install_args=['--all-extras', '--no-extra', 'build'])
+mqt.nox.qiskit(s, install_args=['--group=build', '--extra=gpu.tools'])
+mqt.nox.tests(s, install_args=['--project=other', '--group=other'])
+mqt.nox.tests(s, install_args=['--extra', choose()])
+mqt.nox.tests(s, pytest_args=['--group=unknown'])
+other.tests(s, install_args=['--extra', 'build'])
+"#;
+    fs::write(&script, source).unwrap();
+    let args = ["--select", "NOX107", "--json", "--fix", "pyproject.toml"];
+    let result = check(dir.path(), &args, 1);
+    let diagnostics: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(diagnostics["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(fs::read_to_string(&script).unwrap(), source);
+    check(
+        dir.path(),
+        &[
+            "--select",
+            "NOX107",
+            "--fix",
+            "--allow-migration",
+            "NOX107",
+            "noxfile.py",
+        ],
+        1,
+    );
+    assert_eq!(
+        fs::read_to_string(&script).unwrap(),
+        source
+            .replace("--extra=build", "--group=build")
+            .replace("'--group', 'GPU-tools'", "'--extra', 'GPU-tools'")
+    );
+    fs::write(
+        project,
+        format!("{metadata}\n[tool.uv.workspace]\nmembers=['packages/*']"),
+    )
+    .unwrap();
+    check(dir.path(), &args, 0);
+}
