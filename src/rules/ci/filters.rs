@@ -125,11 +125,10 @@ fn check_maps(
         if call.calls(DETECTOR).is_none() {
             continue;
         }
-        for (field, input) in [
-            ("extend-default-filters", &call.with.extend_default_filters),
-            ("additional-filters", &call.with.additional_filters),
-        ] {
-            let Some(input) = input else { continue };
+        for field in ["extend-default-filters", "additional-filters"] {
+            let Some(input) = call.with.get(field) else {
+                continue;
+            };
             let raw = input.value.as_str().unwrap_or_default();
             if raw.contains("${{") {
                 skipped.push(format!("CI106 dynamic `{field}` at {path} (job {job})"));
@@ -218,8 +217,7 @@ fn check_conditions(
             };
             let raw = call
                 .with
-                .additional_filters
-                .as_ref()
+                .get("additional-filters")
                 .map_or("{}", |v| v.value.as_str().unwrap_or_default());
             if raw.contains("${{") {
                 skipped.push(format!(

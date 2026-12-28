@@ -347,3 +347,76 @@ fn ci103_tracks_stubs_session_declarations_without_running_python() {
     assert!(result.contains("dynamic check-stubs"));
     check(root, &["--select", "CI102", "--strict"], 0);
 }
+
+#[test]
+fn ci115_inherits_cpp_defaults_and_keeps_project_choices() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let path = root.join(".github/workflows/ci.yml");
+    let cpp = "munich-quantum-toolkit/workflows/.github/workflows/reusable-cpp-";
+    let source = format!(
+        r#"jobs:
+  lint:
+    uses: {cpp}linter.yml@v3.1.2
+    with:
+      clang-version: 23
+      build-project: true
+      files-changed-only: true
+      cpp-linter-extra-args: "-std=c++20 -Wunused-template"
+  test:
+    uses: {cpp}tests-ubuntu.yml@v3.1.2
+    with:
+      runs-on: ubuntu-26.04
+      preset-name: ubuntu
+      run-on-draft: false
+  package:
+    uses: {cpp}packaging.yml@v3.1.2
+    with:
+      runs-on: 'ubuntu-26.04'
+    secrets: inherit
+  other:
+    uses: other/workflows/.github/workflows/reusable-cpp-linter.yml@v3.1.2
+    with:
+      clang-version: 23
+"#
+    )
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = ["--select", "CI115", "--fix", "--allow-migration", "CI115"];
+    let result = check_json(root, &args[..3], 1);
+    assert_eq!(result["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source
+            .replacen("      clang-version: 23\r\n", "", 1)
+            .replace("      files-changed-only: true\r\n", "")
+            .replace("      runs-on: ubuntu-26.04\r\n", "")
+            .replace("    with:\r\n      runs-on: 'ubuntu-26.04'\r\n", "")
+    );
+}
+
+#[test]
+fn ci115_keeps_commented_inline_and_aliased_inputs_for_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let path = root.join(".github/workflows/ci.yml");
+    let lint = "munich-quantum-toolkit/workflows/.github/workflows/reusable-cpp-linter.yml@v3.1.2";
+    for entries in [
+        "\n      files-changed-only: true # keep",
+        " {clang-version: 23}",
+        "\n      build-project: &shared false",
+    ] {
+        let text = format!("jobs:\n  cpp:\n    uses: {lint}\n    with:{entries}\n");
+        fs::write(&path, &text).unwrap();
+        check(
+            root,
+            &["--select", "CI115", "--fix", "--allow-migration", "CI115"],
+            1,
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+}

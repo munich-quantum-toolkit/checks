@@ -57,20 +57,19 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
         let args = &call.with;
         // The workflow returns generated notes immediately without a changelog.
         if args
-            .has_changelog
-            .as_ref()
+            .get("has-changelog")
             .is_some_and(|v| v.value.as_bool() != Some(true))
         {
             continue;
         }
         let flag = if guide {
-            let input = args.has_upgrade_guide.as_ref();
+            let input = args.get("has-upgrade-guide");
             if input.is_some_and(|v| v.value.as_bool() != Some(true)) {
                 continue;
             }
             input
         } else {
-            args.has_changelog.as_ref()
+            args.get("has-changelog")
         };
         let linked = !guide || flag.is_some();
         if exists == linked {
@@ -79,7 +78,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
         let mut primary = location(path, source, uses)?;
         let mut replacement = None;
         let (message, help) = if exists {
-            if let Some(version) = &args.version {
+            if let Some(version) = args.get("version") {
                 let (range, edit) = insert_before(
                     source,
                     yaml_range(version, source)?,
