@@ -43,6 +43,7 @@ pub use cmake::{
 };
 pub(crate) use cmake::{ROOT as CMAKE_ROOT, cmake_minimum};
 mod core;
+mod coverage;
 mod cpp;
 pub use cpp::CppFile;
 mod devcontainer;
@@ -141,6 +142,7 @@ pub const RULES: &[Rule] = &[
     package::EXTRA,
     package::CLASSIFIER,
     devcontainer::UV,
+    coverage::OPTIONS,
     prek::MISSING,
     prek::FILTERED,
     prek::order::RUFF,

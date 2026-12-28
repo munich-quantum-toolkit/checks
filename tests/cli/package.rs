@@ -19,6 +19,107 @@ use super::{check, check_json, parse_json};
 use std::fs;
 
 #[test]
+fn coverage_options_follow_their_section() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let args = ["--select", "PKG109", "--fix", "--allow-migration", "PKG109"];
+    let top = "[tool.coverage]\n";
+    let options = "precision = 1\nshow_missing = true\n";
+    let run = "[tool.coverage.run]\nsource = ['mqt']\n\n";
+    let report = "[tool.coverage.report]\n";
+    for (before, after) in [
+        (
+            format!(
+                "{top}branch = true\nsource = [\"lib\"]\nfail_under = 83.5\nparallel = false\n"
+            ),
+            format!(
+                "{top}run.branch = true\nrun.source = [\"lib\"]\nreport.fail_under = 83.5\nrun.parallel = false\n"
+            ),
+        ),
+        (
+            format!("{top}run.parallel = true\n{options}report.sort = 'Name'\n"),
+            format!(
+                "{top}run.parallel = true\nreport.precision = 1\nreport.show_missing = true\nreport.sort = 'Name'\n"
+            ),
+        ),
+        (
+            format!("{top}{options}\n{run}{report}skip_empty = true\n"),
+            format!("{run}{report}{options}skip_empty = true\n"),
+        ),
+        (
+            format!("{top}{options}\n{report}{options}"),
+            format!("{report}{options}"),
+        ),
+    ] {
+        let before = before.replace('\n', "\r\n");
+        fs::write(&path, &before).unwrap();
+        check(dir.path(), &args[..3], 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
+        check(dir.path(), &args, 0);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            after.replace('\n', "\r\n")
+        );
+        assert_eq!(
+            check_json(dir.path(), &args, 0)["changed"],
+            serde_json::json!([])
+        );
+    }
+    for body in [
+        "misspelled = true",
+        "include = ['*.py']",
+        "fail_under = 101",
+        "parallel = 0",
+        "precision = 1\nreport.precision = 2",
+        "precision = 1\nshow_missing = true\n[tool.coverage.report]\nprecision = 1",
+        "skip_empty = 'false'",
+        "precision = 10",
+        "skip_covered = true\n[tool.coverage.report] # notes",
+        "precision = 1\n[other]\n[tool.coverage.report]",
+    ] {
+        let source = format!("{top}{body}\n");
+        fs::write(&path, &source).unwrap();
+        let report = check_json(dir.path(), &args, 1);
+        assert!(report["diagnostics"][0]["replacement"].is_null());
+        assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    }
+    fs::write(
+        path,
+        "[tool.other]\nprecision = 1\n[tool.coverage.report]\nshow_missing = true\n",
+    )
+    .unwrap();
+    check(dir.path(), &args, 0);
+}
+
+#[test]
+fn coverage_edits_leave_interleaved_settings_to_their_own_rules() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let codes = "PKG109,LINT101";
+    let mixed = "tool.coverage.branch = true
+tool.ruff.lint.select = ['F']
+tool.coverage.fail_under = 80
+tool.coverage.omit = ['tests']
+";
+    fs::write(&path, mixed).unwrap();
+    let data = check_json(
+        dir.path(),
+        &["--select", codes, "--fix", "--allow-migration", codes],
+        1,
+    );
+    let remaining = data["diagnostics"].as_array().unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0]["primary"]["line"], 4);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        mixed
+            .replace(".branch", ".run.branch")
+            .replace(".fail_under", ".report.fail_under")
+            .replace("['F']", "[ \"ALL\" ]")
+    );
+}
+
+#[test]
 fn package_groups_resolve_across_includes_defaults_and_wheel_overrides() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
