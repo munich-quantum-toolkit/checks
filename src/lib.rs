@@ -272,6 +272,15 @@ impl Plan {
                     }
                     continue;
                 }
+                Check::Tool { configs, .. } => {
+                    if touched(configs)
+                        && let Some(path) = first_config(configs)?
+                        && settings.allows(rule, path)
+                    {
+                        tasks.entry(path.into()).or_default().push(rule);
+                    }
+                    continue;
+                }
                 Check::Review { configs, .. } => {
                     let path = "pyproject.toml";
                     let changed = configs.iter().any(|&file| {
@@ -424,24 +433,6 @@ impl Plan {
 
     fn analyze(&self, settings: &Settings, files: &Sources) -> Result<Report> {
         let mut report = self.report(settings);
-        let project = self
-            .tasks
-            .values()
-            .flatten()
-            .any(|rule| {
-                matches!(
-                    rule.check,
-                    Check::Project(_)
-                        | Check::CmakeProject(_)
-                        | Check::RstPolicy(_)
-                        | Check::Nox(_)
-                        | Check::NoxProject(_)
-                        | Check::StubLayout(_)
-                        | Check::Review { .. }
-                )
-            })
-            .then(|| Project::parse(&files["pyproject.toml"]))
-            .transpose()?;
         let dependencies = files
             .get(DEPENDENCIES)
             .map(|s| {
@@ -499,7 +490,7 @@ impl Plan {
                     }
                     Check::Cmake(check) => check(dependencies.as_ref().unwrap()),
                     Check::CmakeProject(check) => {
-                        check(dependencies.as_ref().unwrap(), project.as_ref().unwrap())
+                        check(dependencies.as_ref().unwrap(), inputs.project()?)
                     }
                     Check::Markdown(check) => check(path, source),
                     Check::Release(check) => {
@@ -507,22 +498,26 @@ impl Plan {
                     }
                     Check::RstPolicy(check) => {
                         let example = files.keys().find(|name| rst_source(name)).unwrap();
-                        check(project.as_ref().unwrap(), example)
+                        check(inputs.project()?, example)
                     }
-                    Check::Review { run, .. } => run(project.as_ref().unwrap(), &inputs)?,
-                    Check::Project(check) => check(project.as_ref().unwrap()),
+                    Check::Review { run, .. } => run(inputs.project()?, &inputs)?,
+                    Check::Tool { run, .. } => {
+                        let doc = if path == "pyproject.toml" {
+                            inputs.project()?
+                        } else {
+                            &Project::parse(source).with_context(|| path.clone())?
+                        };
+                        run(path, doc).into_iter().collect()
+                    }
+                    Check::Project(check) => check(inputs.project()?),
                     Check::StubPatterns(check) => check(inputs.nox()?.unwrap(), path, source),
-                    Check::StubLayout(check) => check(
-                        inputs.nox()?.unwrap(),
-                        project.as_ref().unwrap(),
-                        &self.stubs,
-                    ),
-                    Check::NoxProject(check) => {
-                        check(project.as_ref().unwrap(), inputs.nox()?.unwrap())?
+                    Check::StubLayout(check) => {
+                        check(inputs.nox()?.unwrap(), inputs.project()?, &self.stubs)
                     }
+                    Check::NoxProject(check) => check(inputs.project()?, inputs.nox()?.unwrap())?,
                     Check::Nox(check) => check(
                         inputs.nox()?.unwrap(),
-                        project.as_ref().unwrap(),
+                        inputs.project()?,
                         &mut report.skipped,
                     ),
                     Check::Script(check) => check(inputs.nox()?.unwrap())?,

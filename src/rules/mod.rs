@@ -29,6 +29,7 @@ pub use cpp::CppFile;
 mod docs;
 mod handles;
 mod includes;
+mod lint;
 mod mlir;
 mod nox;
 pub use nox::NoxFile;
@@ -77,6 +78,8 @@ pub const RULES: &[Rule] = &[
     cpp::BLOCK,
     docs::WAIVER,
     docs::RULE,
+    lint::RUFF,
+    lint::TY,
     mlir::VERIFY,
     handles::CONST,
     handles::MODULE,
@@ -152,6 +155,7 @@ impl Finding {
 
 pub struct Analysis<'a> {
     pub files: &'a crate::Sources,
+    project: std::cell::OnceCell<Project<'a>>,
     nox: std::cell::OnceCell<NoxFile<'a>>,
     hooks: std::cell::OnceCell<ci::Hooks>,
 }
@@ -160,9 +164,18 @@ impl<'a> Analysis<'a> {
     pub fn new(files: &'a crate::Sources) -> Self {
         Self {
             files,
+            project: Default::default(),
             nox: Default::default(),
             hooks: Default::default(),
         }
+    }
+
+    pub(crate) fn project(&self) -> Result<&Project<'a>> {
+        if let Some(project) = self.project.get() {
+            return Ok(project);
+        }
+        let project = Project::parse(&self.files[package::PATH])?;
+        Ok(self.project.get_or_init(|| project))
     }
 
     pub fn nox(&self) -> Result<Option<&NoxFile<'a>>> {
@@ -209,6 +222,10 @@ pub enum Check {
     Release(fn(&Release) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
     RstPolicy(fn(&Project, &str) -> Vec<Finding>),
+    Tool {
+        configs: &'static [&'static str],
+        run: fn(&str, &Project) -> Option<Finding>,
+    },
     Project(fn(&Project) -> Vec<Finding>),
     StubPatterns(fn(&NoxFile, &str, &str) -> Vec<Finding>),
     StubLayout(fn(&NoxFile, &Project, &std::collections::BTreeSet<String>) -> Vec<Finding>),

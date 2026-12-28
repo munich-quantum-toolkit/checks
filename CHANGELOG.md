@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[LINT101]** · `ruff-select-all` · Opt-in migration\
+  Include `ALL` in Ruff lint selectors while retaining explicit selections and
+  ignores. ([#55]) ([**@burgholzer**])
+- **[LINT102]** · `ty-all-errors` · Opt-in migration\
+  Enable all ty rules as errors while preserving individual overrides. ([#55])
+  ([**@burgholzer**])
 - **[BIND106]** · `stubgen-output-option` · Opt-in migration\
   Move a stub generator directory override to `mqt.nox.stubs` and flag
   incompatible single-file output. ([#54]) ([**@burgholzer**])
@@ -260,6 +266,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#55]: https://github.com/munich-quantum-toolkit/checks/pull/55
 [#54]: https://github.com/munich-quantum-toolkit/checks/pull/54
 [#53]: https://github.com/munich-quantum-toolkit/checks/pull/53
 [#52]: https://github.com/munich-quantum-toolkit/checks/pull/52
@@ -340,6 +347,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP104]: docs/rules/CPP104.md
 [CPP105]: docs/rules/CPP105.md
 [CPP106]: docs/rules/CPP106.md
+[LINT101]: docs/rules/LINT101.md
+[LINT102]: docs/rules/LINT102.md
 [MLIR101]: docs/rules/MLIR101.md
 [MLIR102]: docs/rules/MLIR102.md
 [MLIR103]: docs/rules/MLIR103.md
