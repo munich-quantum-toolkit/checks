@@ -17,12 +17,14 @@
 
 pub mod config;
 pub mod diagnostic;
+mod discovery;
 pub mod edit;
 pub mod rules;
 
 use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::Report;
+use discovery::{Tree, rst_source};
 use rules::{
     Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Project, Release, Rule, SETUP, Sdk,
     Workflow,
@@ -61,54 +63,6 @@ fn relative(path: &Path) -> Result<String> {
     Ok(parts.join("/"))
 }
 
-fn discover(path: &Path, parents: bool, mut visit: impl FnMut(&Path) -> Result<()>) -> Result<()> {
-    let walker = ignore::WalkBuilder::new(path)
-        .hidden(false)
-        .git_global(false)
-        .parents(parents)
-        .filter_entry(|e| {
-            !matches!(
-                e.file_name().to_str(),
-                Some(".git" | "target" | ".venv" | "vendor" | "build" | "node_modules")
-            )
-        })
-        .build();
-    for entry in walker {
-        let entry = entry?;
-        if entry.file_type().is_some_and(|t| t.is_file()) {
-            visit(entry.path())?;
-        }
-    }
-    Ok(())
-}
-
-fn collect_paths(path: &Path, extension: &str, files: &mut BTreeSet<String>) -> Result<()> {
-    if !path.is_dir() || path.is_symlink() {
-        return Ok(());
-    }
-    discover(path, true, |file| {
-        if file.extension().is_some_and(|s| s == extension) {
-            files.insert(relative(file)?);
-        }
-        Ok(())
-    })
-}
-
-fn rst_source(path: &str) -> bool {
-    const SKIP: &[&str] = &[
-        "_build",
-        "build",
-        "vendor",
-        "vendored",
-        "third_party",
-        "fixtures",
-        "generated",
-    ];
-    (path.starts_with("docs/") || path.starts_with("doc/"))
-        && path.ends_with(".rst")
-        && !path.split('/').any(|part| SKIP.contains(&part))
-}
-
 fn first_config(configs: &[&'static str]) -> Result<Option<&'static str>> {
     for &path in configs {
         if Path::new(path).try_exists()? {
@@ -128,73 +82,30 @@ pub struct Plan {
 impl Plan {
     pub fn new(settings: &Settings, paths: &[PathBuf]) -> Result<Self> {
         let mut tasks = BTreeMap::<String, Vec<&Rule>>::new();
-        let mut markdown = BTreeSet::new();
-        let mut project_docs = BTreeSet::new();
-        let mut cpp = BTreeSet::new();
-        let mut releases = BTreeSet::new();
-        let mut rst = BTreeSet::new();
-        let mut workflows = BTreeSet::new();
-        let mut requested = BTreeSet::new();
-        let wants_rst = settings
-            .rules
-            .iter()
-            .any(|r| matches!(r.check, Check::RstPolicy(_)));
-        let wants_docs = settings
-            .rules
-            .iter()
-            .any(|r| matches!(r.check, Check::Markdown(_) | Check::ProjectDocs(_)));
-        let wants_cpp = settings
-            .rules
-            .iter()
-            .any(|r| matches!(r.check, Check::Cpp { .. }));
-        let mut add_source = |path: &Path| {
-            if wants_docs && path.extension().is_some_and(|s| s == "md") {
-                markdown.insert(relative(path)?);
-            } else if wants_cpp && CppFile::supports(path) {
-                cpp.insert(relative(path)?);
-            }
-            Ok(())
-        };
-        let wants_releases = settings
-            .rules
-            .iter()
-            .any(|r| matches!(r.check, Check::Release(_)));
-        for path in paths {
-            let name = relative(path)?;
-            if wants_releases {
-                for file in ["CHANGELOG.md", "UPGRADING.md"] {
-                    if (name.is_empty() || name == file) && Path::new(file).try_exists()? {
-                        releases.insert(file.to_owned());
-                    }
-                }
-            }
-            if workflow(Path::new(&name)) {
-                workflows.insert(name.clone());
-            } else {
-                requested.insert(name.clone());
-            }
-            if wants_rst && rst_source(&name) && path.is_file() && !path.is_symlink() {
-                rst.insert(name);
-            } else if (wants_docs || wants_cpp || wants_rst) && path.is_dir() {
-                if wants_docs || wants_cpp {
-                    discover(path, false, &mut add_source)?;
-                }
-                if wants_rst && matches!(name.split('/').next(), Some("docs" | "doc")) {
-                    collect_paths(path, "rst", &mut rst)?;
-                }
-            } else {
-                add_source(path)?;
-            }
-        }
+        let requested: BTreeSet<_> = paths.iter().map(|p| relative(p)).collect::<Result<_>>()?;
         let root = requested.contains("") || requested.contains("mqt-checks.toml");
         rules::vendor::plan(settings, &requested, root, &mut tasks)?;
         let project = root || requested.contains("pyproject.toml");
         let cmake = root || requested.contains("cmake") || requested.contains(DEPENDENCIES);
-        if wants_rst && project {
-            for dir in [Path::new("docs"), Path::new("doc")] {
-                collect_paths(dir, "rst", &mut rst)?;
+        let mut releases = BTreeSet::new();
+        if settings
+            .rules
+            .iter()
+            .any(|r| matches!(r.check, Check::Release(_)))
+        {
+            for file in ["CHANGELOG.md", "UPGRADING.md"] {
+                if (requested.contains("") || requested.contains(file))
+                    && Path::new(file).try_exists()?
+                {
+                    releases.insert(file.to_owned());
+                }
             }
         }
+        let workflows: BTreeSet<_> = requested
+            .iter()
+            .filter(|p| workflow(Path::new(p)))
+            .cloned()
+            .collect();
         let all_workflows = root || requested.contains(".github") || requested.contains(WORKFLOWS);
         let scan_all = |configs: &[&str]| {
             all_workflows || configs.iter().any(|name| requested.contains(*name))
@@ -227,48 +138,36 @@ impl Plan {
                     && (path.extension().is_some_and(|ext| ext == extension) || path.is_dir())
             })
         };
+        let script = root || requested.contains("noxfile.py");
+        let patterns = script || in_tree("bindings", "txt");
+        let layout = in_tree("python", "pyi");
+        let tree = Tree::scan(
+            settings,
+            &requested,
+            project,
+            patterns,
+            project || script || layout,
+        )?;
         let mut filenames = BTreeSet::new();
-        let mut patterns = None;
         for &rule in &settings.rules {
             let paths = match rule.check {
                 Check::Snapshot { .. } => continue,
                 Check::Workflow { configs, .. } if scan_all(configs) => &discovered,
                 Check::Workflow { .. } => &workflows,
-                Check::Markdown(_) => &markdown,
+                Check::Markdown(_) => &tree.markdown,
                 Check::ProjectDocs(_) => {
                     let metadata = "pyproject.toml";
                     if !settings.allows(rule, metadata) || !Path::new(metadata).try_exists()? {
                         continue;
                     }
-                    if project && !requested.contains("") {
-                        for dir in ["docs", "doc"] {
-                            collect_paths(Path::new(dir), "md", &mut project_docs)?;
-                        }
-                        if Path::new("README.md").try_exists()? {
-                            project_docs.insert("README.md".into());
-                        }
-                    } else {
-                        project_docs.extend(
-                            markdown
-                                .iter()
-                                .filter(|p| {
-                                    *p == "README.md"
-                                        || p.starts_with("docs/")
-                                        || p.starts_with("doc/")
-                                })
-                                .cloned(),
-                        );
-                    }
-                    &project_docs
+                    &tree.docs
                 }
-                Check::Cpp { .. } => &cpp,
+                Check::Cpp { .. } => &tree.cpp,
                 Check::Release(_) => &releases,
                 Check::RstPolicy(_) => {
                     let path = "pyproject.toml";
                     if settings.allows(rule, path)
-                        && let Some(example) = rst
-                            .iter()
-                            .find(|f| rst_source(f) && settings.allows(rule, f))
+                        && let Some(example) = tree.rst.iter().find(|f| settings.allows(rule, f))
                         && Path::new(path).try_exists()?
                     {
                         tasks.entry(example.clone()).or_default();
@@ -327,32 +226,20 @@ impl Plan {
                     continue;
                 }
                 Check::StubPatterns(_) | Check::PatternPaths(_) => {
-                    let script = "noxfile.py";
-                    let all = root || requested.contains(script);
-                    let dir = Path::new("bindings");
-                    if !(all || in_tree("bindings", "txt"))
-                        || !settings.allows(rule, script)
-                        || !Path::new(script).try_exists()?
+                    if !patterns
+                        || !settings.allows(rule, "noxfile.py")
+                        || !Path::new("noxfile.py").try_exists()?
                     {
                         continue;
                     }
-                    if patterns.is_none() {
-                        let mut paths = BTreeSet::new();
-                        collect_paths(dir, "txt", &mut paths)?;
-                        paths.retain(|p| !p.ends_with("/CMakeLists.txt"));
-                        patterns = Some(paths);
-                    }
-                    let paths = patterns
-                        .iter()
-                        .flatten()
-                        .filter(|p| settings.allows(rule, p));
+                    let paths = tree.patterns.iter().filter(|p| settings.allows(rule, p));
                     if matches!(rule.check, Check::PatternPaths(_)) {
                         filenames.extend(paths.cloned());
-                        tasks.entry(script.into()).or_default().push(rule);
+                        tasks.entry("noxfile.py".into()).or_default().push(rule);
                     } else {
                         for path in paths {
-                            if all || requested.iter().any(|p| Path::new(path).starts_with(p)) {
-                                tasks.entry(script.into()).or_default();
+                            if script || requested.iter().any(|p| Path::new(path).starts_with(p)) {
+                                tasks.entry("noxfile.py".into()).or_default();
                                 tasks.entry(path.clone()).or_default().push(rule);
                             }
                         }
@@ -360,17 +247,15 @@ impl Plan {
                     continue;
                 }
                 Check::NoxProject(_) | Check::StubLayout(_) => {
-                    let layout = matches!(rule.check, Check::StubLayout(_));
-                    if (project
-                        || requested.contains("noxfile.py")
-                        || (layout && in_tree("python", "pyi")))
+                    let is_layout = matches!(rule.check, Check::StubLayout(_));
+                    if (project || script || (is_layout && layout))
                         && settings.allows(rule, "pyproject.toml")
                         && settings.allows(rule, "noxfile.py")
                         && Path::new("pyproject.toml").try_exists()?
                         && Path::new("noxfile.py").try_exists()?
                     {
-                        let (primary, related) = if layout {
-                            collect_paths(Path::new("python"), "pyi", &mut filenames)?;
+                        let (primary, related) = if is_layout {
+                            filenames.extend(tree.stubs.iter().cloned());
                             ("noxfile.py", "pyproject.toml")
                         } else {
                             ("pyproject.toml", "noxfile.py")

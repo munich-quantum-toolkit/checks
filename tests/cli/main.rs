@@ -778,3 +778,33 @@ fn blanket_ruff_ignore_requires_review_even_when_all_is_selected() {
     assert_eq!(report["diagnostics"][0]["code"], "LINT101");
     assert!(report["diagnostics"][0]["replacement"].is_null());
 }
+
+#[test]
+fn nested_directory_checks_respect_parent_ignores_and_explicit_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join(".git")).unwrap();
+    fs::create_dir_all(root.join("docs/api")).unwrap();
+    fs::write(root.join(".gitignore"), "docs/api/\n*.draft.md\n").unwrap();
+    let example = "`uv add demo[qt]`\n";
+    for path in ["docs/api/index.md", "docs/note.draft.md", "docs/readme.md"] {
+        fs::write(root.join(path), example).unwrap();
+    }
+    let inputs = |paths: &[&str]| {
+        let args = [&["--select", "DOC103", "--show-plan"][..], paths].concat();
+        let report: serde_json::Value = serde_json::from_str(&check(root, &args, 0)).unwrap();
+        report["inputs"].clone()
+    };
+    for paths in [&["."][..], &["docs"], &["docs", "docs/api", "."]] {
+        assert_eq!(inputs(paths), serde_json::json!(["docs/readme.md"]));
+    }
+    assert_eq!(inputs(&["docs/api"]), serde_json::json!([]));
+    let ignored = "docs/api/index.md";
+    assert_eq!(inputs(&[ignored]), serde_json::json!([ignored]));
+    check(root, &["--select", "DOC103", "--fix", "docs"], 0);
+    assert_eq!(fs::read_to_string(root.join(ignored)).unwrap(), example);
+    assert_eq!(
+        fs::read_to_string(root.join("docs/readme.md")).unwrap(),
+        "`uv add \"demo[qt]\"`\n"
+    );
+}

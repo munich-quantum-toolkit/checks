@@ -15,7 +15,9 @@ mqt-checks check --select DOC102 --fix --allow-migration DOC102 README.md
 ```
 
 Directory scans respect Git ignore files and skip common build and environment
-directories. Only the `VENDOR` checks scan `vendor/` for imported headers.
+directories. Explicit Markdown and C++ file arguments bypass Git ignore
+patterns. Configured exclusions still apply. Only the `VENDOR` checks scan
+`vendor/` for imported headers.
 
 Use `--statistics` to see which rules account for the most findings. The table
 on stdout separates errors and warnings and counts available safe fixes and

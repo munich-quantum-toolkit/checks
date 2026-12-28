@@ -257,6 +257,9 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- Apply ancestor ignore files when checking a subdirectory and share traversal
+  across overlapping directory arguments. Explicit file arguments still work.
+  ([#62]) ([**@burgholzer**])
 - Preserve command exit codes when a pipe closes early. Stream JSON reports
   without building a second copy in memory. ([#51]) ([**@burgholzer**])
 - Prepare all `--fix` replacements before changing any files. A read-only
@@ -289,6 +292,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#62]: https://github.com/munich-quantum-toolkit/checks/pull/62
 [#61]: https://github.com/munich-quantum-toolkit/checks/pull/61
 [#60]: https://github.com/munich-quantum-toolkit/checks/pull/60
 [#59]: https://github.com/munich-quantum-toolkit/checks/pull/59

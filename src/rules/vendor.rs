@@ -20,7 +20,8 @@ use crate::{
     Sources,
     config::Settings,
     diagnostic::{Finding, Span},
-    discover, relative,
+    discovery::discover,
+    relative,
 };
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -132,7 +133,7 @@ pub(crate) fn plan(
         if members.is_empty() {
             continue;
         }
-        discover(root, true, |file| {
+        discover(root, vec![root.to_owned()], |file| {
             let path = relative(file)?;
             if member(&relative(file.strip_prefix(root)?)?)
                 && members.iter().any(|rule| settings.allows(rule, &path))
