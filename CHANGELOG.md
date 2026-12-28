@@ -257,6 +257,9 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- Apply ancestor ignore files when checking a subdirectory and share traversal
+  across overlapping directory arguments. Explicit file arguments still work.
+  ([**@burgholzer**])
 - Preserve command exit codes when a pipe closes early. Stream JSON reports
   without building a second copy in memory. ([#51]) ([**@burgholzer**])
 - Prepare all `--fix` replacements before changing any files. A read-only
