@@ -197,6 +197,11 @@ a release and select individual rule codes to control adoption.
 - ✨ Extend [NOX101] to the minimums, Qiskit, docs and stubs sessions and
   `mqt.nox.utils.install`. ([#14]) ([**@burgholzer**])
 
+### Fixed
+
+- Prepare all `--fix` replacements before changing any files. A read-only
+  destination now leaves earlier files untouched. ([#47]) ([**@burgholzer**])
+
 ## [0.0.1]
 
 _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
@@ -224,6 +229,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#47]: https://github.com/munich-quantum-toolkit/checks/pull/47
 [#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
 [#45]: https://github.com/munich-quantum-toolkit/checks/pull/45
 [#44]: https://github.com/munich-quantum-toolkit/checks/pull/44

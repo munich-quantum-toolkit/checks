@@ -111,6 +111,36 @@ fn selection_precedes_input_reads() {
     check(dir.path(), &["--select", "DOCC102", "note.md"], 2);
 }
 
+#[test]
+fn a_read_only_destination_prevents_the_entire_batch() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let first = root.join("a.md");
+    let last = root.join("b.md");
+    let source = "[a](https://arxiv.org/pdf/2311.03454)";
+    fs::write(&first, source).unwrap();
+    fs::write(&last, source).unwrap();
+    let original = fs::metadata(&last).unwrap().permissions();
+    let mut readonly = original.clone();
+    readonly.set_readonly(true);
+    fs::set_permissions(&last, readonly).unwrap();
+    let patch = check(root, &["--select", "DOC102", "--diff"], 1);
+    assert!(patch.contains("a.md") && patch.contains("b.md"));
+    let fix = ["--select", "DOC102", "--fix", "--allow-migration", "DOC102"];
+    check(root, &fix, 2);
+    fs::set_permissions(&last, original).unwrap();
+    assert_eq!(fs::read_to_string(&first).unwrap(), source);
+    assert_eq!(fs::read_to_string(&last).unwrap(), source);
+    assert_eq!(fs::read_dir(root).unwrap().count(), 2);
+    check(root, &fix, 0);
+    for file in [first, last] {
+        assert_eq!(
+            fs::read_to_string(file).unwrap(),
+            source.replace("pdf", "abs")
+        );
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn refuses_symlink_writes() {
