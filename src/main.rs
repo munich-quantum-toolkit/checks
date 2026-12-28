@@ -25,7 +25,12 @@ use mqt_checks::{
     edit,
     rules::{Fix, RULES},
 };
-use std::{path::PathBuf, process::ExitCode};
+use serde::Serialize;
+use std::{
+    io::{self, Write},
+    path::PathBuf,
+    process::ExitCode,
+};
 
 #[derive(Parser)]
 #[command(version = env!("MQT_CHECKS_VERSION"), about)]
@@ -94,7 +99,27 @@ struct Check {
     paths: Vec<PathBuf>,
 }
 
-fn render(report: &Report, files: &Sources, previewed: bool) {
+// A consumer such as head may finish early. Keep the lint status in that case.
+fn output(result: io::Result<()>) -> io::Result<()> {
+    match result {
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
+}
+
+fn write_json(value: &impl Serialize, pretty: bool) -> io::Result<()> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    if pretty {
+        serde_json::to_writer_pretty(&mut out, value)?;
+    } else {
+        serde_json::to_writer(&mut out, value)?;
+    }
+    writeln!(out)?;
+    out.flush()
+}
+
+fn render(report: &Report, files: &Sources, previewed: bool) -> io::Result<()> {
+    let mut err = io::stderr().lock();
     let renderer = Renderer::plain().decor_style(DecorStyle::Unicode);
     for f in &report.diagnostics {
         if previewed && f.replacement.is_some() {
@@ -134,14 +159,15 @@ fn render(report: &Report, files: &Sources, previewed: bool) {
             group = group.element(Level::HELP.message(hint));
         }
         group = group.element(Level::HELP.message(&f.help));
-        eprintln!("{}", renderer.render(&[group]));
+        writeln!(err, "{}", renderer.render(&[group]))?;
     }
     for path in &report.changed {
-        eprintln!("Updated {path}")
+        writeln!(err, "Updated {path}")?;
     }
     for reason in &report.skipped {
-        eprintln!("Skipped {reason}")
+        writeln!(err, "Skipped {reason}")?;
     }
+    Ok(())
 }
 
 fn check(args: Check, json: bool) -> Result<u8> {
@@ -163,7 +189,7 @@ fn check(args: Check, json: bool) -> Result<u8> {
     }
     let plan = Plan::new(&settings, &args.paths)?;
     if args.show_plan {
-        println!("{}", serde_json::to_string_pretty(&plan.report(&settings))?);
+        output(write_json(&plan.report(&settings), true))?;
         return Ok(0);
     }
     let (mut report, mut files) = plan.run(&settings)?;
@@ -178,15 +204,18 @@ fn check(args: Check, json: bool) -> Result<u8> {
             &args.allow_migration,
         )?;
         if args.diff {
-            print!("{patch}")
+            output(io::stdout().write_all(patch.as_bytes()))?;
         }
     }
     if json {
-        println!("{}", serde_json::to_string(&report)?);
+        output(write_json(&report, false))?;
     } else {
-        render(&report, &files, args.diff && !incomplete);
+        output(render(&report, &files, args.diff && !incomplete))?;
         if incomplete && (args.diff || args.fix) {
-            eprintln!("No edits produced because --strict found skipped inputs");
+            output(writeln!(
+                io::stderr(),
+                "No edits produced because --strict found skipped inputs"
+            ))?;
         }
     }
     if incomplete {
@@ -215,16 +244,17 @@ fn run() -> Result<u8> {
                 "Unknown rule or category. Use 'rule' to list available codes"
             );
             if json {
-                println!("{}", serde_json::to_string_pretty(&selected)?);
+                output(write_json(&selected, true))?;
             } else {
-                for r in selected {
+                let mut out = io::stdout().lock();
+                output(selected.into_iter().try_for_each(|r| {
                     if all || selector.as_deref() == Some(r.code) {
-                        println!("{}", r.explanation);
+                        writeln!(out, "{}", r.explanation)
                     } else {
                         let default = if r.default { " (default)" } else { "" };
-                        println!("{:<10} {:<32} {}{default}", r.code, r.name, r.fix);
+                        writeln!(out, "{:<10} {:<32} {}{default}", r.code, r.name, r.fix)
                     }
-                }
+                }))?;
             }
         }
         Command::Schema { target } => {
@@ -232,7 +262,7 @@ fn run() -> Result<u8> {
                 Schema::Config => schemars::schema_for!(Config),
                 Schema::Report => schemars::schema_for!(Report),
             };
-            println!("{}", serde_json::to_string_pretty(&schema)?);
+            output(write_json(&schema, true))?;
         }
     }
     Ok(0)
@@ -242,7 +272,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(code) => ExitCode::from(code),
         Err(e) => {
-            eprintln!("error: {e:#}");
+            let _ = writeln!(io::stderr(), "error: {e:#}");
             ExitCode::from(2)
         }
     }

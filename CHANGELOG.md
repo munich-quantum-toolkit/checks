@@ -220,6 +220,8 @@ a release and select individual rule codes to control adoption.
 
 ### Fixed
 
+- Preserve command exit codes when a pipe closes early. Stream JSON reports
+  without building a second copy in memory. ([**@burgholzer**])
 - Prepare all `--fix` replacements before changing any files. A read-only
   destination now leaves earlier files untouched. ([#47]) ([**@burgholzer**])
 
