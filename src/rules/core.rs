@@ -17,11 +17,11 @@
 
 use super::{
     Check, Fix, Project, Rule,
-    package::{PATH, canonical, distribution},
+    package::{PATH, Pin, pin},
 };
 use crate::diagnostic::{Finding, Span};
 use regex::Regex;
-use std::{ops::Range, sync::LazyLock};
+use std::sync::LazyLock;
 use toml_edit::{Item, Value};
 
 pub const REQUIREMENTS: Rule = Rule {
@@ -42,40 +42,15 @@ pub const EXCLUSION: Rule = Rule {
     check: Check::Project(|project| check(project, &EXCLUSION)),
 };
 
-/// A single, unconditional requirement bounded to one major.minor line.
-struct Pin<'a> {
-    line: &'a str,
-    range: Range<usize>,
-}
-
-fn pin<'a>(table: Option<&'a Item>, field: &str) -> Option<Pin<'a>> {
-    static SPEC: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^(~=|==)\s*((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.([0-9]+|\*)$").unwrap()
-    });
-    let mut entries = table?.get(field)?.as_array()?.iter().filter_map(|value| {
-        let text = value.as_str()?.trim();
-        let name = distribution(text);
-        (canonical(name) == "mqt-core").then(|| (value, text[name.len()..].trim_start()))
-    });
-    let (value, spec) = entries.next()?;
-    let caps = SPEC.captures(spec)?;
-    if entries.next().is_some() || (&caps[1] == "~=" && &caps[3] == "*") {
-        return None;
-    }
-    Some(Pin {
-        line: caps.get(2)?.as_str(),
-        range: value.span()?,
-    })
-}
-
 fn check(project: &Project, rule: &Rule) -> Vec<Finding> {
     let source = project.doc.raw();
     let mut findings = Vec::new();
-    let Some(build) = pin(project.doc.get("build-system"), "requires") else {
+    let requirement = |path: &[&str]| pin(project.get(path).and_then(Item::as_array), "mqt-core");
+    let Some(build) = requirement(&["build-system", "requires"]) else {
         return findings;
     };
-    let runtime = pin(project.doc.get("project"), "dependencies");
-    let group = pin(project.doc.get("dependency-groups"), "build");
+    let runtime = requirement(&["project", "dependencies"]);
+    let group = requirement(&["dependency-groups", "build"]);
     for (field, other) in [("runtime", &runtime), ("build group", &group)] {
         let Some(other) = other else { continue };
         if other.line == build.line {

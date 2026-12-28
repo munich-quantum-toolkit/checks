@@ -186,3 +186,91 @@ fn nox103_fixes_only_unambiguous_group_literals() {
     check(root, &["--select", "NOX103", "--fix"], 0);
     assert_eq!(fs::read_to_string(&path).unwrap(), expected);
 }
+
+#[test]
+fn nox104_migrates_only_an_older_dev_constraint_and_keeps_source_locations() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let script = concat!(
+        "# π\n# /// script\n# dependencies = [\n",
+        "#   'mqt-nox~=1.10.0',\n# ]\n# ///\nimport mqt.nox\n"
+    )
+    .replace('\n', "\r\n");
+    fs::write(root.join("noxfile.py"), &script).unwrap();
+    let project = root.join("pyproject.toml");
+    let source = "[dependency-groups]\nDev = ['MQT_Nox ~=1.9.4'] # old\n";
+    fs::write(&project, source).unwrap();
+    let result = check(
+        root,
+        &["--select", "NOX104", "--json", "--fix", "noxfile.py"],
+        1,
+    );
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let d = &report["diagnostics"][0];
+    assert_eq!(
+        d["related"]["bytes"]["start"],
+        script.find("'mqt-nox").unwrap()
+    );
+    assert_eq!(d["primary"]["bytes"]["start"], source.find("~=").unwrap());
+    assert_eq!(fs::read_to_string(&project).unwrap(), source);
+    let migrate = [
+        "--select",
+        "NOX104",
+        "--fix",
+        "--allow-migration",
+        "NOX104",
+        "pyproject.toml",
+    ];
+    check(root, &migrate, 0);
+    assert_eq!(
+        fs::read_to_string(&project).unwrap(),
+        source.replace("1.9.4", "1.10.0")
+    );
+    for spec in ["~=1.11.0", "~=0.9.0", "==1.9.*", r"~=1.9.\u0034"] {
+        let proposal = source.replace("'", "\"").replace("~=1.9.4", spec);
+        fs::write(&project, &proposal).unwrap();
+        check(root, &migrate, 1);
+        assert_eq!(fs::read_to_string(&project).unwrap(), proposal);
+    }
+    for spec in [
+        "~=1.10.3",
+        ">=1.0",
+        "~=1.9.4; python_version < \"3.13\"",
+        "~=1.9.4', 'mqt-nox~=1.8.0",
+    ] {
+        fs::write(&project, source.replace("~=1.9.4", spec)).unwrap();
+        check(root, &migrate, 0);
+    }
+    assert_eq!(fs::read_to_string(root.join("noxfile.py")).unwrap(), script);
+}
+
+#[test]
+fn nox105_checks_explicit_groups_only_on_tests_with_a_narrow_script_pin() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("noxfile.py");
+    let script = r#"# /// script
+# dependencies = ["MQT.Nox==1.0.*"]
+# ///
+import mqt.nox
+mqt.nox.tests(session, groups=custom)
+mqt.nox.tests(session, **options)
+mqt.nox.utils.install(session, groups=["test"])
+other.tests(session, groups=["test"])
+"#;
+    let args = ["--select", "NOX105", "--json"];
+    fs::write(&file, script).unwrap();
+    let result = check(dir.path(), &args, 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(report["diagnostics"][0]["primary"]["line"], 5);
+    assert_eq!(report["diagnostics"][0]["related"]["line"], 2);
+    for spec in [
+        "~=1.0",
+        "~=1.1.0",
+        "==1.0.2; sys_platform == 'darwin'",
+        "~=1.0.1\", \"mqt-nox~=1.1.0",
+    ] {
+        fs::write(&file, script.replace("==1.0.*", spec)).unwrap();
+        check(dir.path(), &args, 0);
+    }
+}

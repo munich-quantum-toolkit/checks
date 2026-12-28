@@ -106,6 +106,7 @@ pub struct NoxFile<'a> {
     pub(super) source: &'a str,
     tree: tree_sitter::Tree,
     sessions: OnceCell<Sessions<'a>>,
+    script: OnceCell<Option<script::Script>>,
 }
 
 impl<'a> NoxFile<'a> {
@@ -149,6 +150,7 @@ impl<'a> NoxFile<'a> {
             source,
             tree,
             sessions: OnceCell::new(),
+            script: OnceCell::new(),
         })
     }
 }

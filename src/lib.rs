@@ -426,7 +426,7 @@ impl Plan {
                         &self.stubs,
                     ),
                     Check::NoxProject(check) => {
-                        check(project.as_ref().unwrap(), inputs.nox()?.unwrap())
+                        check(project.as_ref().unwrap(), inputs.nox()?.unwrap())?
                     }
                     Check::Nox(check) => check(
                         inputs.nox()?.unwrap(),

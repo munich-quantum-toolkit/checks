@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[NOX104]** · `incompatible-mqt-nox-lines` · Opt-in migration\
+  Compare script and development requirements for `mqt-nox` and offer to update
+  an older compatible-release constraint in the dev group. ([**@burgholzer**])
+- **[NOX105]** · `unsupported-test-groups` · Diagnostic only\
+  Flag calls to `mqt.nox.tests` with `groups` when the script requires `mqt-nox`
+  1.0. ([**@burgholzer**])
 - **[PKG103]** · `invalid-group-name` · Diagnostic only\
   Report invalid dependency group names at their declarations. ([#35])
   ([**@burgholzer**])
@@ -245,6 +251,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [NOX101]: docs/rules/NOX101.md
 [NOX102]: docs/rules/NOX102.md
 [NOX103]: docs/rules/NOX103.md
+[NOX104]: docs/rules/NOX104.md
+[NOX105]: docs/rules/NOX105.md
 [PKG101]: docs/rules/PKG101.md
 [PKG102]: docs/rules/PKG102.md
 [PKG103]: docs/rules/PKG103.md

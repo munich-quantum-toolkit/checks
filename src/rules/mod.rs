@@ -70,6 +70,8 @@ pub const RULES: &[Rule] = &[
     nox::RULE,
     nox::script::DEPENDENCY,
     nox::SPELLING,
+    nox::script::VERSIONS,
+    nox::script::GROUPS,
     package::MISSING,
     package::SPELLING,
     package::INVALID,
@@ -172,7 +174,7 @@ pub enum Check {
     RstPolicy(fn(&Project, &str) -> Vec<Finding>),
     Project(fn(&Project) -> Vec<Finding>),
     StubLayout(fn(&NoxFile, &Project, &std::collections::BTreeSet<String>) -> Vec<Finding>),
-    NoxProject(fn(&Project, &NoxFile) -> Vec<Finding>),
+    NoxProject(fn(&Project, &NoxFile) -> Result<Vec<Finding>>),
     Nox(fn(&NoxFile, &Project, &mut Vec<String>) -> Vec<Finding>),
     Script(fn(&NoxFile) -> Result<Vec<Finding>>),
 }
