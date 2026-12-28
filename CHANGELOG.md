@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[REN102]** · `cmake-repository-mismatch` · Opt-in migration\
+  Compare the annotated GitHub repository with the one CMake fetches and align
+  `depName` on request. ([#74]) ([**@burgholzer**])
 - **[REN101]** · `unmatched-cmake-pin` · Opt-in migration\
   Report annotations the MQT Renovate preset would miss and repair spacing
   around supported CMake pins on request. ([#73]) ([**@burgholzer**])
@@ -322,6 +325,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#74]: https://github.com/munich-quantum-toolkit/checks/pull/74
 [#73]: https://github.com/munich-quantum-toolkit/checks/pull/73
 [#72]: https://github.com/munich-quantum-toolkit/checks/pull/72
 [#71]: https://github.com/munich-quantum-toolkit/checks/pull/71
@@ -465,6 +469,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [REL105]: docs/rules/REL105.md
 [REL106]: docs/rules/REL106.md
 [REN101]: docs/rules/REN101.md
+[REN102]: docs/rules/REN102.md
 [REV101]: docs/rules/REV101.md
 [REV102]: docs/rules/REV102.md
 [VENDOR101]: docs/rules/VENDOR101.md

@@ -123,6 +123,7 @@ pub const RULES: &[Rule] = &[
     release::MISSING_USER,
     release::PR_PATH,
     cmake::renovate::ANNOTATION,
+    cmake::renovate::REPOSITORY,
     review::RENOVATE,
     review::TYPOS,
     vendor::VERSION,

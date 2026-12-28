@@ -194,6 +194,8 @@ when both rules are selected.
 
 [REN101](rules/REN101.md) checks annotated CMake pins against the shared MQT
 preset. It can repair the comment syntax and remove intervening blank lines.
+[REN102](rules/REN102.md) checks that the repository in each annotation agrees
+with the GitHub URL in the corresponding CMake fetch declaration.
 
 ### REV · repo-review waivers
 

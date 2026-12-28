@@ -356,3 +356,57 @@ set(OTHER_TAG main)
     fs::write(root.join("renovate.json"), "{}").unwrap();
     run(PATH, 0);
 }
+
+#[test]
+fn renovate_matches_only_unique_in_scope_fetch_revisions() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("cmake")).unwrap();
+    fs::write(
+        root.join("renovate.json"),
+        r#"{"extends":["github>munich-quantum-toolkit/templates//renovate/cmake"]}"#,
+    )
+    .unwrap();
+    let file = root.join(PATH);
+    let pin = r#"# renovate: datasource=github-tags depName=old/repo
+set(DEP_REV "0123456789abcdef0123456789abcdef01234567" # tag=v1.2.3
+    CACHE STRING "Revision")
+set(OWNER "demo" CACHE STRING "Owner")
+"#;
+    let git = "FetchContent_Declare(lib GIT_REPOSITORY https://github.com/${OWNER}/lib.git GIT_TAG ${DEP_REV})\n";
+    let url = "set(URL https://github.com/demo/lib/archive/${DEP_REV}.tar.gz)\nFetchContent_Declare(lib URL ${URL})\n";
+    let verify = |before: String, after: String| {
+        fs::write(&file, before).unwrap();
+        check(
+            root,
+            &[
+                "--select",
+                "REN",
+                "--fix",
+                "--allow-migration",
+                "REN101",
+                "--allow-migration",
+                "REN102",
+                PATH,
+            ],
+            0,
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), after);
+    };
+    for fetch in [git, url] {
+        let source = format!("{pin}{fetch}");
+        verify(
+            source.replace("# renovate:", "#renovate:"),
+            source.replace("old/repo", "demo/lib"),
+        );
+        for unchanged in [
+            source.replace("old/repo", "DEMO/LIB"),
+            format!("{pin}unset(DEP_REV)\n{fetch}"),
+            format!("if(FALSE)\n{pin}endif()\n{fetch}"),
+            format!("{source}{}", git.replace("lib.git", "mirror.git")),
+            source.replace("github.com", "example.org"),
+        ] {
+            verify(unchanged.clone(), unchanged);
+        }
+    }
+}
