@@ -231,7 +231,8 @@ a release and select individual rule codes to control adoption.
 ### Changed
 
 - ⚡ Build each batch of edits in source order. When a recheck blocks an edit,
-  the error identifies the affected rule and location. ([**@burgholzer**])
+  the error identifies the affected rule and location. ([#60])
+  ([**@burgholzer**])
 - ⚡ Reuse source positions for C++, Markdown and stub patterns so large batches
   of diagnostics avoid repeated full-file scans. ([#58]) ([**@burgholzer**])
 - Migration hints name deletions and direct long or multiline edits to `--diff`.
@@ -282,6 +283,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#60]: https://github.com/munich-quantum-toolkit/checks/pull/60
 [#59]: https://github.com/munich-quantum-toolkit/checks/pull/59
 [#58]: https://github.com/munich-quantum-toolkit/checks/pull/58
 [#57]: https://github.com/munich-quantum-toolkit/checks/pull/57
