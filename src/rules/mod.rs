@@ -24,6 +24,7 @@ mod core;
 mod cpp;
 pub use cpp::CppFile;
 mod docs;
+mod handles;
 mod includes;
 mod mlir;
 mod nox;
@@ -64,6 +65,8 @@ pub const RULES: &[Rule] = &[
     docs::WAIVER,
     docs::RULE,
     mlir::VERIFY,
+    handles::CONST,
+    handles::MODULE,
     nox::RULE,
     nox::DEPENDENCY,
     nox::SPELLING,
