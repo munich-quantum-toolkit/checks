@@ -9,7 +9,7 @@
     | ^docs?/.*\.rst$
     | ^(?:
         (?:bindings/)?mlir/\.clang-tidy
-        | cmake/ExternalDependencies\.cmake
+        | cmake/(?:ExternalDependencies|SetupMLIR)\.cmake
         | noxfile\.py | pyproject\.toml | mqt-checks\.toml
         | prek\.toml | \.pre-commit-config\.ya?ml
         | (?:\.(?:github|gitlab)/)?renovate\.json[5c]?

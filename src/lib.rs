@@ -23,7 +23,9 @@ pub mod rules;
 use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::Report;
-use rules::{Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Project, Rule, Workflow};
+use rules::{
+    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Project, Rule, SETUP, Sdk, Workflow,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -210,6 +212,11 @@ impl Plan {
                 }
             }
         }
+        let touched = |paths: &[&str]| {
+            root || requested
+                .iter()
+                .any(|name| paths.iter().any(|path| Path::new(path).starts_with(name)))
+        };
         let mut stubs = BTreeSet::new();
         for &rule in &settings.rules {
             let paths = match rule.check {
@@ -231,12 +238,20 @@ impl Plan {
                     }
                     continue;
                 }
+                Check::Sdk { target, .. } => {
+                    let pair = [SETUP, target];
+                    if touched(&pair)
+                        && pair.iter().all(|p| settings.allows(rule, p))
+                        && Path::new(SETUP).try_exists()?
+                        && Path::new(target).try_exists()?
+                    {
+                        tasks.entry(SETUP.into()).or_default();
+                        tasks.entry(target.into()).or_default().push(rule);
+                    }
+                    continue;
+                }
                 Check::RelatedFiles { paths, .. } => {
-                    let changed = root
-                        || requested
-                            .iter()
-                            .any(|name| paths.iter().any(|path| Path::new(path).starts_with(name)));
-                    if changed && paths.iter().all(|path| settings.allows(rule, path)) {
+                    if touched(paths) && paths.iter().all(|path| settings.allows(rule, path)) {
                         // The first existing file owns the diagnostic. The rest are supporting inputs.
                         let mut primary = Some(rule);
                         for &path in paths {
@@ -407,6 +422,11 @@ impl Plan {
                 Dependencies::parse(s, all, &mut report.skipped)
             })
             .transpose()?;
+        let sdk = files
+            .get(SETUP)
+            .map(|s| Sdk::parse(s, &mut report.skipped))
+            .transpose()?
+            .flatten();
         let inputs = Analysis::new(files);
         for (path, rules) in &self.tasks {
             let source = &files[path];
@@ -435,6 +455,9 @@ impl Plan {
                             None => cpp.insert(CppFile::parse(path, source, rules)?),
                         };
                         run(file)
+                    }
+                    Check::Sdk { run, .. } => {
+                        sdk.as_ref().map_or_else(Vec::new, |sdk| run(sdk, source))
                     }
                     Check::Cmake(check) => check(dependencies.as_ref().unwrap()),
                     Check::CmakeProject(check) => {
