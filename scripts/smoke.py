@@ -53,11 +53,18 @@ def main(directory: Path) -> None:
         pages = {p.stem: p.read_text(encoding="utf-8") for p in Path("docs/rules").glob("*.md")}
         policies = {"safe": "Safe fix", "migration": "Opt-in migration", "none": "Diagnostic only"}
         changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
-        for rule in rules:
+        index = run("rule").splitlines()
+        for rule, line in zip(rules, index, strict=True):
+            assert line.split()[:2] == [rule["code"], rule["name"]], line
+            assert policies[rule["fix"]] in line, line
+            assert ("(default)" in line) == rule["default"], line
             assert rule["explanation"] == pages.pop(rule["code"]), rule["code"]
             entry = f"**[{rule['code']}]** · `{rule['name']}` · {policies[rule['fix']]}"
             assert entry in changelog, entry
         assert not pages, pages.keys()
+        assert run("rule", "NOX").splitlines() == [line for line in index if line.startswith("NOX")]
+        assert run("rule", rules[0]["code"]).rstrip() == rules[0]["explanation"].rstrip()
+        run("rule", "NOX1", status=2)
         run("check", "--select", "INVALID", status=2)
         note = Path(work) / "note.md"
         note.write_bytes(b"[a](https://arxiv.org/pdf/2311.03454v2.pdf)\r\n")
