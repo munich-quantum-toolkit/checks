@@ -36,6 +36,7 @@ mod package;
 pub use package::Project;
 mod qdmi;
 mod release;
+pub use release::Release;
 mod review;
 
 use crate::diagnostic::Finding;
@@ -93,6 +94,8 @@ pub const RULES: &[Rule] = &[
     release::TARGET,
     release::PULL_REQUESTS,
     release::CONTRIBUTORS,
+    release::MISSING_PR,
+    release::MISSING_USER,
     review::RENOVATE,
     review::TYPOS,
 ];
@@ -187,7 +190,7 @@ pub enum Check {
     },
     Cmake(fn(&Dependencies) -> Vec<Finding>),
     CmakeProject(fn(&Dependencies, &Project) -> Vec<Finding>),
-    Release(fn(&str, &str, &pulldown_cmark::RefDefs) -> Vec<Finding>),
+    Release(fn(&Release) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
     RstPolicy(fn(&Project, &str) -> Vec<Finding>),
     Project(fn(&Project) -> Vec<Finding>),

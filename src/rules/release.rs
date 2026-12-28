@@ -17,9 +17,53 @@
 
 use super::{Check, Fix, Rule};
 use crate::diagnostic::{Finding, Span};
-use pulldown_cmark::RefDefs;
+use pulldown_cmark::{BrokenLink, CowStr, Event, LinkType, OffsetIter, Options, Parser, Tag};
 use regex::Regex;
+use std::ops::Range;
 use std::sync::LazyLock;
+
+type Resolver<'a> = fn(BrokenLink<'a>) -> Option<(CowStr<'a>, CowStr<'a>)>;
+
+pub struct Release<'a> {
+    path: &'a str,
+    source: &'a str,
+    parser: OffsetIter<'a, Resolver<'a>>,
+    missing: Vec<Range<usize>>,
+}
+
+impl<'a> Release<'a> {
+    pub fn parse(path: &'a str, source: &'a str) -> Self {
+        // Surface unresolved shortcuts as link events, preserving literal examples and images.
+        let resolve: Resolver = |link| {
+            (link.link_type == LinkType::Shortcut
+                && (link.reference.starts_with('#') || link.reference.contains('@')))
+            .then_some(("".into(), "".into()))
+        };
+        let mut parser =
+            Parser::new_with_broken_link_callback(source, Options::empty(), Some(resolve))
+                .into_offset_iter();
+        let missing = parser
+            .by_ref()
+            .filter_map(|(event, span)| {
+                (matches!(
+                    event,
+                    Event::Start(Tag::Link {
+                        link_type: LinkType::ShortcutUnknown,
+                        ..
+                    })
+                ) && !source[span.end..].starts_with(':')
+                    && !source[..span.start].ends_with('['))
+                .then_some(span)
+            })
+            .collect();
+        Self {
+            path,
+            source,
+            parser,
+            missing,
+        }
+    }
+}
 
 pub const TARGET: Rule = Rule {
     code: "REL101",
@@ -34,10 +78,10 @@ static PR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\[#([1-9][0-9]*)\]:[ \t]+https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)/pull/([1-9][0-9]*)/?$").unwrap()
 });
 
-fn targets(path: &str, source: &str, defs: &RefDefs) -> Vec<Finding> {
+fn targets(file: &Release) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for (_, def) in defs.iter() {
-        let Some(parts) = PR.captures(&source[def.span.clone()]) else {
+    for (_, def) in file.parser.reference_definitions().iter() {
+        let Some(parts) = PR.captures(&file.source[def.span.clone()]) else {
             continue;
         };
         if parts[1] == parts[3] {
@@ -48,7 +92,7 @@ fn targets(path: &str, source: &str, defs: &RefDefs) -> Vec<Finding> {
         findings.push(Finding {
             code: TARGET.code,
             severity: Default::default(),
-            primary: Span::new(path, source, start..start + number.len()),
+            primary: Span::new(file.path, file.source, start..start + number.len()),
             related: None,
             message: format!(
                 "Reference [#{}] links to PR #{} in {}",
@@ -80,7 +124,7 @@ pub const CONTRIBUTORS: Rule = Rule {
     check: Check::Release(contributors),
 };
 
-fn pull_requests(path: &str, source: &str, defs: &RefDefs) -> Vec<Finding> {
+fn pull_requests(file: &Release) -> Vec<Finding> {
     static HEADER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
             r"(?im)^<!--[ \t]*(?:PR|pull request) links(?: \(sorted by PR number in descending order\))?[ \t]*-->(?:[ \t]*\r?\n)+",
@@ -88,9 +132,7 @@ fn pull_requests(path: &str, source: &str, defs: &RefDefs) -> Vec<Finding> {
         .unwrap()
     });
     sorted_section(
-        path,
-        source,
-        defs,
+        file,
         (&HEADER, &["[#"]),
         &PULL_REQUESTS,
         "Order PR link definitions by descending PR number",
@@ -105,48 +147,32 @@ fn pull_requests(path: &str, source: &str, defs: &RefDefs) -> Vec<Finding> {
     )
 }
 
-fn contributors(path: &str, source: &str, defs: &RefDefs) -> Vec<Finding> {
+fn contributors(file: &Release) -> Vec<Finding> {
     static HEADER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?im)^<!--[ \t]*contributors?(?: links)?[ \t]*-->(?:[ \t]*\r?\n)+").unwrap()
     });
-    static USER: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(
-            r"^\[(\*\*)?@([a-zA-Z0-9-]+)(\*\*)?\]:[ \t]+https://github\.com/([a-zA-Z0-9-]+)/?$",
-        )
-        .unwrap()
-    });
     sorted_section(
-        path,
-        source,
-        defs,
+        file,
         (&HEADER, &["[**@", "[@"]),
         &CONTRIBUTORS,
         "Order contributor link definitions alphabetically by GitHub login",
         |line| {
-            let parts = USER.captures(line)?;
-            if parts.get(1).is_some() != parts.get(3).is_some()
-                || !parts[2].eq_ignore_ascii_case(&parts[4])
-            {
-                return None;
-            }
-            Some((
-                parts.get(1).map_or("", |m| m.as_str()),
-                parts[2].to_ascii_lowercase(),
-            ))
+            let (style, login) = profile(line)?;
+            Some((style, login.to_ascii_lowercase()))
         },
     )
 }
 
 fn sorted_section<'a, K: Ord>(
-    path: &str,
-    source: &'a str,
-    defs: &RefDefs,
+    file: &Release<'a>,
     (header, prefixes): (&Regex, &[&str]),
     rule: &Rule,
     message: &str,
     key: impl Fn(&'a str) -> Option<(&'a str, K)>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
+    let source = file.source;
+    let defs = file.parser.reference_definitions();
     'section: for marker in header.find_iter(source) {
         let start = marker.end();
         let newline = if marker.as_str().ends_with("\r\n") {
@@ -201,7 +227,7 @@ fn sorted_section<'a, K: Ord>(
         findings.push(Finding {
             code: rule.code,
             severity: Default::default(),
-            primary: Span::new(path, source, start..start + replacement.len()),
+            primary: Span::new(file.path, file.source, start..start + replacement.len()),
             related: None,
             message: message.into(),
             help: "Keep release entries and their visible credits in their original order".into(),
@@ -209,4 +235,95 @@ fn sorted_section<'a, K: Ord>(
         });
     }
     findings
+}
+
+fn profile(line: &str) -> Option<(&str, &str)> {
+    static USER: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"^\[(\*\*)?@([a-zA-Z0-9-]+)(\*\*)?\]:[ \t]+https://github\.com/([a-zA-Z0-9-]+)/?$",
+        )
+        .unwrap()
+    });
+    let parts = USER.captures(line)?;
+    if parts.get(1).is_some() != parts.get(3).is_some() || !parts[2].eq_ignore_ascii_case(&parts[4])
+    {
+        return None;
+    }
+    Some((
+        parts.get(1).map_or("", |m| m.as_str()),
+        parts.get(2)?.as_str(),
+    ))
+}
+
+pub const MISSING_PR: Rule = Rule {
+    code: "REL104",
+    name: "missing-pr-reference",
+    explanation: include_str!("../../docs/rules/REL104.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Release(|file| {
+        static LABEL: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"^\[#[1-9][0-9]*\]$").unwrap());
+        file.missing
+            .iter()
+            .filter(|span| LABEL.is_match(&file.source[(*span).clone()]))
+            .map(|span| Finding {
+                code: MISSING_PR.code,
+                severity: Default::default(),
+                primary: Span::new(file.path, file.source, span.clone()),
+                related: None,
+                message: format!(
+                    "Missing PR link definition for {}",
+                    &file.source[span.clone()]
+                ),
+                help: "Check the number and add the matching PR definition to the release links"
+                    .into(),
+                replacement: None,
+            })
+            .collect()
+    }),
+};
+
+pub const MISSING_USER: Rule = Rule {
+    code: "REL105",
+    name: "missing-contributor-reference",
+    explanation: include_str!("../../docs/rules/REL105.md"),
+    default: false,
+    fix: Fix::Safe,
+    check: Check::Release(|file| {
+        file.missing
+            .iter()
+            .filter_map(|span| credit(file, span.clone()))
+            .collect()
+    }),
+};
+
+fn credit(file: &Release, span: Range<usize>) -> Option<Finding> {
+    static LABEL: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^\[(?:\*\*)?@([A-Za-z0-9-]+)(?:\*\*)?\]$").unwrap());
+    let label = &file.source[span.clone()];
+    let login = LABEL.captures(label)?.get(1)?.as_str();
+    let defs = file.parser.reference_definitions();
+    let variants = [format!("**@{login}**"), format!("@{login}")];
+    let mut candidates = variants.into_iter().filter_map(|variant| {
+        let span = defs.get(&variant)?.span.clone();
+        profile(&file.source[span.clone()])?;
+        Some((
+            format!("[{variant}]"),
+            Span::new(file.path, file.source, span),
+        ))
+    });
+    let (replacement, related) = candidates
+        .next()
+        .filter(|_| candidates.next().is_none())
+        .unzip();
+    Some(Finding {
+        code: MISSING_USER.code,
+        severity: Default::default(),
+        primary: Span::new(file.path, file.source, span),
+        related,
+        message: format!("Unresolved contributor reference {label}"),
+        help: "Check the login and match its contributor link definition".into(),
+        replacement,
+    })
 }

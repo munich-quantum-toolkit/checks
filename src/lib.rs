@@ -24,7 +24,8 @@ use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::Report;
 use rules::{
-    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Project, Rule, SETUP, Sdk, Workflow,
+    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Project, Release, Rule, SETUP, Sdk,
+    Workflow,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -430,7 +431,7 @@ impl Plan {
         let inputs = Analysis::new(files);
         for (path, rules) in &self.tasks {
             let source = &files[path];
-            let mut markdown = None;
+            let mut release = None;
             let workflow = rules
                 .iter()
                 .any(|r| matches!(r.check, Check::Workflow { .. }))
@@ -465,9 +466,7 @@ impl Plan {
                     }
                     Check::Markdown(check) => check(path, source),
                     Check::Release(check) => {
-                        let parser =
-                            markdown.get_or_insert_with(|| pulldown_cmark::Parser::new(source));
-                        check(path, source, parser.reference_definitions())
+                        check(release.get_or_insert_with(|| Release::parse(path, source)))
                     }
                     Check::RstPolicy(check) => {
                         let example = files.keys().find(|name| rst_source(name)).unwrap();
