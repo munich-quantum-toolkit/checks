@@ -78,12 +78,11 @@ fn member(name: &str) -> bool {
 pub(crate) fn plan(
     settings: &Settings,
     requested: &BTreeSet<String>,
-    all: bool,
-    tasks: &mut BTreeMap<String, Vec<&'static Rule>>,
+    tasks: &mut crate::Tasks,
 ) -> Result<()> {
     let vendor = Path::new("vendor");
     let touched = |dir: &Path| {
-        all || requested
+        requested
             .iter()
             .any(|p| dir.starts_with(p) || Path::new(p).starts_with(dir))
     };

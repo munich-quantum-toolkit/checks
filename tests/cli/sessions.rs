@@ -46,6 +46,26 @@ fn project(nox: &str) -> tempfile::TempDir {
 }
 
 #[test]
+fn excluded_dependencies_are_neither_planned_nor_treated_as_missing() {
+    let dir = project("mqt.nox.tests(session)");
+    let root = dir.path();
+    fs::write(root.join(PATH), format!("jobs:\n  tests:\n{CALL}\n")).unwrap();
+    let report: serde_json::Value =
+        serde_json::from_str(&check(root, &["--select", "NOX101", "--json"], 1)).unwrap();
+    assert_eq!(report["inputs"], serde_json::json!(["noxfile.py"]));
+
+    fs::write(root.join("pyproject.toml"), "[project]").unwrap();
+    fs::write(
+        root.join("mqt-checks.toml"),
+        "exclude=['pyproject.toml']\n[per-file-ignores]\n'noxfile.py'=['CI105']",
+    )
+    .unwrap();
+    let output = check(root, &["--select", "NOX101,CI105", "--strict", "--json"], 0);
+    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(report["inputs"], serde_json::json!([]));
+}
+
+#[test]
 fn wraps_only_direct_names_and_preserves_unrelated_diagnostics() {
     let dir = project("@nox.session\ndef tests(s): pass");
     let path = dir.path().join(PATH);

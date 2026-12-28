@@ -34,6 +34,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 pub type Sources = BTreeMap<String, String>;
+type Tasks = BTreeMap<String, Vec<&'static Rule>>;
 
 const WORKFLOWS: &str = ".github/workflows";
 const HOOK_CONFIGS: [&str; 4] = [
@@ -73,21 +74,26 @@ fn first_config(configs: &[&'static str]) -> Result<Option<&'static str>> {
 }
 
 pub struct Plan {
+    settings: Settings,
     // Supporting inputs have no primary checks of their own.
-    tasks: BTreeMap<String, Vec<&'static Rule>>,
+    tasks: Tasks,
     // The in-memory recheck also needs paths whose contents we never read.
     filenames: BTreeSet<String>,
 }
 
 impl Plan {
-    pub fn new(settings: &Settings, paths: &[PathBuf]) -> Result<Self> {
-        let mut tasks = BTreeMap::<String, Vec<&Rule>>::new();
-        let requested: BTreeSet<_> = paths.iter().map(|p| relative(p)).collect::<Result<_>>()?;
-        let root = requested.contains("") || requested.contains("mqt-checks.toml");
-        rules::vendor::plan(settings, &requested, root, &mut tasks)?;
+    pub fn new(settings: Settings, paths: &[PathBuf]) -> Result<Self> {
+        let mut tasks = Tasks::new();
+        let mut requested: BTreeSet<_> =
+            paths.iter().map(|p| relative(p)).collect::<Result<_>>()?;
+        // A hook receiving the standalone config must reevaluate every selected rule.
+        if requested.remove("mqt-checks.toml") {
+            requested.insert(String::new());
+        }
+        let root = requested.contains("");
+        rules::vendor::plan(&settings, &requested, &mut tasks)?;
         let selected = |path: &str| root || requested.contains(path);
         let project = selected("pyproject.toml");
-        let cmake = selected("cmake") || selected(DEPENDENCIES);
         let mut releases = BTreeSet::new();
         if settings
             .rules
@@ -95,9 +101,7 @@ impl Plan {
             .any(|r| matches!(r.check, Check::Release(_)))
         {
             for file in ["CHANGELOG.md", "UPGRADING.md"] {
-                if (requested.contains("") || requested.contains(file))
-                    && Path::new(file).try_exists()?
-                {
+                if selected(file) && Path::new(file).try_exists()? {
                     releases.insert(file.to_owned());
                 }
             }
@@ -107,7 +111,7 @@ impl Plan {
             .filter(|p| workflow(Path::new(p)))
             .cloned()
             .collect();
-        let all_workflows = root || requested.contains(".github") || requested.contains(WORKFLOWS);
+        let all_workflows = selected(".github") || selected(WORKFLOWS);
         let scan_all = |configs: &[&str]| {
             all_workflows || configs.iter().any(|name| requested.contains(*name))
         };
@@ -129,7 +133,7 @@ impl Plan {
             }
         }
         let touched = |paths: &[&str]| {
-            root || requested
+            requested
                 .iter()
                 .any(|name| paths.iter().any(|path| Path::new(path).starts_with(name)))
         };
@@ -144,7 +148,7 @@ impl Plan {
         let patterns = script || in_tree("bindings", "txt");
         let layout = in_tree("python", "pyi");
         let tree = Tree::scan(
-            settings,
+            &settings,
             &requested,
             selected,
             patterns,
@@ -152,44 +156,75 @@ impl Plan {
         )?;
         let mut filenames = BTreeSet::new();
         for &rule in &settings.rules {
-            let paths = match rule.check {
-                Check::Snapshot { .. } => continue,
-                Check::Workflow { configs, .. } if scan_all(configs) => &discovered,
-                Check::Workflow { .. } => &workflows,
-                Check::Markdown(_) => &tree.markdown,
-                Check::ProjectDocs { metadata, .. } => {
-                    if !settings.allows(rule, metadata) || !Path::new(metadata).try_exists()? {
-                        continue;
+            let allowed = |path: &str| settings.allows(rule, path);
+            let mut pair = |tasks: &mut Tasks, primary: &str, related: &str| -> Result<()> {
+                let stubs = matches!(rule.check, Check::StubLayout(_));
+                if (touched(&[primary, related]) || (stubs && layout))
+                    && allowed(primary)
+                    && allowed(related)
+                    && Path::new(primary).try_exists()?
+                    && Path::new(related).try_exists()?
+                {
+                    if stubs {
+                        filenames.extend(tree.stubs.iter().cloned());
                     }
-                    &tree.docs
+                    tasks.entry(related.into()).or_default();
+                    tasks.entry(primary.into()).or_default().push(rule);
                 }
-                Check::Cpp { .. } => &tree.cpp,
-                Check::Release(_) => &releases,
+                Ok(())
+            };
+            let many = |tasks: &mut Tasks, paths: &BTreeSet<String>| {
+                for path in paths {
+                    if allowed(path) {
+                        tasks.entry(path.clone()).or_default().push(rule);
+                    }
+                }
+            };
+            let mut configured =
+                |primary: &[&'static str], configs: &[&'static str]| -> Result<()> {
+                    if (touched(primary) || touched(configs))
+                        && let Some(path) = first_config(primary)?
+                        && allowed(path)
+                    {
+                        if let Some(config) = first_config(configs)? {
+                            if !allowed(config) {
+                                return Ok(());
+                            }
+                            tasks.entry(config.into()).or_default();
+                        }
+                        tasks.entry(path.into()).or_default().push(rule);
+                    }
+                    Ok(())
+                };
+            match rule.check {
+                Check::Snapshot { .. } => {}
+                Check::Tool { configs, .. } => configured(configs, &[])?,
+                Check::Configured {
+                    primary, configs, ..
+                } => configured(primary, configs)?,
+                Check::Project(_) => configured(&["pyproject.toml"], &[])?,
+                Check::Cmake(_) => configured(&[DEPENDENCIES], &[])?,
+                Check::Script(_) => configured(&["noxfile.py"], &[])?,
+                Check::Nox(_) => configured(&["noxfile.py"], &["pyproject.toml"])?,
                 Check::RstPolicy(_) => {
                     let path = "pyproject.toml";
-                    if settings.allows(rule, path)
-                        && let Some(example) = tree.rst.iter().find(|f| settings.allows(rule, f))
+                    if allowed(path)
+                        && let Some(example) = tree.rst.iter().find(|f| allowed(f))
                         && Path::new(path).try_exists()?
                     {
                         tasks.entry(example.clone()).or_default();
                         tasks.entry(path.into()).or_default().push(rule);
                     }
-                    continue;
                 }
-                Check::Sdk { target, .. } => {
-                    let pair = [SETUP, target];
-                    if touched(&pair)
-                        && pair.iter().all(|p| settings.allows(rule, p))
-                        && Path::new(SETUP).try_exists()?
-                        && Path::new(target).try_exists()?
-                    {
-                        tasks.entry(SETUP.into()).or_default();
-                        tasks.entry(target.into()).or_default().push(rule);
-                    }
-                    continue;
-                }
+                Check::Sdk { target, .. } => pair(&mut tasks, target, SETUP)?,
+                Check::CmakeProject(_) => pair(&mut tasks, DEPENDENCIES, "pyproject.toml")?,
+                Check::NoxProject(_) => pair(&mut tasks, "pyproject.toml", "noxfile.py")?,
+                Check::StubLayout(_) => pair(&mut tasks, "noxfile.py", "pyproject.toml")?,
+                Check::Markdown(_) => many(&mut tasks, &tree.markdown),
+                Check::Cpp { .. } => many(&mut tasks, &tree.cpp),
+                Check::Release(_) => many(&mut tasks, &releases),
                 Check::RelatedFiles { paths, .. } => {
-                    if touched(paths) && paths.iter().all(|path| settings.allows(rule, path)) {
+                    if touched(paths) && paths.iter().all(|path| allowed(path)) {
                         // The first existing file owns the diagnostic. The rest are supporting inputs.
                         let mut primary = Some(rule);
                         for &path in paths {
@@ -198,42 +233,15 @@ impl Plan {
                             }
                         }
                     }
-                    continue;
-                }
-                Check::Tool { configs, .. } => {
-                    if touched(configs)
-                        && let Some(path) = first_config(configs)?
-                        && settings.allows(rule, path)
-                    {
-                        tasks.entry(path.into()).or_default().push(rule);
-                    }
-                    continue;
-                }
-                Check::Configured {
-                    primary, configs, ..
-                } => {
-                    if (touched(primary) || touched(configs))
-                        && let Some(path) = first_config(primary)?
-                        && settings.allows(rule, path)
-                    {
-                        if let Some(config) = first_config(configs)? {
-                            if !settings.allows(rule, config) {
-                                continue;
-                            }
-                            tasks.entry(config.into()).or_default();
-                        }
-                        tasks.entry(path.into()).or_default().push(rule);
-                    }
-                    continue;
                 }
                 Check::StubPatterns(_) | Check::PatternPaths(_) => {
                     if !patterns
-                        || !settings.allows(rule, "noxfile.py")
+                        || !allowed("noxfile.py")
                         || !Path::new("noxfile.py").try_exists()?
                     {
                         continue;
                     }
-                    let paths = tree.patterns.iter().filter(|p| settings.allows(rule, p));
+                    let paths = tree.patterns.iter().filter(|p| allowed(p));
                     if matches!(rule.check, Check::PatternPaths(_)) {
                         filenames.extend(paths.cloned());
                         tasks.entry("noxfile.py".into()).or_default().push(rule);
@@ -245,96 +253,67 @@ impl Plan {
                             }
                         }
                     }
-                    continue;
                 }
-                Check::NoxProject(_) | Check::StubLayout(_) => {
-                    let is_layout = matches!(rule.check, Check::StubLayout(_));
-                    if (project || script || (is_layout && layout))
-                        && settings.allows(rule, "pyproject.toml")
-                        && settings.allows(rule, "noxfile.py")
-                        && Path::new("pyproject.toml").try_exists()?
-                        && Path::new("noxfile.py").try_exists()?
-                    {
-                        let (primary, related) = if is_layout {
-                            filenames.extend(tree.stubs.iter().cloned());
-                            ("noxfile.py", "pyproject.toml")
-                        } else {
-                            ("pyproject.toml", "noxfile.py")
-                        };
-                        tasks.entry(related.into()).or_default();
-                        tasks.entry(primary.into()).or_default().push(rule);
-                    }
-                    continue;
-                }
-                Check::Project(_)
-                | Check::Nox(_)
-                | Check::Script(_)
-                | Check::Cmake(_)
-                | Check::CmakeProject(_) => {
-                    let path = match rule.check {
-                        Check::Cmake(_) if cmake => DEPENDENCIES,
-                        Check::CmakeProject(_)
-                            if (project || cmake)
-                                && settings.allows(rule, "pyproject.toml")
-                                && Path::new("pyproject.toml").try_exists()? =>
-                        {
-                            DEPENDENCIES
-                        }
-                        Check::Project(_) if project => "pyproject.toml",
-                        Check::Nox(_) if project => "noxfile.py",
-                        Check::Nox(_) | Check::Script(_)
-                            if root || requested.contains("noxfile.py") =>
-                        {
-                            "noxfile.py"
-                        }
-                        _ => continue,
+                Check::Workflow { configs, .. } => {
+                    let paths = if scan_all(configs) {
+                        &discovered
+                    } else {
+                        &workflows
                     };
-                    if settings.allows(rule, path) && Path::new(path).try_exists()? {
-                        if matches!(rule.check, Check::Nox(_) | Check::CmakeProject(_)) {
-                            tasks.entry("pyproject.toml".into()).or_default();
-                        }
-                        tasks.entry(path.into()).or_default().push(rule);
+                    let mut paths = paths.iter().filter(|path| allowed(path)).peekable();
+                    if paths.peek().is_none() {
+                        continue;
                     }
-                    continue;
+                    if configs == [WORKFLOWS] {
+                        // Only the names of sibling workflows are needed.
+                        filenames.extend(discovered.iter().cloned());
+                    } else if let Some(config) = first_config(configs)? {
+                        if !allowed(config) {
+                            continue;
+                        }
+                        tasks.entry(config.into()).or_default();
+                    }
+                    for path in paths {
+                        tasks.entry(path.clone()).or_default().push(rule);
+                    }
                 }
-            };
-            let mut active = false;
-            for path in paths {
-                if let Check::ProjectDocs {
+                Check::ProjectDocs {
                     metadata, applies, ..
-                } = rule.check
-                    && (!applies(path) || (!selected(metadata) && !tree.markdown.contains(path)))
-                {
-                    continue;
-                }
-                if settings.allows(rule, path) {
-                    tasks.entry(path.clone()).or_default().push(rule);
-                    active = true;
-                }
-            }
-            if active && let Check::ProjectDocs { metadata, .. } = rule.check {
-                tasks.entry(metadata.into()).or_default();
-            }
-            if active && let Check::Workflow { configs, .. } = rule.check {
-                if configs == [WORKFLOWS] {
-                    // A publisher needs sibling paths, not their contents.
-                    filenames.extend(discovered.iter().cloned());
-                } else if let Some(config) = first_config(configs)? {
-                    tasks.entry(config.into()).or_default();
+                } => {
+                    if !allowed(metadata) || !Path::new(metadata).try_exists()? {
+                        continue;
+                    }
+                    let mut active = false;
+                    for path in &tree.docs {
+                        if applies(path)
+                            && allowed(path)
+                            && (selected(metadata) || tree.markdown.contains(path))
+                        {
+                            tasks.entry(path.clone()).or_default().push(rule);
+                            active = true;
+                        }
+                    }
+                    if active {
+                        tasks.entry(metadata.into()).or_default();
+                    }
                 }
             }
         }
-        Ok(Self { tasks, filenames })
+        Ok(Self {
+            settings,
+            tasks,
+            filenames,
+        })
     }
 
-    pub fn report(&self, settings: &Settings) -> Report {
+    pub fn report(&self) -> Report {
         let mut inputs: Vec<_> = self.tasks.keys().chain(&self.filenames).cloned().collect();
         inputs.sort_unstable();
         inputs.dedup();
         Report {
             schema_version: 1,
             version: env!("MQT_CHECKS_VERSION"),
-            selected: settings.rules.iter().map(|r| r.code).collect(),
+            selected: self.settings.rules.iter().map(|r| r.code).collect(),
             inputs,
             diagnostics: vec![],
             skipped: vec![],
@@ -342,14 +321,10 @@ impl Plan {
         }
     }
 
-    pub fn run(&self, settings: &Settings) -> Result<(Report, Sources)> {
+    pub fn run(&self) -> Result<(Report, Sources)> {
         let mut files = Sources::new();
         let root = std::env::current_dir()?.canonicalize()?;
         for path in self.tasks.keys() {
-            if path == "pyproject.toml" && !Path::new(path).try_exists()? {
-                files.insert(path.clone(), String::new());
-                continue;
-            }
             let meta = fs::symlink_metadata(path).with_context(|| path.clone())?;
             ensure!(
                 meta.is_file() && Path::new(path).canonicalize()?.starts_with(&root),
@@ -360,11 +335,12 @@ impl Plan {
                 fs::read_to_string(path).with_context(|| path.clone())?,
             );
         }
-        Ok((self.analyze(settings, &files)?, files))
+        Ok((self.analyze(&files)?, files))
     }
 
-    fn analyze(&self, settings: &Settings, files: &Sources) -> Result<Report> {
-        let mut report = self.report(settings);
+    fn analyze(&self, files: &Sources) -> Result<Report> {
+        let settings = &self.settings;
+        let mut report = self.report();
         let mut inputs = Analysis::new(files, &self.filenames);
         inputs.dependencies = files
             .get(DEPENDENCIES)
