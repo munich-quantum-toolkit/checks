@@ -22,7 +22,7 @@ use super::{
 use crate::diagnostic::{Finding, Span};
 use regex::Regex;
 use std::sync::LazyLock;
-use toml_edit::{Item, Value};
+use toml_edit::Value;
 
 pub const REQUIREMENTS: Rule = rule!(
     "CORE101",
@@ -40,7 +40,7 @@ pub const EXCLUSION: Rule = rule!(
 
 impl Project<'_> {
     pub(super) fn core_requirement(&self, path: &[&str]) -> Option<Pin<'_>> {
-        pin(self.get(path).and_then(Item::as_array), "mqt-core")
+        pin(self.get(path)?.as_array()?, "mqt-core")
     }
 }
 

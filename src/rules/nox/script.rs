@@ -74,7 +74,8 @@ impl Script {
 }
 
 fn version_mismatch(project: &Project, file: &NoxFile, script: Pin) -> Option<Finding> {
-    let dev = pin(project.group("dev"), "mqt-nox")?;
+    let (_, requirements) = project.group("dev")?;
+    let dev = pin(requirements, "mqt-nox")?;
     if script.line == dev.line {
         return None;
     }

@@ -118,12 +118,16 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
         {
             continue;
         }
-        let Some(&(name, _)) = groups.iter().find(|(name, _)| {
-            *name != "build" && project.group_contains(name, "pytest") == Some(true)
-        }) else {
+        let Some((name, group)) = groups
+            .iter()
+            .find(|(name, _)| {
+                !name.eq_ignore_ascii_case("build")
+                    && project.group_contains(name, "pytest") == Some(true)
+            })
+            .and_then(|(name, _)| project.group(name))
+        else {
             continue;
         };
-        let group = project.group(name).unwrap();
         let range = group.span().unwrap();
         if !seen.insert(range.start) {
             continue;

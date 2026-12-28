@@ -153,21 +153,32 @@ fn nox103_fixes_only_unambiguous_group_literals() {
         "# π test_base\r\n",
         "mqt.nox.tests(s, groups=['test_base','unknown'], build_isolation=False)\r\n",
         "mqt.nox.utils.install(s, groups=(\"TEST...base\", 'AMBIGUOUS', '-INVALID'))\r\n",
+        "mqt.nox.tests(s, groups=['build','test_base'])\r\n",
         "mqt.nox.docs(s)\r\n",
     );
     fs::write(&path, source).unwrap();
     fs::write(
         root.join("pyproject.toml"),
-        "[dependency-groups]\nTest-Base=[]\nBUILD=[]\nDocs=[]\nambiguous=[]\nAmbiguous=[]\n-invalid=[]\n",
+        "[dependency-groups]\nTest-Base=['pytest']\nBUILD=['pytest']\nDocs=[]\nambiguous=[]\nAmbiguous=[]\n-invalid=[]\n",
     )
     .unwrap();
     let preview = check(root, &["--select", "NOX103", "--diff", "pyproject.toml"], 1);
     assert!(preview.contains("Test-Base"));
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     let report = check_json(root, &["--select", "ALL", "--fix", "noxfile.py"], 1);
-    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
-    assert_eq!(report["diagnostics"][0]["code"], "NOX101");
+    let issues = report["diagnostics"].as_array().unwrap();
+    assert_eq!(issues.len(), 2);
+    assert_eq!(issues[0]["code"], "NOX101");
+    assert_eq!(issues[1]["code"], "NOX108");
+    assert!(
+        issues[1]["message"]
+            .as_str()
+            .unwrap()
+            .contains("`Test-Base`")
+    );
+    assert_eq!(report["changed"], serde_json::json!(["noxfile.py"]));
     let expected = source
+        .replace("'build'", "'BUILD'")
         .replace("'test_base'", "'Test-Base'")
         .replace("TEST...base", "Test-Base");
     assert_eq!(fs::read_to_string(&path).unwrap(), expected);
