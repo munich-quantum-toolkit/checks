@@ -109,7 +109,9 @@ impl Analysis<'_> {
             return Ok(None);
         }
         let doc = self.toml(path)?;
-        Ok(super::lint::config(doc, path, "prek").and_then(|root| root.get("repos")))
+        Ok(doc
+            .tool_config(path, "prek")
+            .and_then(|root| root.get("repos")))
     }
 
     pub(super) fn select_hook(&self, selector: &str, kind: Option<&str>) -> Result<Selection<'_>> {

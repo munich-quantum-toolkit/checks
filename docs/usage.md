@@ -167,6 +167,8 @@ characters and collisions. [PKG105](rules/PKG105.md) detects cycles in group
 includes. [PKG106](rules/PKG106.md) checks the extras selected by the wheel
 tests and by the project's own optional dependencies. [PKG107](rules/PKG107.md)
 checks Python version classifiers against `requires-python`.
+[PKG108](rules/PKG108.md) compares the dev container's uv image with the project
+minimum.
 
 ### PREK · Git hooks
 

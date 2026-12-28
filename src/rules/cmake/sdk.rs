@@ -16,7 +16,10 @@
 // limitations under the License.
 
 use super::{Check, Fix, Rule, Version, argument, commands};
-use crate::diagnostic::{Finding, Span};
+use crate::{
+    diagnostic::{Finding, Span},
+    rules::devcontainer::{self, DOCKERFILE},
+};
 use anyhow::Result;
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use regex::Regex;
@@ -186,7 +189,6 @@ fn documented(sdk: &Sdk, source: &str) -> Vec<Finding> {
     }]
 }
 
-const DOCKERFILE: &str = ".devcontainer/Dockerfile";
 const ARCHIVE: &str = "https://github.com/munich-quantum-software/setup-mlir/archive/";
 
 pub const CONTAINER: Rule = rule!(
@@ -245,15 +247,7 @@ fn archive_pin(source: &str, range: Range<usize>) -> Option<Range<usize>> {
 
 fn recipe(source: &str) -> Option<(Range<usize>, Range<usize>)> {
     // Migrate only one literal archive extraction followed by its own installer.
-    if source.matches("setup-mlir.sh").count() != 1
-        || source.matches(ARCHIVE).count() != 1
-        || source.contains("<<")
-        || source.lines().any(|line| {
-            line.trim_start()
-                .strip_prefix('#')
-                .is_some_and(|s| s.trim_start().to_ascii_lowercase().starts_with("escape"))
-        })
-    {
+    if source.matches("setup-mlir.sh").count() != 1 || source.matches(ARCHIVE).count() != 1 {
         return None;
     }
     static RUN: LazyLock<Regex> = LazyLock::new(|| {
@@ -267,13 +261,8 @@ fn recipe(source: &str) -> Option<(Range<usize>, Range<usize>)> {
         ))
         .unwrap()
     });
-    let pins = RUN.captures(source)?;
-    let previous = source[..pins.get(0)?.start()]
-        .lines()
-        .rev()
-        .map(str::trim)
-        .find(|line| !line.is_empty() && !line.starts_with('#'));
-    if pins["dest"] != pins["dir"] || previous.is_some_and(|s| s.ends_with('\\')) {
+    let pins = devcontainer::instruction(source, &RUN)?;
+    if pins["dest"] != pins["dir"] {
         return None;
     }
     Some((

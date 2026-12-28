@@ -11,6 +11,12 @@ that select `ALL`.
 
 ## [Unreleased]
 
+### New rules
+
+- **[PKG108]** · `devcontainer-uv-minimum` · Opt-in migration\
+  Raise a stale uv image tag in the dev container to the project's required
+  minimum. ([#103]) ([**@burgholzer**])
+
 ## [0.0.2] - 2026-12-28
 
 _This release adds 89 rules. The [upgrade guide](UPGRADING.md#002) explains how
@@ -400,6 +406,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#103]: https://github.com/munich-quantum-toolkit/checks/pull/103
 [#101]: https://github.com/munich-quantum-toolkit/checks/pull/101
 [#100]: https://github.com/munich-quantum-toolkit/checks/pull/100
 [#99]: https://github.com/munich-quantum-toolkit/checks/pull/99
@@ -550,6 +557,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG105]: docs/rules/PKG105.md
 [PKG106]: docs/rules/PKG106.md
 [PKG107]: docs/rules/PKG107.md
+[PKG108]: docs/rules/PKG108.md
 [DOC101]: docs/rules/DOC101.md
 [DOC102]: docs/rules/DOC102.md
 [DOC103]: docs/rules/DOC103.md

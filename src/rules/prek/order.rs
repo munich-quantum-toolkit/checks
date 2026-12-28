@@ -16,10 +16,7 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Severity, Span};
-use crate::rules::{
-    ci::yaml_range,
-    lint::{self, RUFF_CONFIGS},
-};
+use crate::rules::{ci::yaml_range, lint::RUFF_CONFIGS};
 use anyhow::Result;
 use std::ops::Range;
 
@@ -51,7 +48,7 @@ fn fixes(inputs: &Analysis, hook: &Hook) -> Result<bool> {
     let Some(&path) = RUFF_CONFIGS.iter().find(|p| inputs.files.contains_key(**p)) else {
         return Ok(false);
     };
-    let Some(ruff) = lint::config(inputs.toml(path)?, path, "ruff") else {
+    let Some(ruff) = inputs.toml(path)?.tool_config(path, "ruff") else {
         return Ok(false);
     };
     Ok(["fix", "fix-only"]
