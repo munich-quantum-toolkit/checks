@@ -286,3 +286,22 @@ struct S {
         serde_json::json!([])
     );
 }
+
+#[test]
+fn respects_raw_strings_and_checks_code_after_the_last_block_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.cpp");
+    let source = r#"auto example = R"doc(
+/** @brief A string. */
+)doc";
+// NOLINT (readability-magic-numbers)
+int value = 42;
+"#;
+    fs::write(&path, source).unwrap();
+    check(dir.path(), &["--select", "CPP106"], 0);
+    check(dir.path(), &["--select", "CPP", "--fix"], 0);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        source.replace("NOLINT (", "NOLINT(")
+    );
+}

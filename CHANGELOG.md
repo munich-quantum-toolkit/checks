@@ -162,6 +162,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Skip parsing C++ code after the last possible [CPP106] documentation block
+  when no other selected rule needs the syntax tree. ([**@burgholzer**])
 - [CI104] now avoids editing inputs shared through a YAML anchor on a job or its
   input mapping. ([#29]) ([**@burgholzer**])
 - ⚡ Skip parsing C++ files when [CPP101], [CPP102] and [CPP103] only encounter
