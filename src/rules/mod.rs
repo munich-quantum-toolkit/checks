@@ -96,6 +96,7 @@ pub const RULES: &[Rule] = &[
     release::CONTRIBUTORS,
     release::MISSING_PR,
     release::MISSING_USER,
+    release::PR_PATH,
     review::RENOVATE,
     review::TYPOS,
 ];

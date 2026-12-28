@@ -69,35 +69,51 @@ pub fn apply(
         Fix::Safe => true,
         Fix::Migration => preview || allowed.iter().any(|s| s == f.code),
     };
-    let mut groups = BTreeMap::new();
-    for f in &report.diagnostics {
-        if eligible(f) {
-            groups
-                .entry(&f.primary.path)
-                .or_insert_with(Vec::new)
-                .push(f);
-        }
-    }
-    if groups.is_empty() {
-        return Ok(String::new());
-    }
     let mut originals = BTreeMap::new();
-    for (path, edits) in groups {
-        let source = files.get_mut(path).unwrap();
-        let next = updated(source, &edits)?;
-        originals.insert(path.clone(), std::mem::replace(source, next));
+    let mut after = None;
+    // A repair can unlock a different fix, such as sorting a now-valid PR section.
+    // Bound the rounds by the selected rules and reject any outstanding edits below.
+    for _ in 0..settings.rules.len() {
+        let current = after.as_ref().unwrap_or(report);
+        let mut groups = BTreeMap::new();
+        for f in &current.diagnostics {
+            if eligible(f) {
+                groups
+                    .entry(&f.primary.path)
+                    .or_insert_with(Vec::new)
+                    .push(f);
+            }
+        }
+        if groups.is_empty() {
+            break;
+        }
+        for (path, edits) in groups {
+            let source = files.get_mut(path).unwrap();
+            let next = updated(source, &edits)?;
+            let original = std::mem::replace(source, next);
+            originals.entry(path.clone()).or_insert(original);
+        }
+        let next = plan.analyze(settings, files)?;
+        // Spans can shift, but unrelated findings and deferred migrations must survive.
+        let unaffected = |f: &&Finding| !eligible(f);
+        ensure!(
+            next.skipped == report.skipped
+                && report
+                    .diagnostics
+                    .iter()
+                    .filter(unaffected)
+                    .map(identity)
+                    .eq(next.diagnostics.iter().filter(unaffected).map(identity)),
+            "Recheck failed: edits changed unrelated findings"
+        );
+        after = Some(next);
     }
-
-    // Edits can shift the spans of both unfixable findings and deferred migrations.
-    let mut after = plan.analyze(settings, files)?;
-    let remaining = report
-        .diagnostics
-        .iter()
-        .filter(|f| !eligible(f))
-        .map(identity);
+    let Some(mut after) = after else {
+        return Ok(String::new());
+    };
     ensure!(
-        report.skipped == after.skipped && remaining.eq(after.diagnostics.iter().map(identity)),
-        "Recheck failed: edits changed unrelated findings or left fixes outstanding"
+        !after.diagnostics.iter().any(eligible),
+        "Recheck failed: edits left fixes outstanding"
     );
 
     let mut patch = String::new();
