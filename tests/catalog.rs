@@ -28,6 +28,7 @@ fn examples(section: &str) -> impl Iterator<Item = (&str, &str)> {
             "cpp" => "src/example.cpp",
             "markdown" => "CHANGELOG.md",
             "python" => "noxfile.py",
+            "pyi" => "python/mqt/demo/_native.pyi",
             "toml" => "pyproject.toml",
             "rst" => "docs/api.rst",
             _ => panic!("unknown example language {language}"),

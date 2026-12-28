@@ -17,11 +17,12 @@
 
 use super::{
     Check, Fix, NoxFile, Project, Rule,
-    package::{PATH, canonical, distribution, module_name},
+    package::{PATH, canonical, distribution, module_name, valid_name},
 };
-use crate::diagnostic::{Finding, Span};
-use std::collections::BTreeSet;
+use crate::diagnostic::{Finding, Severity, Span};
+use std::collections::{BTreeMap, BTreeSet};
 use toml_edit::{Array, Value};
+use tree_sitter::Node;
 
 const STUBS: &str = "mqt.nox.stubs";
 
@@ -41,6 +42,24 @@ pub const MODULES: Rule = Rule {
     default: false,
     fix: Fix::Safe,
     check: Check::Script(|file| Ok(modules(file))),
+};
+
+pub const COLLISION: Rule = Rule {
+    code: "BIND103",
+    name: "stub-output-collision",
+    explanation: include_str!("../../docs/rules/BIND103.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Script(|file| Ok(collisions(file))),
+};
+
+pub const COVERAGE: Rule = Rule {
+    code: "BIND104",
+    name: "missing-extension-stub",
+    explanation: include_str!("../../docs/rules/BIND104.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::StubLayout(coverage),
 };
 
 fn nanobind(value: &Value) -> bool {
@@ -123,25 +142,61 @@ fn add_requirement(project: &Project, build: &Array) -> Option<String> {
     Some(array)
 }
 
+#[derive(Default)]
+struct StubCall<'a> {
+    modules: Option<Node<'a>>,
+    splat: bool,
+    custom_output: bool,
+}
+
+fn arguments<'a>(call: Node<'a>, source: &str) -> Option<StubCall<'a>> {
+    let args = call.child_by_field_name("arguments")?;
+    let mut result = StubCall::default();
+    for arg in args.named_children(&mut args.walk()) {
+        result.splat |= arg.kind() == "dictionary_splat";
+        if arg.kind() != "keyword_argument" {
+            continue;
+        }
+        let value = arg.child_by_field_name("value")?;
+        match &source[arg.child_by_field_name("name")?.byte_range()] {
+            "modules" => result.modules = Some(value),
+            "output_dir" => result.custom_output |= value.kind() != "none",
+            "stubgen_args" => {
+                result.custom_output |= !matches!(value.kind(), "list" | "tuple")
+                    || value.named_children(&mut value.walk()).any(|n| {
+                        n.kind() != "comment"
+                            && literal(n, source).is_none_or(|s| {
+                                s.starts_with("-O") || s.starts_with("-o") || s.starts_with("--out")
+                            })
+                    });
+            }
+            _ => (),
+        }
+    }
+    Some(result)
+}
+
+fn literal<'a>(node: Node, source: &'a str) -> Option<&'a str> {
+    let raw = &source[node.byte_range()];
+    if node.kind() != "string" || !raw.starts_with(['\'', '"']) || raw.len() < 2 {
+        return None;
+    }
+    let value = raw.get(1..raw.len() - 1)?;
+    (!value.contains(['\\', '\'', '"'])).then_some(value)
+}
+
 fn modules(file: &NoxFile) -> Vec<Finding> {
     let source = file.source;
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
-        let Some(arguments) = call.child_by_field_name("arguments") else {
+        let Some(StubCall {
+            modules: supplied,
+            splat,
+            ..
+        }) = arguments(call, source)
+        else {
             continue;
         };
-        let mut supplied = None;
-        let mut splat = false;
-        for arg in arguments.named_children(&mut arguments.walk()) {
-            splat |= arg.kind() == "dictionary_splat";
-            if arg.kind() == "keyword_argument"
-                && arg
-                    .child_by_field_name("name")
-                    .is_some_and(|n| &source[n.byte_range()] == "modules")
-            {
-                supplied = arg.child_by_field_name("value");
-            }
-        }
         let target = match supplied {
             None if splat => continue,
             None => call.child_by_field_name("function").unwrap(),
@@ -158,9 +213,9 @@ fn modules(file: &NoxFile) -> Vec<Finding> {
             {
                 None
             }
-            "string" if raw.starts_with(['\'', '"']) && raw.len() >= 2 => {
-                module_name(&raw[1..raw.len() - 1]).then(|| format!("[{raw}]"))
-            }
+            "string" if raw.starts_with(['\'', '"']) && raw.len() >= 2 => literal(target, source)
+                .filter(|s| module_name(s))
+                .map(|_| format!("[{raw}]")),
             _ => continue,
         };
         findings.push(Finding {
@@ -172,6 +227,96 @@ fn modules(file: &NoxFile) -> Vec<Finding> {
             help: "Pass a list such as modules=[\"mqt.demo.extension\"]".into(),
             replacement,
         });
+    }
+    findings
+}
+
+// BIND102 can wrap a single literal during the same check. Keep its meaning stable.
+fn names<'a>(node: Node<'a>, source: &'a str) -> Vec<(&'a str, Node<'a>)> {
+    let extract = |n| {
+        let name = literal(n, source)?;
+        module_name(name).then_some((name, n))
+    };
+    match node.kind() {
+        "string" => extract(node).into_iter().collect(),
+        "list" | "tuple" => node
+            .named_children(&mut node.walk())
+            .filter_map(extract)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn collisions(file: &NoxFile) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for call in file.calls(STUBS) {
+        let Some(list) = arguments(call, file.source).and_then(|a| a.modules) else {
+            continue;
+        };
+        let mut seen: BTreeMap<&str, (&str, Node)> = BTreeMap::new();
+        for (name, node) in names(list, file.source) {
+            let base = name.rsplit('.').next().unwrap();
+            if let Some((previous, first)) = seen.get(base) {
+                findings.push(Finding {
+                    code: COLLISION.code,
+                    severity: Default::default(),
+                    primary: Span::new("noxfile.py", file.source, node.byte_range()),
+                    related: Some(Span::new("noxfile.py", file.source, first.byte_range())),
+                    message: format!(
+                        "Both `{previous}` and `{name}` generate stubs named `{base}`"
+                    ),
+                    help: "Remove duplicates or use separate output directories".into(),
+                    replacement: None,
+                });
+            } else {
+                seen.insert(base, (name, node));
+            }
+        }
+    }
+    findings
+}
+
+fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<Finding> {
+    let Some(dist) = project
+        .get(&["project", "name"])
+        .and_then(|n| n.as_str())
+        .filter(|s| valid_name(s))
+    else {
+        return Vec::new();
+    };
+    let dir = dist
+        .split(['.', '-'])
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("/");
+    let mut findings = Vec::new();
+    for call in file.calls(STUBS) {
+        let Some(StubCall {
+            modules: Some(list),
+            custom_output: false,
+            splat: false,
+        }) = arguments(call, file.source)
+        else {
+            continue;
+        };
+        for (name, node) in names(list, file.source) {
+            let base = name.rsplit('.').next().unwrap();
+            let path = format!("python/{dir}/{base}");
+            if stubs.contains(&format!("{path}.pyi"))
+                || stubs.contains(&format!("{path}/__init__.pyi"))
+            {
+                continue;
+            }
+            findings.push(Finding {
+                code: COVERAGE.code,
+                severity: Severity::Warning,
+                primary: Span::new("noxfile.py", file.source, node.byte_range()),
+                related: None,
+                message: format!("No generated stub for `{name}` under `python/{dir}`"),
+                help: format!("Regenerate and commit `{path}.pyi` or `{path}/__init__.pyi`"),
+                replacement: None,
+            });
+        }
     }
     findings
 }
