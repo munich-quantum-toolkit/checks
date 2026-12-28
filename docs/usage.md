@@ -141,7 +141,8 @@ includes.
 
 [PREK101](rules/PREK101.md) looks for each hook called by `mqt.nox.stubs`.
 [PREK102](rules/PREK102.md) checks whether explicit stage or type filters
-prevent those hooks from processing generated stubs.
+prevent those hooks from processing generated stubs. [PREK103](rules/PREK103.md)
+checks that Ruff fixes run before formatting when priorities are explicit.
 
 ### QDMI · Device discovery
 

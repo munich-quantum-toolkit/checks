@@ -19,6 +19,8 @@ use super::{Check, Fix, Project, Rule, package::PATH};
 use crate::diagnostic::{Finding, Severity, Span};
 use toml_edit::Item;
 
+pub(super) const RUFF_CONFIGS: &[&str] = &[".ruff.toml", "ruff.toml", PATH];
+
 pub const RUFF: Rule = Rule {
     code: "LINT101",
     name: "ruff-select-all",
@@ -26,7 +28,7 @@ pub const RUFF: Rule = Rule {
     fix: Fix::Migration,
     explanation: include_str!("../../docs/rules/LINT101.md"),
     check: Check::Tool {
-        configs: &[".ruff.toml", "ruff.toml", PATH],
+        configs: RUFF_CONFIGS,
         run: ruff,
     },
 };
@@ -43,7 +45,7 @@ pub const TY: Rule = Rule {
     },
 };
 
-fn config<'a>(project: &'a Project, path: &str, name: &str) -> Option<&'a Item> {
+pub(super) fn config<'a>(project: &'a Project, path: &str, name: &str) -> Option<&'a Item> {
     if path == PATH {
         project.get(&["tool", name])
     } else {

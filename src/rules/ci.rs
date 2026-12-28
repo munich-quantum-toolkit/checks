@@ -121,20 +121,25 @@ impl Job {
     }
 }
 
+pub(super) fn parse_yaml<T: serde::de::DeserializeOwned>(source: &str) -> Result<(T, bool)> {
+    // An anchor on a parent mapping can share an otherwise plain scalar.
+    let anchors = Rc::new(Cell::new(false));
+    let seen = Rc::clone(&anchors);
+    let record = move |stats: serde_saphyr::budget::BudgetReport| seen.set(stats.anchors != 0);
+    let options = serde_saphyr::options! {
+        budget_report_cb: Some(Rc::new(RefCell::new(record))),
+    };
+    let model = serde_saphyr::from_str_with_options(source, options)?;
+    Ok((model, anchors.get()))
+}
+
 impl Workflow {
     pub fn parse(source: &str) -> Result<Self> {
         if !source.contains(WORKFLOWS) && !source.contains(gates::ACTION) {
             return Ok(Self::default());
         }
-        // An anchor on the whole job or its inputs can share an otherwise plain scalar.
-        let anchors = Rc::new(Cell::new(false));
-        let seen = Rc::clone(&anchors);
-        let record = move |stats: serde_saphyr::budget::BudgetReport| seen.set(stats.anchors != 0);
-        let options = serde_saphyr::options! {
-            budget_report_cb: Some(Rc::new(RefCell::new(record))),
-        };
-        let mut workflow: Self = serde_saphyr::from_str_with_options(source, options)?;
-        workflow.has_anchors = anchors.get();
+        let (mut workflow, anchors) = parse_yaml::<Self>(source)?;
+        workflow.has_anchors = anchors;
         Ok(workflow)
     }
 
@@ -206,7 +211,7 @@ fn check_ty(
     Ok(findings)
 }
 
-fn yaml_range<T>(value: &Spanned<T>, source: &str) -> Result<std::ops::Range<usize>> {
+pub(super) fn yaml_range<T>(value: &Spanned<T>, source: &str) -> Result<std::ops::Range<usize>> {
     let span = value.referenced.span();
     let start = span.byte_offset().context("missing YAML byte offset")? as usize;
     let end = start + span.byte_len().context("missing YAML byte length")? as usize;
