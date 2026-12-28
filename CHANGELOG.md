@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[PREK104]** · `outdated-uv-lock-hook` · Opt-in migration\
+  Check the uv version in the lock hook against the project minimum and raise
+  outdated tags on request. ([**@burgholzer**])
 - **[NOX107]** · `unknown-sync-selector` · Opt-in migration\
   Check group and extra names in MQT Nox install arguments. Switch the flag on
   request when the name belongs to the other table. ([#68]) ([**@burgholzer**])
@@ -433,6 +436,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md
+[PREK104]: docs/rules/PREK104.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md

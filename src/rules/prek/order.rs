@@ -124,16 +124,12 @@ fn order(inputs: &Analysis) -> Result<Vec<Finding>> {
         }
         let toml = path
             .ends_with(".toml")
-            .then(|| toml_edit::Document::parse(source))
+            .then(|| Project::parse(source))
             .transpose()?;
         let range = |hook: &Hook, index| -> Option<Range<usize>> {
             if let Some(doc) = &toml {
-                let root = if path == PATH {
-                    doc.get("tool")?.get("prek")?
-                } else {
-                    doc.as_item()
-                };
-                root.get("repos")?
+                lint::config(doc, path, "prek")?
+                    .get("repos")?
                     .get(i)?
                     .get("hooks")?
                     .get(index)?

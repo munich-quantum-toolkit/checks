@@ -16,6 +16,7 @@
 // limitations under the License.
 
 pub(super) mod order;
+pub(super) mod uv;
 
 use super::{Analysis, Check, Fix, Rule, bind::STUBS};
 use crate::{
@@ -35,6 +36,7 @@ pub(super) struct Hooks {
 #[derive(Deserialize)]
 struct Repo {
     repo: Option<String>,
+    rev: Option<serde_saphyr::Spanned<String>>,
     hooks: Vec<Hook>,
 }
 
@@ -42,6 +44,8 @@ struct Repo {
 struct Hook {
     id: serde_saphyr::Spanned<String>,
     alias: Option<String>,
+    entry: Option<String>,
+    language: Option<String>,
     priority: Option<serde_saphyr::Spanned<serde_json::Value>>,
     #[serde(default)]
     args: Vec<String>,

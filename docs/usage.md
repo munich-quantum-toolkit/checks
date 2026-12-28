@@ -155,6 +155,8 @@ includes.
 [PREK102](rules/PREK102.md) checks whether explicit stage or type filters
 prevent those hooks from processing generated stubs. [PREK103](rules/PREK103.md)
 checks that Ruff fixes run before formatting when priorities are explicit.
+[PREK104](rules/PREK104.md) checks that the uv version pinned by the lock hook
+meets the project minimum.
 
 ### QDMI · Device discovery
 

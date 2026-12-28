@@ -106,6 +106,7 @@ pub const RULES: &[Rule] = &[
     prek::MISSING,
     prek::FILTERED,
     prek::order::RUFF,
+    prek::uv::LOCK,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,
@@ -262,6 +263,19 @@ impl Rule {
             || self.code == selector
             || self.code.trim_end_matches(char::is_numeric) == selector
     }
+}
+
+fn version_triplet(tag: &str) -> Option<(u32, u32, u32)> {
+    if !tag.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+        return None;
+    }
+    let (major, rest) = tag.split_once('.')?;
+    let (minor, patch) = rest.split_once('.')?;
+    Some((
+        major.parse().ok()?,
+        minor.parse().ok()?,
+        patch.parse().ok()?,
+    ))
 }
 
 /// Keep the original argument bytes for source edits.

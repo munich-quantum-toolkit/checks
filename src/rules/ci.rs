@@ -306,17 +306,7 @@ fn version(revision: &str, uses: &Spanned<String>, source: &str) -> Option<(u32,
     } else {
         revision
     };
-    let tag = tag.strip_prefix('v')?;
-    if !tag.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
-        return None;
-    }
-    let (major, rest) = tag.split_once('.')?;
-    let (minor, patch) = rest.split_once('.')?;
-    Some((
-        major.parse().ok()?,
-        minor.parse().ok()?,
-        patch.parse().ok()?,
-    ))
+    super::version_triplet(tag.strip_prefix('v')?)
 }
 
 fn check_version(
