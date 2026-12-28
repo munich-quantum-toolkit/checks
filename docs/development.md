@@ -55,8 +55,11 @@ workflows, hook and Renovate configurations, Python stubs under `python/`, C and
 C++ sources and `cmake/ExternalDependencies.cmake`. When adding an input type,
 extend the sparse checkout and fetch into a fresh directory.
 
-Pull requests that trigger the native matrix include an `impact` artifact. Open
-`changes.txt` to compare the candidate against the PR base.
+The CI job summary and `changes.txt` in the `impact` artifact show rule changes,
+added and removed findings per project, and how many offer fixes. A changed
+finding counts as a removal and an addition, even when the totals stay the same.
+Open `details.txt` for the full comparison with the PR base. The local
+`--baseline` command prints the same summary and writes the same detailed diff.
 
 Treat the report as a review aid. A clean run cannot establish correctness on
 unseen syntax. Capture any surprising case as a small regression test.

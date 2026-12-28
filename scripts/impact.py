@@ -26,7 +26,8 @@ import argparse
 import difflib
 import json
 import subprocess
-import sys
+from collections import Counter
+from functools import cache
 from pathlib import Path
 
 PINS = Path(__file__).with_name("corpus.tsv")
@@ -70,6 +71,16 @@ def fetch(root: Path, repo: str, revision: str) -> None:
     git("checkout", "--quiet", "--detach", revision)
 
 
+@cache
+def rules(tool: Path) -> set[str]:
+    """Read the selected catalog once per executable.
+
+    Returns:
+        All rule codes supported by this revision.
+    """
+    return {r["code"] for r in json.loads(subprocess.check_output([tool, "rule", "--all", "--json"]))}
+
+
 def analyze(tool: Path, root: Path) -> dict[str, str]:
     """Collect deterministic reports and patches without editing the corpus.
 
@@ -79,8 +90,7 @@ def analyze(tool: Path, root: Path) -> dict[str, str]:
     Raises:
         SystemExit: The executable could not analyze a project.
     """
-    catalog = json.loads(subprocess.check_output([tool, "rule", "--all", "--json"], cwd=root))
-    ids = ",".join(r["code"] for r in catalog)
+    ids = ",".join(sorted(rules(tool)))
     result = {}
     for mode in ("json", "diff"):
         proc = subprocess.run(
@@ -93,6 +103,9 @@ def analyze(tool: Path, root: Path) -> dict[str, str]:
         if proc.returncode not in {0, 1}:
             raise SystemExit(proc.stderr)
         result[mode] = proc.stdout
+    if set(json.loads(result["json"])["selected"]) != rules(tool):
+        msg = f"Incomplete rule selection in {root} with {tool}"
+        raise SystemExit(msg)
     return result
 
 
@@ -107,6 +120,30 @@ def normalize(report: str) -> str:
     return json.dumps(parsed, sort_keys=True, indent=2) + "\n"
 
 
+def changes(previous: dict[str, str], candidate: dict[str, str]) -> str:
+    """Summarize additions and removals, including edits to an existing finding.
+
+    Returns:
+        Per-rule deltas and changes to coverage or proposed patches.
+    """
+    old, new = json.loads(previous["json"]), json.loads(candidate["json"])
+    before, after = (
+        Counter((d["code"], d["replacement"] is not None, json.dumps(d, sort_keys=True)) for d in report["diagnostics"])
+        for report in (old, new)
+    )
+    parts = []
+    for sign, delta in (("+", after - before), ("-", before - after)):
+        counts = Counter((code, fixable) for code, fixable, _ in delta.elements())
+        for code in sorted({code for code, _ in counts}):
+            edits = counts[code, True]
+            parts.append(f"{code} {sign}{edits + counts[code, False]} ({edits} fixable)")
+    fields = (old.keys() | new.keys()) - {"diagnostics", "selected", "version"}
+    parts.extend(f"{field} changed" for field in sorted(fields) if old.get(field) != new.get(field))
+    if previous["diff"] != candidate["diff"]:
+        parts.append("patch changed")
+    return ", ".join(parts)
+
+
 def main() -> None:
     """Write a report and a reviewable diff per project, optionally comparing two revisions."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -116,6 +153,15 @@ def main() -> None:
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--out", type=Path, default=Path("target/impact"))
     args = parser.parse_args()
+    details: list[str] = []
+    if not args.fetch:
+        args.binary = args.binary.resolve(strict=True)
+        if args.baseline:
+            args.baseline = args.baseline.resolve(strict=True)
+            old, new = rules(args.baseline), rules(args.binary)
+            for label, codes in (("Added", new - old), ("Removed", old - new)):
+                if codes:
+                    print(f"{label} rules: {', '.join(sorted(codes))}")
     for line in PINS.read_text(encoding="utf-8").splitlines()[1:]:
         slug, revision = line.split()
         owner, _, repo = slug.rpartition("/")
@@ -137,21 +183,24 @@ def main() -> None:
         actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
         if actual != revision or subprocess.check_output(["git", "status", "--porcelain"], cwd=root):
             parser.error(f"Unexpected corpus changes in {root}")
-        candidate = analyze(args.binary.resolve(strict=True), root)
+        candidate = analyze(args.binary, root)
         args.out.mkdir(exist_ok=True, parents=True)
         for kind, body in candidate.items():
             (args.out / f"{repo}.{kind}").write_text(body, encoding="utf-8")
         data = json.loads(candidate["json"])
-        sys.stdout.write(f"{repo}: {len(data['diagnostics'])} findings, {len(data['skipped'])} skips\n")
+        summary = f"{repo}: {len(data['diagnostics'])} findings, {len(data['skipped'])} skips"
         if args.baseline:
-            previous = analyze(args.baseline.resolve(strict=True), root)
+            previous = analyze(args.baseline, root)
+            details.append(summary + "\n")
+            if delta := changes(previous, candidate):
+                summary += f" | {delta}"
             for kind, current in candidate.items():
                 old = previous[kind]
                 body = current
                 if kind == "json":
                     old = normalize(old)
                     body = normalize(current)
-                sys.stdout.writelines(
+                details.extend(
                     difflib.unified_diff(
                         old.splitlines(keepends=True),
                         body.splitlines(keepends=True),
@@ -159,6 +208,9 @@ def main() -> None:
                         tofile=f"after/{repo}.{kind}",
                     )
                 )
+        print(summary)
+    if details:
+        (args.out / "details.txt").write_text("".join(details), encoding="utf-8")
 
 
 if __name__ == "__main__":
