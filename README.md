@@ -37,30 +37,38 @@ error[NOX101]: Nox requests undeclared dependency group `test-runer`
 
 ## Getting Started
 
-Run a check with [uv](https://docs.astral.sh/uv/) from your project root.
+From your project root, use [uv](https://docs.astral.sh/uv/) to see which rules
+apply and preview proposed edits.
 
 ```sh
-uvx mqt-checks@0.0.1 check
+uvx mqt-checks@0.0.2 check --select ALL --statistics
+uvx mqt-checks@0.0.2 check --select ALL --diff
 ```
 
 For regular use, install the command or download a
 [native executable](https://github.com/munich-quantum-toolkit/checks/releases).
 
 ```sh
-uv tool install mqt-checks==0.0.1
-mqt-checks rule --all
-mqt-checks check --select DOC102 --diff README.md
+uv tool install mqt-checks==0.0.2
+mqt-checks rule
 ```
 
 Browse the
 [rule families](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/usage.md#rule-families)
-for worked examples and corrections. To inspect the rules available in your
-installed version, use `mqt-checks rule --all`. Select a family by its prefix,
-or use individual codes.
+for worked examples and corrections. Explore a family or read one explanation
+from your installed version.
 
 ```sh
+mqt-checks rule NOX
 mqt-checks rule NOX101
-mqt-checks check --select NOX
+```
+
+The default check covers MQT Nox dependency groups. For MQT and MQSC projects,
+enable all rules and list exceptions in `pyproject.toml`.
+
+```toml
+[tool.mqt-checks]
+select = ["ALL"]
 ```
 
 The
@@ -73,14 +81,11 @@ to add a rule, run its examples and compare changes across MQT repositories.
 
 ## Contributors
 
-This project is created and maintained by [MQSC](https://mq.sc), with
-contributions from the community.
-
-<p align="center">
-  <a href="https://github.com/munich-quantum-toolkit/checks/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=munich-quantum-toolkit/checks" alt="Contributors to munich-quantum-toolkit/checks" />
-  </a>
-</p>
+[MQSC](https://mq.sc) develops and maintains MQT Checks with help from
+[community contributors](https://github.com/munich-quantum-toolkit/checks/graphs/contributors).
+Our
+[policy for coding agents](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/ai_usage.md)
+explains which changes an agent can merge and who approves releases.
 
 ## License
 

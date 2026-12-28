@@ -234,11 +234,10 @@ imported files unchanged.
 
 ## Configuration
 
-For MQT and MQSC projects, start with `ALL` and list the exceptions. This
-requires a [newer build than 0.0.1](../UPGRADING.md#unreleased). New rules then
-take effect when you upgrade. For example, a project with its own Nox
-conventions and archived citations could use this `pyproject.toml`
-configuration.
+For MQT and MQSC projects, start with `ALL` and list the exceptions. With
+[0.0.2](../UPGRADING.md#002) or later, new rules then take effect when you
+upgrade. For example, a project with its own Nox conventions and archived
+citations could use this `pyproject.toml` configuration.
 
 ```toml
 [tool.mqt-checks]
@@ -271,9 +270,9 @@ mqt-checks check --select REL --fix
 ```
 
 `--diff` previews all proposed edits, including migrations. `--fix` applies safe
-edits. Add `--allow-migration DOC102` to apply the arXiv migration too. The
-checker rechecks edits in memory before replacing files individually. It never
-stages files.
+edits for selected rules. To apply a migration, select its code and pass it to
+`--allow-migration` as in the `DOC102` example above. The checker rechecks edits
+in memory before replacing files individually. It never stages files.
 
 ## Automation
 
@@ -300,11 +299,13 @@ Both prek and pre-commit can use the same hook. It requires uv on the PATH.
 ```yaml
 repos:
   - repo: https://github.com/munich-quantum-toolkit/checks
-    rev: v0.0.1
+    rev: v0.0.2
     hooks:
       - id: mqt-checks
 ```
 
-Keep the hook read-only while evaluating a rule. Run a full check in CI as well,
-since deleted files do not reach all file hooks. To test the hook before
-release, use the [local wheel test](development.md).
+Keep the hook read-only while evaluating a rule. A change to a supporting file
+can trigger edits in other files. Passing `mqt-checks.toml` rechecks the whole
+project. Review and stage any fixes yourself. Run a full check in CI as well,
+since file hooks can miss deletions. To test the hook before release, use the
+[local wheel test](development.md#verify-the-package).
