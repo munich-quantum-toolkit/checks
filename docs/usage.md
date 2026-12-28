@@ -101,6 +101,13 @@ third-party trees using `exclude`.
 [DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
 pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
 
+### LINT · Python lint policy
+
+[LINT101](rules/LINT101.md) checks Ruff selectors and
+[LINT102](rules/LINT102.md) checks ty severity defaults. Start with all rules
+and keep specific exceptions. Review the additional diagnostics before enabling
+automatic fixes in the downstream tools.
+
 ### MLIR · Compiler development
 
 [MLIR101](rules/MLIR101.md) identifies verification that immediately repeats the

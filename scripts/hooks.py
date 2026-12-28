@@ -187,6 +187,19 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         output = run(runner, "run", "mqt-checks", "--files", patterns, status=1)
         assert "BIND105" in output, output
 
+        (root / "pyproject.toml").write_text(
+            '[tool.mqt-checks.severity]\nLINT101 = "error"\nLINT102 = "error"\n', encoding="utf-8"
+        )
+        for path, content, code in (
+            ("ruff.toml", '[lint]\nselect = ["F"]\n', "LINT101"),
+            (".ruff.toml", '[lint]\nselect = ["F"]\n', "LINT101"),
+            ("ty.toml", '[rules]\nall = "warn"\n', "LINT102"),
+        ):
+            (root / path).write_text(content, encoding="utf-8")
+            run("git", "add", "--", "pyproject.toml", path)
+            output = run(runner, "run", "mqt-checks", "--files", path, status=1)
+            assert code in output, output
+
         # The consumer has only mqt-checks, while the workflow also requests ty.
         workflow = Path(".github/workflows/ci.yml")
         (root / workflow.parent).mkdir(parents=True)
