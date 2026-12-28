@@ -14,10 +14,10 @@ a release and select individual rule codes to control adoption.
 
 - **[CORE104]** · `mlir-sdk-series` · Diagnostic only\
   Report a default LLVM/MLIR download outside the required release series.
-  ([**@burgholzer**])
+  ([#42]) ([**@burgholzer**])
 - **[CORE105]** · `documented-mlir-sdk` · Safe fix\
   Update the installation guide's MLIR SDK default from the CMake cache
-  declaration. ([**@burgholzer**])
+  declaration. ([#42]) ([**@burgholzer**])
 - **[MLIR104]** · `clang-tidy-mirror` · Diagnostic only\
   Report a missing or divergent MLIR clang-tidy file when the policy declares an
   identical mirror. ([#41]) ([**@burgholzer**])
@@ -209,6 +209,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#42]: https://github.com/munich-quantum-toolkit/checks/pull/42
 [#41]: https://github.com/munich-quantum-toolkit/checks/pull/41
 [#39]: https://github.com/munich-quantum-toolkit/checks/pull/39
 [#38]: https://github.com/munich-quantum-toolkit/checks/pull/38

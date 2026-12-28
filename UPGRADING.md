@@ -7,7 +7,7 @@ of changes, see the [changelog].
 
 With `ALL` or `CORE`, `--fix` updates the `MQT_CORE_MLIR_VERSION` default in
 `docs/installation.md` when `cmake/SetupMLIR.cmake` changes. Ignore `CORE105` if
-the guide targets a different revision. ([**@burgholzer**])
+the guide targets a different revision. ([#42]) ([**@burgholzer**])
 
 With `ALL` or `CI`, `--fix` corrects the case of unambiguous built-in names in
 `extend-default-filters`. Ignore `CI106` to opt out. Workflows containing YAML
@@ -76,6 +76,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#42]: https://github.com/munich-quantum-toolkit/checks/pull/42
 [#29]: https://github.com/munich-quantum-toolkit/checks/pull/29
 [#19]: https://github.com/munich-quantum-toolkit/checks/pull/19
 [#16]: https://github.com/munich-quantum-toolkit/checks/pull/16
