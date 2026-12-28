@@ -163,7 +163,7 @@ a release and select individual rule codes to control adoption.
 ### Changed
 
 - ⚡ Skip parsing C++ code after the last possible [CPP106] documentation block
-  when no other selected rule needs the syntax tree. ([**@burgholzer**])
+  when no other selected rule needs the syntax tree. ([#39]) ([**@burgholzer**])
 - [CI104] now avoids editing inputs shared through a YAML anchor on a job or its
   input mapping. ([#29]) ([**@burgholzer**])
 - ⚡ Skip parsing C++ files when [CPP101], [CPP102] and [CPP103] only encounter
@@ -200,6 +200,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#39]: https://github.com/munich-quantum-toolkit/checks/pull/39
 [#38]: https://github.com/munich-quantum-toolkit/checks/pull/38
 [#37]: https://github.com/munich-quantum-toolkit/checks/pull/37
 [#36]: https://github.com/munich-quantum-toolkit/checks/pull/36
