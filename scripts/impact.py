@@ -27,8 +27,10 @@ import difflib
 import json
 import subprocess
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 PINS = Path(__file__).with_name("corpus.tsv")
 
@@ -80,6 +82,17 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         "/package.json",
     )
     git("checkout", "--quiet", "--detach", revision)
+
+
+def fetch_missing(snapshot: tuple[Path, str, str]) -> None:
+    """Only expose complete checkouts so an interrupted fetch can be retried."""
+    root, slug, revision = snapshot
+    if root.exists():
+        return
+    with TemporaryDirectory(dir=root.parent) as tmp:
+        staging = Path(tmp) / root.name
+        fetch(staging, slug, revision)
+        staging.rename(root)
 
 
 @cache
@@ -173,6 +186,7 @@ def main() -> None:
             for label, codes in (("Added", new - old), ("Removed", old - new)):
                 if codes:
                     print(f"{label} rules: {', '.join(sorted(codes))}")
+    snapshots: dict[str, tuple[Path, str, str]] = {}
     for line in PINS.read_text(encoding="utf-8").splitlines()[1:]:
         slug, revision = line.split()
         owner, _, repo = slug.rpartition("/")
@@ -185,10 +199,18 @@ def main() -> None:
             or not all(c in "0123456789abcdef" for c in revision)
         ):
             parser.error("Malformed corpus entry")
-        if args.fetch:
-            if not root.exists():
-                fetch(root, f"{owner}/{repo}", revision)
-            continue
+        if repo.casefold() in snapshots:
+            parser.error(f"Duplicate corpus checkout: {repo}")
+        snapshots[repo.casefold()] = (root, f"{owner}/{repo}", revision)
+
+    if args.fetch:
+        args.corpus.mkdir(parents=True, exist_ok=True)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(fetch_missing, snapshots.values()))
+        return
+
+    for root, _, revision in snapshots.values():
+        repo = root.name
         if not (root / ".git").is_dir():
             parser.error(f"Fetch the pinned corpus first. Missing checkout at {root}")
         actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
