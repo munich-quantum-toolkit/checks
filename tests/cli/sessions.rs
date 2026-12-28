@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json, parse_json};
 use std::fs;
 
 const PATH: &str = ".github/workflows/test.yml";
@@ -50,8 +50,7 @@ fn excluded_dependencies_are_neither_planned_nor_treated_as_missing() {
     let dir = project("mqt.nox.tests(session)");
     let root = dir.path();
     fs::write(root.join(PATH), format!("jobs:\n  tests:\n{CALL}\n")).unwrap();
-    let report: serde_json::Value =
-        serde_json::from_str(&check(root, &["--select", "NOX101", "--json"], 1)).unwrap();
+    let report = check_json(root, &["--select", "NOX101"], 1);
     assert_eq!(report["inputs"], serde_json::json!(["noxfile.py"]));
 
     fs::write(root.join("pyproject.toml"), "[project]").unwrap();
@@ -60,8 +59,7 @@ fn excluded_dependencies_are_neither_planned_nor_treated_as_missing() {
         "exclude=['pyproject.toml']\n[per-file-ignores]\n'noxfile.py'=['CI105']",
     )
     .unwrap();
-    let output = check(root, &["--select", "NOX101,CI105", "--strict", "--json"], 0);
-    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let report = check_json(root, &["--select", "NOX101,CI105", "--strict"], 0);
     assert_eq!(report["inputs"], serde_json::json!([]));
 }
 
@@ -126,8 +124,7 @@ fn explicit_nulls_require_lists_instead_of_default_sessions() {
     let source =
         format!("jobs:\n  test:\n{CALL}\n    with:\n      sessions: null\n      draft-sessions:\n");
     fs::write(&path, &source).unwrap();
-    let report: serde_json::Value =
-        serde_json::from_str(&migrate(dir.path(), "CI104,CI105", 1)).unwrap();
+    let report = parse_json(&migrate(dir.path(), "CI104,CI105", 1));
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 2);
     assert!(
@@ -155,7 +152,7 @@ fn checks_defaults_overrides_and_aliased_registrations_from_either_input() {
     };
     let result = run(PATH, 1);
     assert_eq!(result, run("noxfile.py", 1));
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let report = parse_json(&result);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
     assert!(result.contains("minimums"));
     fs::write(
@@ -265,8 +262,7 @@ def empty(s): pass
 "#
     );
     fs::write(root.join(PATH), source).unwrap();
-    let result = check(root, &["--select", "CI105", "--strict", "--json"], 1);
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let report = check_json(root, &["--select", "CI105", "--strict"], 1);
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 5);
     assert!(

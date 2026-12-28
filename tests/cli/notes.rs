@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 const JOB: &str = "jobs:
@@ -35,7 +35,6 @@ fn guide_migration_preserves_existing_choices_and_line_endings() {
         "--select",
         "CI111,CI112",
         "--strict",
-        "--json",
         "--fix",
         "--allow-migration",
         "CI112",
@@ -50,13 +49,13 @@ fn guide_migration_preserves_existing_choices_and_line_endings() {
     ] {
         let yaml = format!("{JOB}\n      {input}\n      version: 1.0.0\n");
         fs::write(&path, &yaml).unwrap();
-        let report: serde_json::Value = serde_json::from_str(&check(root, &args, 0)).unwrap();
+        let report = check_json(root, &args, 0);
         assert_eq!(report["diagnostics"], serde_json::json!([]));
         assert_eq!(fs::read_to_string(&path).unwrap(), yaml);
     }
     let source = format!("{JOB}\n      version: 1.0.0 # release\n").replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    check(root, &args, 0);
+    check_json(root, &args, 0);
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         source.replace("version:", "has-upgrade-guide: true\r\n      version:")

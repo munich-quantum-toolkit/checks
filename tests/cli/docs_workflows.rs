@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, parse_json};
 use std::fs;
 
 const USES: &str = "munich-quantum-toolkit/workflows/.github/workflows/reusable-docs.yml@v3.1.2";
@@ -47,7 +47,7 @@ fn publisher_checks_exact_paths_without_reading_siblings() {
     ] {
         let source = format!("{job}    with:\n      build-workflows: {value}\n");
         fs::write(root.join(path), &source).unwrap();
-        let report: serde_json::Value = serde_json::from_str(&check(root, &args, 1)).unwrap();
+        let report = parse_json(&check(root, &args, 1));
         assert_eq!(report["diagnostics"][0]["code"], "CI113");
         assert_eq!(fs::read_to_string(root.join(path)).unwrap(), source);
     }

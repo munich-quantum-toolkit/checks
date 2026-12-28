@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::check_json;
 use std::fs;
 
 fn gate(policy: &str) -> String {
@@ -33,27 +33,24 @@ fn gate(policy: &str) -> String {
     )
 }
 
+#[track_caller]
 fn run(source: &str, status: i32) -> (String, serde_json::Value) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(".github/workflows/ci.yml");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, source).unwrap();
-    let out = check(
+    let report = check_json(
         dir.path(),
         &[
             "--select",
             "CI108,CI109",
-            "--json",
             "--fix",
             "--allow-migration",
             "CI108",
         ],
         status,
     );
-    (
-        fs::read_to_string(path).unwrap(),
-        serde_json::from_str(&out).unwrap(),
-    )
+    (fs::read_to_string(path).unwrap(), report)
 }
 
 #[test]

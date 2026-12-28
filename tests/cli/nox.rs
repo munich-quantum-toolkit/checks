@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json, parse_json};
 use std::fs;
 
 #[test]
@@ -35,12 +35,7 @@ fn nox101_related_spans_without_executing_or_rewriting_python() {
         "[dependency-groups]\ntest-runner=[]\n",
     )
     .unwrap();
-    let result = check(
-        dir.path(),
-        &["--select", "NOX101", "--json", "pyproject.toml"],
-        1,
-    );
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let report = check_json(dir.path(), &["--select", "NOX101", "pyproject.toml"], 1);
     assert_eq!(report["skipped"].as_array().unwrap().len(), 1);
     let data = &report["diagnostics"];
     assert_eq!(data.as_array().unwrap().len(), 2);
@@ -78,8 +73,7 @@ fn nox102_checks_script_metadata_and_top_level_imports_only() {
     ] {
         let source = format!("{script}{import}\nimport mqt.nox\n");
         fs::write(&nox, &source).unwrap();
-        let result = check(root, &args, 1);
-        let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+        let report = parse_json(&check(root, &args, 1));
         assert_eq!(report["inputs"], serde_json::json!(["noxfile.py"]));
         let findings = report["diagnostics"].as_array().unwrap();
         assert_eq!(findings.len(), 1);
@@ -121,8 +115,7 @@ fn nox101_tracks_helper_defaults_and_explicit_groups() {
         "other.docs(s, **kwargs)\n",
     );
     fs::write(root.join("noxfile.py"), source).unwrap();
-    let output = check(root, &["--strict", "--json"], 1);
-    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let report = check_json(root, &["--strict"], 1);
     let findings = report["diagnostics"].as_array().unwrap();
     assert_eq!(findings.len(), 6);
     for (finding, (text, group)) in findings.iter().zip([
@@ -171,12 +164,7 @@ fn nox103_fixes_only_unambiguous_group_literals() {
     let preview = check(root, &["--select", "NOX103", "--diff", "pyproject.toml"], 1);
     assert!(preview.contains("Test-Base"));
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    let output = check(
-        root,
-        &["--select", "ALL", "--fix", "--json", "noxfile.py"],
-        1,
-    );
-    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let report = check_json(root, &["--select", "ALL", "--fix", "noxfile.py"], 1);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
     assert_eq!(report["diagnostics"][0]["code"], "NOX101");
     let expected = source
@@ -200,12 +188,7 @@ fn nox104_migrates_only_an_older_dev_constraint_and_keeps_source_locations() {
     let project = root.join("pyproject.toml");
     let source = "[dependency-groups]\nDev = ['MQT_Nox ~=1.9.4'] # old\n";
     fs::write(&project, source).unwrap();
-    let result = check(
-        root,
-        &["--select", "NOX104", "--json", "--fix", "noxfile.py"],
-        1,
-    );
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let report = check_json(root, &["--select", "NOX104", "--fix", "noxfile.py"], 1);
     let d = &report["diagnostics"][0];
     assert_eq!(
         d["related"]["bytes"]["start"],
@@ -257,10 +240,9 @@ mqt.nox.tests(session, **options)
 mqt.nox.utils.install(session, groups=["test"])
 other.tests(session, groups=["test"])
 "#;
-    let args = ["--select", "NOX105", "--json"];
+    let args = ["--select", "NOX105"];
     fs::write(&file, script).unwrap();
-    let result = check(dir.path(), &args, 1);
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let report = check_json(dir.path(), &args, 1);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
     assert_eq!(report["diagnostics"][0]["primary"]["line"], 5);
     assert_eq!(report["diagnostics"][0]["related"]["line"], 2);
@@ -271,7 +253,7 @@ other.tests(session, groups=["test"])
         "~=1.0.1\", \"mqt-nox~=1.1.0",
     ] {
         fs::write(&file, script.replace("==1.0.*", spec)).unwrap();
-        check(dir.path(), &args, 0);
+        check_json(dir.path(), &args, 0);
     }
 }
 
@@ -288,16 +270,8 @@ mqt.nox.docs(s, groups='unrelated', install_args=['--frozen'])
 other.tests(s, pytest_args='--quiet')
 "#;
     fs::write(&path, source).unwrap();
-    let args = [
-        "--select",
-        "NOX106",
-        "--fix",
-        "--allow-migration",
-        "NOX106",
-        "--json",
-    ];
-    let result = check(dir.path(), &args, 1);
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let args = ["--select", "NOX106", "--fix", "--allow-migration", "NOX106"];
+    let report = check_json(dir.path(), &args, 1);
     let remaining = report["diagnostics"].as_array().unwrap();
     assert_eq!(remaining.len(), 2);
     assert!(remaining.iter().all(|d| d["replacement"].is_null()));
@@ -330,9 +304,8 @@ mqt.nox.tests(s, install_args=['--extra', 'DEV'])
 mqt.nox.minimums(s, install_args=['--extra=dev'])
 "#;
     fs::write(&script, source).unwrap();
-    let args = ["--select", "NOX107", "--json", "--fix", "pyproject.toml"];
-    let result = check(dir.path(), &args, 1);
-    let diagnostics: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let args = ["--select", "NOX107", "--fix", "pyproject.toml"];
+    let diagnostics = check_json(dir.path(), &args, 1);
     assert_eq!(diagnostics["diagnostics"].as_array().unwrap().len(), 6);
     assert_eq!(fs::read_to_string(&script).unwrap(), source);
     check(
@@ -359,7 +332,7 @@ mqt.nox.minimums(s, install_args=['--extra=dev'])
         format!("{metadata}\n[tool.uv.workspace]\nmembers=['packages/*']"),
     )
     .unwrap();
-    check(dir.path(), &args, 0);
+    check_json(dir.path(), &args, 0);
 }
 
 #[test]
@@ -385,7 +358,6 @@ plugins = ["Pytest.Cov>=7.1"]
     let args = [
         "--select",
         "NOX108",
-        "--json",
         "--strict",
         "--fix",
         "--allow-migration",
@@ -399,7 +371,7 @@ plugins = ["Pytest.Cov>=7.1"]
         ),
     ] {
         fs::write(&path, &manual).unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(&check(root, &args, 0)).unwrap();
+        let parsed = check_json(root, &args, 0);
         let issues = parsed["diagnostics"].as_array().unwrap();
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0]["related"]["line"], 1);
@@ -411,7 +383,7 @@ plugins = ["Pytest.Cov>=7.1"]
         format!("[project]\ndependencies=['pytest-cov']\n{project}"),
     ] {
         fs::write(&path, provided).unwrap();
-        let out: serde_json::Value = serde_json::from_str(&check(root, &args, 0)).unwrap();
+        let out = check_json(root, &args, 0);
         assert_eq!(out["diagnostics"], serde_json::json!([]));
     }
 }
@@ -437,14 +409,13 @@ def minimums(s):
     let args = [
         "--select",
         "NOX109",
-        "--json",
         "--strict",
         "--fix",
         "--allow-migration",
         "NOX109",
     ];
     fs::write(&path, script).unwrap();
-    check(root, &args, 0);
+    check_json(root, &args, 0);
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         script.replace("'3.9', '3.10', ", "")
@@ -457,7 +428,7 @@ def minimums(s):
         script.replace("@nox.session", "VERSIONS.pop()\n@nox.session"),
     ] {
         fs::write(&path, &dynamic).unwrap();
-        check(root, &args, 0);
+        check_json(root, &args, 0);
         assert_eq!(fs::read_to_string(&path).unwrap(), dynamic);
     }
     for (value, count) in [
@@ -467,7 +438,7 @@ def minimums(s):
     ] {
         let manual = script.replace("['3.9', '3.10', '3.11']", value);
         fs::write(&path, &manual).unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(&check(root, &args, 1)).unwrap();
+        let parsed = check_json(root, &args, 1);
         assert_eq!(parsed["diagnostics"].as_array().unwrap().len(), count);
         assert_eq!(fs::read_to_string(&path).unwrap(), manual);
     }

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 const GROUP: &str = r#"[project.entry-points."mqt.core.qdmi.manifests"]"#;
 
@@ -73,8 +73,7 @@ fn compares_path_segments_and_reports_both_sources() {
         "{GROUP}\nchild='π.π.data'\nroot='π.π'\nalias='π.π'\nsibling='π.π2'\n[tool.scikit-build.wheel]\ninstall-dir='π/π'\n"
     );
     fs::write(&file, &source).unwrap();
-    let output = check(dir.path(), &["--select", "QDMI", "--json", "--strict"], 0);
-    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let report = check_json(dir.path(), &["--select", "QDMI", "--strict"], 0);
     let diagnostics = report["diagnostics"].as_array().unwrap();
     let rows: Vec<_> = diagnostics
         .iter()

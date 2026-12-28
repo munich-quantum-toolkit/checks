@@ -2,8 +2,8 @@
 
 See [Working with coding agents](ai_usage.md) for delegated work and disclosure.
 
-Use Rust 1.98 or newer, a C compiler for the Python and CMake grammars and uv.
-Start with a failing example. Cargo tests run offline once the dependencies are
+Use Rust 1.98 or newer, a C compiler for the tree-sitter grammars and uv. Start
+with a failing example. Cargo tests run offline once the dependencies are
 cached.
 
 ```sh
@@ -22,11 +22,13 @@ uv run --locked --only-dev prek run --all-files
 3. Write `docs/rules/CODE.md` and link it from the
    [rule families](usage.md#rule-families). The CLI embeds this page. Put each
    input in a fenced block under **Example** and the corrected file under
-   **Correction**. Explain when edits need review. `cargo test --test catalog`
-   runs the examples and checks exact edits.
-4. Exercise edge cases with `cargo test --test cli`. Test unrelated content,
-   already-correct inputs and repeated fixes. Use a diagnostic alone whenever
-   the intended repair is ambiguous.
+   **Correction**. Explain when edits need review.
+   `cargo test --locked --test catalog` runs the examples and checks exact
+   edits.
+4. Test unrelated content, already-correct inputs and repeated fixes. Run the
+   relevant module while iterating, for example
+   `cargo test --locked --test cli package::`. Report a diagnostic alone if the
+   intended repair is ambiguous.
 5. Inspect the impact report. Add an entry under **New rules** in
    [the changelog](../CHANGELOG.md) using the existing format. Include the
    author and add the PR reference once assigned. Preserve rule codes across

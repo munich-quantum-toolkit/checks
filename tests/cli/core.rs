@@ -15,13 +15,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 const MIGRATE: &[&str] = &[
     "--select",
     "CORE",
-    "--json",
     "--fix",
     "--allow-migration",
     "CORE102",
@@ -47,8 +46,7 @@ repair-wheel-command = "auditwheel repair --exclude libmqt-core-ir.so.3.10 {whee
 "#;
     let path = dir.path().join("pyproject.toml");
     fs::write(&path, &source).unwrap();
-    let out = check(dir.path(), MIGRATE, 1);
-    let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let parsed = check_json(dir.path(), MIGRATE, 1);
     let found = parsed["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 2);
     assert!(
@@ -84,7 +82,7 @@ repair-wheel-command = "auditwheel repair --exclude=libmqt-core-qasm.so.3.11 {wh
     check(dir.path(), &["--select", "CORE", "--fix"], 1);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     for _ in 0..2 {
-        check(dir.path(), MIGRATE, 0);
+        check_json(dir.path(), MIGRATE, 0);
         assert_eq!(
             fs::read_to_string(&path).unwrap(),
             source.replace(".so.3.11", ".so.3.12")
@@ -122,8 +120,7 @@ repair-wheel-command = "auditwheel repair --exclude libmqt-core-ir.so.3.11 {whee
     }
     let new_core = input.replace("3.12.", "4.2.");
     fs::write(&path, &new_core).unwrap();
-    let out = check(dir.path(), MIGRATE, 1);
-    let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let report = check_json(dir.path(), MIGRATE, 1);
     assert_eq!(report["diagnostics"][0]["code"], "CORE102");
     assert!(report["diagnostics"][0]["replacement"].is_null());
     assert_eq!(fs::read_to_string(path).unwrap(), new_core);

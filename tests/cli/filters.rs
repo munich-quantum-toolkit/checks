@@ -15,26 +15,24 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::check_json;
 use std::fs;
 
 const PATH: &str = ".github/workflows/test.yml";
 const CALL: &str = "    uses: munich-quantum-toolkit/workflows/.github/workflows/reusable-change-detection.yml@v3.1.2";
 
+#[track_caller]
 fn run(source: &str, status: i32) -> (String, serde_json::Value) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(PATH);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, source).unwrap();
-    let out = check(
+    let report = check_json(
         dir.path(),
-        &["--select", "CI106,CI107", "--json", "--strict", "--fix"],
+        &["--select", "CI106,CI107", "--strict", "--fix"],
         status,
     );
-    (
-        fs::read_to_string(path).unwrap(),
-        serde_json::from_str(&out).unwrap(),
-    )
+    (fs::read_to_string(path).unwrap(), report)
 }
 
 #[test]

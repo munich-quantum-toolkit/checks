@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use serde_json::json;
 use std::fs;
 
@@ -55,8 +55,7 @@ fn uses_each_workflows_stages_and_literal_matrix_entries() {
     )
     .unwrap();
     for input in [PRESETS, WORKFLOW] {
-        let out = check(root, &["--select", "CI110", "--json", input], 1);
-        let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let report = check_json(root, &["--select", "CI110", input], 1);
         let hits = report["diagnostics"].as_array().unwrap();
         assert_eq!(hits.len(), 2);
         assert!(

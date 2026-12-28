@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json, parse_json};
 use std::fs;
 
 const PATH: &str = "cmake/ExternalDependencies.cmake";
@@ -39,12 +39,7 @@ endif()
     let path = root.join(PATH);
     fs::write(&path, &source).unwrap();
     for target in [".", "cmake", PATH] {
-        let out = check(
-            root,
-            &["--select", "CMAKE", "--json", "--strict", target],
-            1,
-        );
-        let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let report = check_json(root, &["--select", "CMAKE", "--strict", target], 1);
         let findings = report["diagnostics"].as_array().unwrap();
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0]["code"], "CMAKE102");
@@ -74,19 +69,17 @@ endif()
 
     let broken = source.replace("tag=v1.10.0", "tag=v1.8.9");
     fs::write(&path, &broken).unwrap();
-    let report = check(
+    let data = check_json(
         root,
         &[
             "--select",
             "CMAKE",
-            "--json",
             "--fix",
             "--allow-migration",
             "CMAKE102",
         ],
         1,
     );
-    let data: serde_json::Value = serde_json::from_str(&report).unwrap();
     let findings = data["diagnostics"].as_array().unwrap();
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0]["code"], "CMAKE101");
@@ -153,12 +146,7 @@ FetchContent_Declare(mqt-core GIT_TAG "${MQT_CORE_REV}" SYSTEM
     };
     requires("~=3.10.0");
     for path in [PATH, "cmake", "pyproject.toml"] {
-        let result = check(
-            root,
-            &["--select", "CORE103", "--strict", "--json", "--fix", path],
-            1,
-        );
-        let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+        let report = check_json(root, &["--select", "CORE103", "--strict", "--fix", path], 1);
         assert_eq!(report["skipped"], serde_json::json!([]));
         assert_eq!(report["diagnostics"][0]["primary"]["line"], 5);
         assert_eq!(report["diagnostics"][0]["related"]["line"], 2);
@@ -343,7 +331,7 @@ set(OTHER_TAG main)
     };
     run(".", 0);
     fs::write(root.join("renovate.json5"), r#"{extends: ["config:recommended", "github>munich-quantum-toolkit/templates//renovate/cmake"]}"#).unwrap();
-    let report: serde_json::Value = serde_json::from_str(&run("renovate.json5", 1)).unwrap();
+    let report = parse_json(&run("renovate.json5", 1));
     let remaining = report["diagnostics"].as_array().unwrap();
     assert_eq!(remaining.len(), 1);
     assert!(remaining[0]["replacement"].is_null());
