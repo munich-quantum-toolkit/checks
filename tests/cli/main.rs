@@ -21,6 +21,7 @@ mod bind;
 mod cmake;
 mod core;
 mod cpp;
+mod docs;
 mod filters;
 mod gates;
 mod mlir;
@@ -41,54 +42,6 @@ fn check(root: &Path, args: &[&str], status: i32) -> String {
         .unwrap();
     assert_eq!(output.status.code(), Some(status), "{output:?}");
     String::from_utf8(output.stdout).unwrap()
-}
-
-#[test]
-fn doc102_edits_are_local_previewable_and_idempotent() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("a.md");
-    let source = concat!(
-        "π [a](https://arxiv.org/pdf/2311.03454v2.pdf) and [b](https://arxiv.org/html/quant-ph/0208043)\r\n",
-        "[figure](https://arxiv.org/html/1905.06903v3#S0.F3)\r\n",
-        "[download PDF](https://arxiv.org/pdf/1905.06903)\r\n",
-        "[label](https://arxiv.org/pdf/1905.06903?x=3)\r\n",
-        "`[sample](https://arxiv.org/pdf/1905.06903)`\r\n",
-        "```\r\n[example](https://arxiv.org/pdf/1905.06903)\r\n```\r\n",
-    );
-    fs::write(&path, source).unwrap();
-    let before = check(
-        dir.path(),
-        &["--select", "DOC102", "--json", "a.md", "a.md"],
-        1,
-    );
-    let report: serde_json::Value = serde_json::from_str(&before).unwrap();
-    let json = &report["diagnostics"];
-    assert_eq!(json.as_array().unwrap().len(), 2);
-    assert_eq!(json[0]["primary"]["column"], 7);
-    assert_eq!(json[0]["primary"]["bytes"]["start"], 7);
-    let diff = check(dir.path(), &["--select", "DOC102", "--diff", "a.md"], 1);
-    assert!(diff.contains("arxiv.org/abs/2311.03454v2"));
-    assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    check(dir.path(), &["--select", "DOC", "--fix", "a.md"], 1);
-    assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    let expected = source
-        .replace("pdf/2311.03454v2.pdf", "abs/2311.03454v2")
-        .replace("html/quant-ph", "abs/quant-ph");
-    for _ in 0..2 {
-        check(
-            dir.path(),
-            &[
-                "--select",
-                "DOC102",
-                "--fix",
-                "--allow-migration",
-                "DOC102",
-                "a.md",
-            ],
-            0,
-        );
-        assert_eq!(fs::read_to_string(&path).unwrap(), expected);
-    }
 }
 
 #[test]
@@ -176,7 +129,7 @@ exclude=["ignored/**"]
 [severity]
 DOC102="warning"
 [per-file-ignores]
-"skip.md"=["DOC102"]
+"skip.md"=["DOC"]
 "#;
     fs::create_dir(root.join("ignored")).unwrap();
     for file in ["note.md", "skip.md", "ignored/b.md"] {
@@ -256,7 +209,7 @@ select = ["ALL"]
 ignore = ["NOX", "BIND", "PREK"]
 
 [tool.mqt-checks.per-file-ignores]
-"skip.md" = ["DOC102"]
+"skip.md" = ["DOC"]
 "#,
     )
     .unwrap();
@@ -623,65 +576,6 @@ fn ci103_tracks_stubs_session_declarations_without_running_python() {
     let result = check(root, &["--select", "CI103", "--strict", "--json"], 2);
     assert!(result.contains("dynamic check-stubs"));
     check(root, &["--select", "CI102", "--strict"], 0);
-}
-
-#[test]
-fn doc101_warns_once_and_obeys_both_file_selections() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    let config = "pyproject.toml";
-    let source = "# π\r\n[tool.repo-review.ignore]\r\nPC170 = 'Handled elsewhere'\r\n";
-    fs::write(root.join(config), source).unwrap();
-    for path in [
-        "docs/fixtures",
-        "docs/_build",
-        "vendor",
-        "doc/vendor",
-        "docs/generated",
-    ] {
-        let folder = root.join(path);
-        fs::create_dir_all(&folder).unwrap();
-        fs::write(folder.join("example.rst"), "Example").unwrap();
-    }
-    check(root, &["--select", "DOC", "--strict"], 0);
-    for name in ["docs/b.rst", "docs/a.rst"] {
-        fs::write(root.join(name), "Title\n=====\n").unwrap();
-    }
-    for path in [".", config, "docs", "./docs/a.rst"] {
-        let output = check(
-            root,
-            &["--select", "ALL", "--fix", "--strict", "--json", path],
-            0,
-        );
-        let report: serde_json::Value = serde_json::from_str(&output).unwrap();
-        assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
-        let d = &report["diagnostics"][0];
-        assert_eq!(d["code"], "DOC101");
-        assert_eq!(d["severity"], "warning");
-        assert_eq!(d["primary"]["path"], config);
-        assert_eq!(
-            d["primary"]["bytes"]["start"],
-            source.find("PC170").unwrap()
-        );
-        assert!(d["help"].as_str().unwrap().contains("docs/a.rst"));
-        assert!(d["replacement"].is_null());
-        assert_eq!(fs::read_to_string(root.join(config)).unwrap(), source);
-    }
-    fs::write(
-        root.join("mqt-checks.toml"),
-        "exclude=['docs/a.rst']\n[severity]\nDOC101='error'",
-    )
-    .unwrap();
-    let output = check(root, &["--select", "DOC101", "--json"], 1);
-    assert!(output.contains("docs/b.rst"));
-    fs::write(
-        root.join("mqt-checks.toml"),
-        "[per-file-ignores]\n'pyproject.toml'=['DOC101']",
-    )
-    .unwrap();
-    assert!(!check(root, &["--select", "DOC101", "--json"], 0).contains("PC170"));
-    fs::write(root.join(config), source.replace("PC170", "PC160")).unwrap();
-    check(root, &["--select", "DOC101", "--isolated", "--fix"], 0);
 }
 
 #[test]

@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[DOC103]** · `unquoted-install-extra` · Safe fix\
+  Quote literal extras in Markdown installation commands to prevent shell
+  expansion. ([#61]) ([**@burgholzer**])
+- **[DOC104]** · `unknown-install-extra` · Diagnostic only\
+  Check documented extras against the project's optional dependencies. ([#61])
+  ([**@burgholzer**])
 - **[BIND107]** · `missing-stub-pattern-file` · Opt-in migration\
   Reconnect a moved nanobind pattern file to its stub session when the name has
   one match. ([#59]) ([**@burgholzer**])
@@ -283,6 +289,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#61]: https://github.com/munich-quantum-toolkit/checks/pull/61
 [#60]: https://github.com/munich-quantum-toolkit/checks/pull/60
 [#59]: https://github.com/munich-quantum-toolkit/checks/pull/59
 [#58]: https://github.com/munich-quantum-toolkit/checks/pull/58
@@ -389,6 +396,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG105]: docs/rules/PKG105.md
 [DOC101]: docs/rules/DOC101.md
 [DOC102]: docs/rules/DOC102.md
+[DOC103]: docs/rules/DOC103.md
+[DOC104]: docs/rules/DOC104.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md
