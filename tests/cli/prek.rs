@@ -228,7 +228,7 @@ fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
     let root = dir.path();
     fs::write(
         root.join("pyproject.toml"),
-        "[project]\nname='probe'\n[dependency-groups]\ntyping=[]\n",
+        "[project]\nname='probe'\n[dependency-groups]\ntyping=[]\ndev=[]\n",
     )
     .unwrap();
     let path = root.join(".pre-commit-config.yaml");
@@ -239,6 +239,7 @@ fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
       - {id: ty, entry: custom, pass_filenames: true}
       - {id: ty, args: [--only-dev, --extra=typing]}
       - {id: ty, args: [--only-group=typo]}
+      - {id: ty, args: [--no-dev, --extra=dev]}
   - repo: local
     hooks:
       - {id: ty, pass_filenames: true}
@@ -258,6 +259,6 @@ fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
         1,
     );
     let r: serde_json::Value = serde_json::from_str(&out).unwrap();
-    assert_eq!(r["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(r["diagnostics"].as_array().unwrap().len(), 3);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
 }

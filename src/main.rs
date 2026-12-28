@@ -85,19 +85,24 @@ struct Check {
     #[arg(long)]
     isolated: bool,
     /// Apply eligible edits. Migrations need explicit approval.
-    #[arg(long,conflicts_with_all=["diff","show_plan"])]
+    #[arg(long, conflicts_with = "preview")]
     fix: bool,
     /// Permit a specific migration during --fix.
-    #[arg(long, requires = "fix", value_delimiter = ',')]
+    #[arg(
+        long,
+        requires = "fix",
+        conflicts_with = "preview",
+        value_delimiter = ','
+    )]
     allow_migration: Vec<String>,
     /// Print the proposed patch without writing files.
-    #[arg(long, conflicts_with = "show_plan")]
+    #[arg(long, group = "preview")]
     diff: bool,
     /// Show selected rules and analysis inputs without executing checks.
-    #[arg(long)]
+    #[arg(long, group = "preview")]
     show_plan: bool,
     /// Summarize findings and available edits by rule on stdout.
-    #[arg(long, conflicts_with_all = ["diff", "show_plan"])]
+    #[arg(long, conflicts_with = "preview")]
     statistics: bool,
     /// Treat skipped analysis as incomplete execution.
     #[arg(long)]
