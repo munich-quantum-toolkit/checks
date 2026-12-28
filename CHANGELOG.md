@@ -32,6 +32,11 @@ that select `ALL`.
   next block. It also recognizes `@name` groups and declarations with a trailing
   suppression. ([#105]) ([**@burgholzer**])
 
+### Fixed
+
+- Stop terminal highlights for whole-line edits such as [MLIR101] at the last
+  line the fix changes. ([#108]) ([**@burgholzer**])
+
 ## [0.0.2] - 2026-12-28
 
 _This release adds 89 rules. The [upgrade guide](UPGRADING.md#002) explains how
@@ -421,6 +426,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#108]: https://github.com/munich-quantum-toolkit/checks/pull/108
 [#107]: https://github.com/munich-quantum-toolkit/checks/pull/107
 [#106]: https://github.com/munich-quantum-toolkit/checks/pull/106
 [#105]: https://github.com/munich-quantum-toolkit/checks/pull/105

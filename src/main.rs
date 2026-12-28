@@ -180,10 +180,13 @@ fn snippet<'a>(
 ) -> Snippet<'a, Annotation<'a>> {
     let source = &files[&span.path];
     let start = source[..span.bytes.start].rfind('\n').map_or(0, |i| i + 1);
-    let end = source[span.bytes.end..]
+    // A whole-line edit ends at column one of the next, untouched line.
+    let marked = source[span.bytes.clone()].trim_end_matches(['\r', '\n']);
+    let stop = span.bytes.start + marked.len();
+    let end = source[stop..]
         .find('\n')
-        .map_or(source.len(), |i| span.bytes.end + i + 1);
-    let mark = kind.span(span.bytes.start - start..span.bytes.end - start);
+        .map_or(source.len(), |i| stop + i + 1);
+    let mark = kind.span(span.bytes.start - start..stop - start);
     Snippet::source(&source[start..end])
         .line_start(span.line)
         .path(span.path.as_str())
