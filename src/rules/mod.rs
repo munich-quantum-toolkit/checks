@@ -109,6 +109,7 @@ pub const RULES: &[Rule] = &[
     qiskit::RELEASE,
     qiskit::DUPLICATE,
     qiskit::RANGE,
+    includes::ORDER,
     release::TARGET,
     release::PULL_REQUESTS,
     release::CONTRIBUTORS,

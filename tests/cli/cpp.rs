@@ -369,3 +369,42 @@ MQT_QISKIT_VERSION(6, 0, 2.5.0, ">=2.5.0,<3.0.0")
     );
     check(dir.path(), &["--select", "QISKIT104", "--strict"], 0);
 }
+
+#[test]
+fn qiskit_declarations_and_tables_must_share_a_branch_to_move() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("adapter.h");
+    let table = "#include <qiskit/funcs.h>\r\n";
+    let api = "#include <qiskit.h> // π declarations\r\n";
+    let apply = |input: &str, status| {
+        fs::write(&file, input).unwrap();
+        let out = check(
+            dir.path(),
+            &[
+                "--select",
+                "QISKIT105",
+                "--json",
+                "--fix",
+                "--allow-migration",
+                "QISKIT105",
+            ],
+            status,
+        );
+        serde_json::from_str::<serde_json::Value>(&out).unwrap()
+    };
+    let allowed = apply(&format!("{table}{api}"), 0);
+    assert_eq!(allowed["changed"], serde_json::json!(["adapter.h"]));
+    assert_eq!(fs::read_to_string(&file).unwrap(), format!("{api}{table}"));
+    let separate = format!("#if A\r\n{table}#else\r\n{api}#endif\r\n");
+    assert_eq!(apply(&separate, 0)["diagnostics"], serde_json::json!([]));
+    for input in [
+        format!("{table}// API\r\n{api}"),
+        format!("// NOLINTNEXTLINE\r\n{table}{api}"),
+    ] {
+        let issue = &apply(&input, 1)["diagnostics"][0];
+        assert_eq!(issue["code"], "QISKIT105");
+        assert!(issue["replacement"].is_null());
+        assert_eq!(issue["related"]["line"], 3);
+        assert_eq!(fs::read_to_string(&file).unwrap(), input);
+    }
+}
