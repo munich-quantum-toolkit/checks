@@ -376,3 +376,43 @@ fn moved_pattern_files_need_one_reference_and_one_candidate() {
     );
     assert_eq!(run("noxfile.py")["diagnostics"], serde_json::json!([]));
 }
+
+#[test]
+fn recheck_names_a_newly_exposed_rule_and_keeps_both_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let source =
+        "mqt.nox.stubs(s, modules=['mod'], stubgen_args=['-p','bindings/old/rules.txt'])\n";
+    let rules = "item:\n    first\nitem:\n    second\n";
+    let script = root.join("noxfile.py");
+    let path = root.join("bindings/rules.txt");
+    fs::create_dir(root.join("bindings")).unwrap();
+    fs::write(&script, source).unwrap();
+    fs::write(&path, rules).unwrap();
+    let mut cli = std::process::Command::new(env!("CARGO_BIN_EXE_mqt-checks"));
+    cli.current_dir(root).args([
+        "check",
+        "--select",
+        "BIND105,BIND107",
+        "--fix",
+        "--allow-migration",
+        "BIND107",
+    ]);
+    let blocked = cli.output().unwrap();
+    assert_eq!(blocked.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&blocked.stderr).contains("BIND105 at bindings/rules.txt:3:1"));
+    assert_eq!(fs::read_to_string(&script).unwrap(), source);
+    assert_eq!(fs::read_to_string(&path).unwrap(), rules);
+    assert!(
+        cli.args(["--allow-migration", "BIND105"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert_eq!(
+        fs::read_to_string(&script).unwrap(),
+        source.replace("/old/", "/")
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "item:\n    first\n");
+}

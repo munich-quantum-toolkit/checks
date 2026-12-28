@@ -230,6 +230,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Build each batch of edits in source order. When a recheck blocks an edit,
+  the error identifies the affected rule and location. ([**@burgholzer**])
 - ⚡ Reuse source positions for C++, Markdown and stub patterns so large batches
   of diagnostics avoid repeated full-file scans. ([#58]) ([**@burgholzer**])
 - Migration hints name deletions and direct long or multiline edits to `--diff`.
