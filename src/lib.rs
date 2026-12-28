@@ -281,15 +281,12 @@ impl Plan {
                     }
                     continue;
                 }
-                Check::Review { configs, .. } => {
-                    let path = "pyproject.toml";
-                    let changed = configs.iter().any(|&file| {
-                        requested.contains(file)
-                            || file
-                                .split_once('/')
-                                .is_some_and(|(dir, _)| requested.contains(dir))
-                    });
-                    if (project || changed)
+                Check::Configured {
+                    primary: path,
+                    configs,
+                    ..
+                } => {
+                    if (requested.contains(path) || touched(configs))
                         && settings.allows(rule, path)
                         && Path::new(path).try_exists()?
                     {
@@ -500,7 +497,7 @@ impl Plan {
                         let example = files.keys().find(|name| rst_source(name)).unwrap();
                         check(inputs.project()?, example)
                     }
-                    Check::Review { run, .. } => run(inputs.project()?, &inputs)?,
+                    Check::Configured { run, .. } => run(&inputs)?,
                     Check::Tool { run, .. } => {
                         let doc = if path == "pyproject.toml" {
                             inputs.project()?

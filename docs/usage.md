@@ -137,6 +137,12 @@ individual characters. Python is parsed without executing it.
 characters and collisions. [PKG105](rules/PKG105.md) detects cycles in group
 includes.
 
+### PREK · Git hooks
+
+[PREK101](rules/PREK101.md) looks for each hook called by `mqt.nox.stubs`.
+[PREK102](rules/PREK102.md) checks whether explicit stage or type filters
+prevent those hooks from processing generated stubs.
+
 ### QDMI · Device discovery
 
 [QDMI101](rules/QDMI101.md) checks module names in the provider entry points.

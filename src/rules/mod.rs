@@ -35,6 +35,7 @@ mod nox;
 pub use nox::NoxFile;
 mod package;
 pub use package::Project;
+mod prek;
 mod qdmi;
 mod qiskit;
 mod release;
@@ -95,6 +96,8 @@ pub const RULES: &[Rule] = &[
     package::INVALID,
     package::DUPLICATE,
     package::CYCLE,
+    prek::MISSING,
+    prek::FILTERED,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,
@@ -157,7 +160,7 @@ pub struct Analysis<'a> {
     pub files: &'a crate::Sources,
     project: std::cell::OnceCell<Project<'a>>,
     nox: std::cell::OnceCell<NoxFile<'a>>,
-    hooks: std::cell::OnceCell<ci::Hooks>,
+    hooks: std::cell::OnceCell<prek::Hooks>,
 }
 
 impl<'a> Analysis<'a> {
@@ -205,9 +208,10 @@ pub enum Check {
         configs: &'static [&'static str],
         run: WorkflowCheck,
     },
-    Review {
+    Configured {
+        primary: &'static str,
         configs: &'static [&'static str],
-        run: fn(&Project, &Analysis) -> Result<Vec<Finding>>,
+        run: fn(&Analysis) -> Result<Vec<Finding>>,
     },
     Cpp {
         applies: fn(&str, &str) -> bool,

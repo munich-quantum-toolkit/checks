@@ -111,64 +111,6 @@ struct Inputs {
     additional_filters: Option<Spanned<Value>>,
 }
 
-#[derive(Deserialize)]
-pub(super) struct Hooks {
-    repos: Vec<Repo>,
-}
-
-#[derive(Deserialize)]
-struct Repo {
-    hooks: Vec<Hook>,
-}
-
-#[derive(Deserialize)]
-struct Hook {
-    id: String,
-    alias: Option<String>,
-}
-
-impl Hooks {
-    fn parse(path: &str, source: &str) -> Result<Self> {
-        Ok(match path {
-            "prek.toml" => toml::from_str(source)?,
-            "pyproject.toml" => {
-                let project: toml::Table = toml::from_str(source)?;
-                let Some(prek) = project.get("tool").and_then(|tool| tool.get("prek")) else {
-                    return Ok(Self { repos: vec![] });
-                };
-                prek.clone().try_into()?
-            }
-            _ => serde_saphyr::from_str(source)?,
-        })
-    }
-}
-
-impl Analysis<'_> {
-    pub(super) fn hook_config(&self) -> Option<&'static str> {
-        HOOK_CONFIGS
-            .into_iter()
-            .find(|name| self.files.contains_key(*name))
-    }
-
-    pub(super) fn has_hook(&self, selector: &str) -> Result<bool> {
-        let Some(path) = self.hook_config() else {
-            return Ok(false);
-        };
-        let config = match self.hooks.get() {
-            Some(config) => config,
-            None => {
-                let config = Hooks::parse(path, &self.files[path]).with_context(|| path)?;
-                self.hooks.get_or_init(|| config)
-            }
-        };
-        Ok(config
-            .repos
-            .iter()
-            .flat_map(|repo| &repo.hooks)
-            .any(|hook| hook.id == selector || hook.alias.as_deref() == Some(selector)))
-    }
-}
-
 impl Job {
     fn calls(&self, workflow: &str) -> Option<&Spanned<String>> {
         let uses = self.uses.as_ref()?;
@@ -272,7 +214,7 @@ fn yaml_range<T>(value: &Spanned<T>, source: &str) -> Result<std::ops::Range<usi
     Ok(start..end)
 }
 
-fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
+pub(super) fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
     let range = yaml_range(uses, source)?;
     let start = range.start;
     let range = source[range.clone()]

@@ -252,7 +252,7 @@ fn all_selects_the_catalog_and_respects_exceptions() {
         r#"
 [tool.mqt-checks]
 select = ["ALL"]
-ignore = ["NOX", "BIND"]
+ignore = ["NOX", "BIND", "PREK"]
 
 [tool.mqt-checks.per-file-ignores]
 "skip.md" = ["DOC102"]

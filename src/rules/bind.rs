@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use toml_edit::{Array, Value};
 use tree_sitter::Node;
 
-const STUBS: &str = "mqt.nox.stubs";
+pub(super) const STUBS: &str = "mqt.nox.stubs";
 
 pub const DEPENDENCY: Rule = Rule {
     code: "BIND101",

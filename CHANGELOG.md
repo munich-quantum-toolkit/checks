@@ -12,6 +12,10 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[PREK101]** · `missing-stub-hook` · Diagnostic only\
+  Check that the hooks called by `mqt.nox.stubs` exist. ([**@burgholzer**])
+- **[PREK102]** · `filtered-stub-hook` · Diagnostic only\
+  Flag hook filters that skip generated `.pyi` files. ([**@burgholzer**])
 - **[LINT101]** · `ruff-select-all` · Opt-in migration\
   Include `ALL` in Ruff lint selectors while retaining explicit selections and
   ignores. ([#55]) ([**@burgholzer**])
@@ -366,6 +370,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG105]: docs/rules/PKG105.md
 [DOC101]: docs/rules/DOC101.md
 [DOC102]: docs/rules/DOC102.md
+[PREK101]: docs/rules/PREK101.md
+[PREK102]: docs/rules/PREK102.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md
