@@ -21,29 +21,36 @@ use crate::{
     diagnostic::{Finding, Report},
     rules::Fix,
 };
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail, ensure};
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
 
 fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
-    let mut next = source.to_owned();
-    let mut limit = source.len();
+    let mut next = String::with_capacity(source.len());
+    let mut offset = 0;
     let mut previous = None;
-    for edit in edits.iter().rev() {
+    for edit in edits {
         let range = &edit.primary.bytes;
         let replacement = edit.replacement.as_deref().expect("only edits are grouped");
         if previous == Some((range, replacement)) {
             continue;
         }
         ensure!(
-            !range.is_empty() && range.end <= limit && source.get(range.clone()).is_some(),
-            "Invalid or conflicting edits in {}",
-            edit.primary.path
+            !range.is_empty() && range.start >= offset && source.get(range.clone()).is_some(),
+            "Invalid or conflicting edit for {}",
+            location(edit)
         );
-        limit = range.start;
-        next.replace_range(range.clone(), replacement);
+        next.push_str(&source[offset..range.start]);
+        next.push_str(replacement);
+        offset = range.end;
         previous = Some((range, replacement));
     }
+    next.push_str(&source[offset..]);
     Ok(next)
+}
+
+fn location(f: &Finding) -> String {
+    let span = &f.primary;
+    format!("{} at {}:{}:{}", f.code, span.path, span.line, span.column)
 }
 
 fn identity(f: &Finding) -> (&str, &str, &str, Option<&str>) {
@@ -53,6 +60,38 @@ fn identity(f: &Finding) -> (&str, &str, &str, Option<&str>) {
         &f.message,
         f.replacement.as_deref(),
     )
+}
+
+fn check_preserved(
+    report: &Report,
+    next: &Report,
+    eligible: impl Fn(&Finding) -> bool,
+) -> Result<()> {
+    // Spans can shift, but unrelated findings and deferred migrations must survive.
+    ensure!(
+        next.skipped == report.skipped,
+        "Recheck failed: edits changed the skipped inputs"
+    );
+    let unaffected = |f: &&Finding| !eligible(f);
+    let mut before = report.diagnostics.iter().filter(unaffected);
+    let mut remaining = next.diagnostics.iter().filter(unaffected);
+    loop {
+        match (before.next(), remaining.next()) {
+            (None, None) => return Ok(()),
+            (Some(a), Some(b)) if identity(a) == identity(b) => {}
+            (Some(a), Some(b)) => bail!(
+                "Recheck failed: expected {}, found {}",
+                location(a),
+                location(b)
+            ),
+            (Some(a), None) => bail!("Recheck failed: edits removed {}", location(a)),
+            (None, Some(b)) => bail!(
+                "Recheck failed: edits exposed {} ({})",
+                location(b),
+                b.message
+            ),
+        }
+    }
 }
 
 fn checked_permissions(path: &str, original: &str) -> Result<fs::Permissions> {
@@ -103,27 +142,15 @@ pub fn apply(
             originals.entry(path.clone()).or_insert(original);
         }
         let next = plan.analyze(settings, files)?;
-        // Spans can shift, but unrelated findings and deferred migrations must survive.
-        let unaffected = |f: &&Finding| !eligible(f);
-        ensure!(
-            next.skipped == report.skipped
-                && report
-                    .diagnostics
-                    .iter()
-                    .filter(unaffected)
-                    .map(identity)
-                    .eq(next.diagnostics.iter().filter(unaffected).map(identity)),
-            "Recheck failed: edits changed unrelated findings"
-        );
+        check_preserved(report, &next, eligible)?;
         after = Some(next);
     }
     let Some(mut after) = after else {
         return Ok(String::new());
     };
-    ensure!(
-        !after.diagnostics.iter().any(eligible),
-        "Recheck failed: edits left fixes outstanding"
-    );
+    if let Some(f) = after.diagnostics.iter().find(|f| eligible(f)) {
+        bail!("Recheck failed: outstanding edit for {}", location(f));
+    }
 
     let mut patch = String::new();
     let mut pending = Vec::new();
@@ -185,5 +212,18 @@ mod tests {
         assert_eq!(updated(source, &[&first, &first]).unwrap(), "π xc");
         assert!(updated(source, &[&first, &change(3..5, "y")]).is_err());
         assert!(updated(source, &[&first, &change(4..6, "z")]).is_err());
+        assert_eq!(
+            updated(
+                source,
+                &[&change(0..2, "unicode"), &first, &change(5..6, "")]
+            )
+            .unwrap(),
+            "unicode x"
+        );
+        for range in [0..0, 0..1, 1..2, 0..7] {
+            let mut invalid = change(0..2, "bad");
+            invalid.primary.bytes = range;
+            assert!(updated(source, &[&invalid]).is_err());
+        }
     }
 }
