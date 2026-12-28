@@ -82,20 +82,21 @@ cache. It leaves the repository index alone.
 
 ## Releases
 
-Set the release version with `uv version X.Y.Z`. The wheel, CLI and JSON reports
-read the version from `pyproject.toml`. Update the uvx pin in
-`.pre-commit-hooks.yaml` and the examples in the README and usage guide. Update
-the [changelog](../CHANGELOG.md) and [upgrade guide](../UPGRADING.md) with the
-release date and links.
+Set the version with `uv version --no-sync X.Y.Z`. The wheel, CLI and JSON
+reports read it from `pyproject.toml`. Update the uvx pin in
+`.pre-commit-hooks.yaml` and the examples in the README and usage guide. Date
+the new [changelog](../CHANGELOG.md) section and update the version links there
+and in the [upgrade guide](../UPGRADING.md).
 
-Once the release changes land on `main`, dispatch CD with the version number.
-For the first release, run
+Once the release changes land, verify the version on current `main` and dispatch
+CD from that checkout.
 
 ```sh
-gh workflow run cd.yml --ref main -f version=0.0.1
+gh workflow run cd.yml --ref main -f version="$(uv version --short)"
 ```
 
-Review the source distribution, five wheels and native archives before approving
-the `release` deployment. The shared MQT workflow creates the GitHub release and
-tag, so leave the tag available. The `pypi` job uses Trusted Publishing. After
-publication, review the automatic development version bump PR.
+Verify the source distribution, five wheels and five native archives. A
+maintainer then approves the `release` deployment. The shared MQT workflow
+creates the GitHub release and tag, so leave the tag available. The `pypi` job
+uses Trusted Publishing. After publication, review the automatic development
+version bump PR.

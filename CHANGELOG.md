@@ -5,10 +5,16 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on a mixture of [Keep a Changelog] and [Common Changelog].
-During the initial `0.0.x` series, patch releases may introduce new checks. Pin
-a release and select individual rule codes to control adoption.
+During the initial `0.0.x` series, patch releases may introduce new rules. Pin
+the version and [review the changes](UPGRADING.md) before upgrading projects
+that select `ALL`.
 
 ## [Unreleased]
+
+## [0.0.2] - 2026-12-28
+
+_This release adds 89 rules. The [upgrade guide](UPGRADING.md#002) explains how
+to enable all 91 rules and review the 12 safe fixes._
 
 ### New rules
 
@@ -388,7 +394,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- Version links -->
 
-[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/munich-quantum-toolkit/checks/releases/tag/v0.0.1
 
 <!-- PR links (sorted by PR number in descending order) -->

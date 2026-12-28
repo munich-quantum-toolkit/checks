@@ -5,67 +5,67 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
-With `PKG102` enabled, `--fix` now aligns literal `uv pip install --group`
-arguments in cibuildwheel setup commands with `[dependency-groups]` spelling.
-Preview changes with `--diff` or ignore `PKG102` to opt out. ([#69])
+## [0.0.2]
+
+Upgrade to `mqt-checks==0.0.2` and pin the [Git hook] to `v0.0.2`. Version 0.0.1
+rejects `ALL` and new rule codes such as `CI101` and `CI102`. The unconfigured
+default remains `NOX101`. It now checks more MQT Nox 1.1 helpers. Review the
+[required groups](docs/rules/NOX101.md) if it flags a new call. ([#14])
 ([**@burgholzer**])
 
-With `ALL` or `DOC`, `--fix` quotes extras in simple Markdown installation
-commands. Ignore `DOC103` to opt out. Editing `pyproject.toml` also rechecks
-documented extras in the README and Markdown guides. ([#61]) ([**@burgholzer**])
+### Adopt the full rule set
 
-With `ALL` or `REL`, `--fix` corrects `/pulls/NUMBER` in GitHub PR definitions
-whose numbers match the labels. Ignore `REL106` to opt out. ([#46])
-([**@burgholzer**])
+Start with a read-only inventory and preview the proposed edits.
 
-With `ALL` or `REL`, `--fix` can repair the emphasis of an unresolved
-contributor reference in `CHANGELOG.md` or `UPGRADING.md`. The login stays
-unchanged. Ignore `REL105` to opt out. ([#45]) ([**@burgholzer**])
+```sh
+uvx mqt-checks@0.0.2 check --select ALL --statistics
+uvx mqt-checks@0.0.2 check --select ALL --diff
+```
 
-With `ALL` or `CORE`, `--fix` updates the `MQT_CORE_MLIR_VERSION` default in
-`docs/installation.md` when `cmake/SetupMLIR.cmake` changes. Ignore `CORE105` if
-the guide targets a different revision. ([#42]) ([**@burgholzer**])
+For MQT and MQSC projects, set `select = ["ALL"]` and record exceptions in
+`ignore` or `per-file-ignores` in the
+[configuration](docs/usage.md#configuration). New rules then take effect on each
+upgrade. MQT Workflows callers should use v3.1.0 or later. `CI101` assumes type
+checking is enabled unless explicitly disabled. ([#7]) ([**@burgholzer**])
 
-With `ALL` or `CI`, `--fix` corrects the case of unambiguous built-in names in
-`extend-default-filters`. Ignore `CI106` to opt out. Workflows containing YAML
-anchors require manual edits for `CI106` and the `CI104` migration. ([#29])
-([**@burgholzer**])
+### Opt-in migrations
 
-`BIND` checks `noxfile.py` even if you ignore `NOX`. With `ALL` or `BIND`,
-`--fix` wraps a literal module name in a list when calling `mqt.nox.stubs`.
-Ignore `BIND102` to opt out. The separate `BIND101` build dependency change
-requires explicit migration and a refreshed lockfile. ([#19])
-([**@burgholzer**])
+Preview both safe fixes and opt-in migrations with `--diff`. Each of the 39
+migrations requires explicit approval. Use `--allow-migration` only with
+`--fix`. For example, to migrate [arXiv links](docs/rules/DOC102.md), select the
+rule and approve it in the same command. ([#93]) ([**@burgholzer**])
 
-With `ALL` or `CPP`, `--fix` now corrects spacing in clang-tidy suppressions and
-changes leading suppression comments from `///` to `//`. Run clang-tidy again to
-review warnings that a spaced list previously hid. Ignore `CPP102` or `CPP103`
-to opt out of either change. ([#16]) ([**@burgholzer**])
+```sh
+uvx mqt-checks@0.0.2 check --select DOC102 --fix --allow-migration DOC102
+```
 
-With `ALL` or `NOX`, `--fix` now aligns explicit group names in `noxfile.py`
-with their declarations. Ignore `NOX103` to allow alternative spellings. ([#14])
-([**@burgholzer**])
+### Safe fixes
 
-The default `NOX101` check now covers more MQT Nox 1.1 helpers. If a new
-diagnostic appears, check the
-[groups required by that helper](docs/rules/NOX101.md) before changing
-`pyproject.toml`. ([#14]) ([**@burgholzer**])
+With `--fix`, these 12 rules can edit files as soon as you select them. Add a
+code to `ignore` to disable that rule, including its diagnostic.
 
-With `ALL` or `PKG`, `--fix` now aligns literal dependency group references in
-`pyproject.toml` with their declarations. Ignore `PKG102` to allow alternative
-spellings. ([#10]) ([**@burgholzer**])
-
-With `ALL` or `REL` selected, `--fix` now sorts PR and contributor reference
-definitions in `CHANGELOG.md` and `UPGRADING.md`. To keep your existing order,
-ignore `REL102` and `REL103`. The arXiv migration still requires explicit
-approval. ([#9]) ([**@burgholzer**])
-
-Upgrade the executable and the hook together before enabling `ALL`, `CI101` or
-`CI102`. Version 0.0.1 rejects these selectors. The default selection remains
-`NOX101`. To pick up new rules on each upgrade, set `select = ["ALL"]` and list
-exceptions in `ignore` or `per-file-ignores`. Upgrade MQT Workflows to v3.1.0 or
-later. `CI101` assumes type checking is enabled unless explicitly disabled.
-([#7]) ([**@burgholzer**])
+- `PKG102` and `NOX103` align group references with their declared spelling,
+  including literal `uv pip install --group` arguments in cibuildwheel commands.
+  ([#69]) ([#14]) ([#10]) ([**@burgholzer**])
+- `DOC103` quotes extras in Markdown installation commands. A change to
+  `pyproject.toml` can trigger checks in the README and Markdown guides. ([#61])
+  ([**@burgholzer**])
+- `REL106` fixes GitHub pull request paths with matching numbers. `REL105`
+  repairs unresolved author emphasis without changing the login. `REL102` and
+  `REL103` sort PR and author definitions. ([#46]) ([#45]) ([#9])
+  ([**@burgholzer**])
+- `CORE105` updates the documented `MQT_CORE_MLIR_VERSION` default. Ignore it if
+  the installation guide targets a different revision. ([#42])
+  ([**@burgholzer**])
+- `CI106` fixes the case of built-in names in `extend-default-filters`.
+  Workflows with YAML anchors require manual edits for `CI106` and the `CI104`
+  migration. ([#29]) ([**@burgholzer**])
+- `BIND102` wraps a literal module name in a list for `mqt.nox.stubs`. `BIND`
+  reads `noxfile.py` even if you ignore `NOX`. Run `uv lock` after opting into
+  the separate `BIND101` dependency migration. ([#19]) ([**@burgholzer**])
+- `CPP102` and `CPP103` correct spacing and leading comment markers in
+  clang-tidy suppressions. Rerun clang-tidy to review any warnings that a spaced
+  list previously hid. ([#16]) ([**@burgholzer**])
 
 ## [0.0.1]
 
@@ -88,11 +88,13 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- Version links -->
 
-[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/munich-quantum-toolkit/checks/releases/tag/v0.0.1
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#93]: https://github.com/munich-quantum-toolkit/checks/pull/93
 [#69]: https://github.com/munich-quantum-toolkit/checks/pull/69
 [#61]: https://github.com/munich-quantum-toolkit/checks/pull/61
 [#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
