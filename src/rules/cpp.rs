@@ -51,14 +51,17 @@ pub const BLANKET: Rule = Rule {
     name: "unscoped-nolint",
     explanation: include_str!("../../docs/rules/CPP101.md"),
     default: false,
-    fix: Fix::None,
+    fix: Fix::Migration,
     check: suppression(|file| {
         file.findings(
             BLANKET.code,
             &file.comments.blanket,
             "This suppression silences every clang-tidy check",
             "Name the specific checks or remove the suppression",
-            None,
+            |text| {
+                let (directive, names) = text.split_once(':')?;
+                Some(format!("{directive}({})", names.trim()))
+            },
         )
     }),
 };
@@ -75,7 +78,7 @@ pub const SPACING: Rule = Rule {
             &file.comments.spacing,
             "Whitespace makes clang-tidy ignore this check list",
             "Attach the list directly to the suppression",
-            Some(""),
+            |_| Some(String::new()),
         )
     }),
 };
@@ -92,7 +95,7 @@ pub const DOC_COMMENT: Rule = Rule {
             &file.comments.doc,
             "A clang-tidy suppression uses a documentation comment",
             "Use an ordinary line comment for the suppression",
-            Some("//"),
+            |_| Some("//".into()),
         )
     }),
 };
@@ -290,6 +293,8 @@ impl<'a> CppFile<'a> {
             if start >= end
                 && let Some(node) = root.named_descendant_for_byte_range(start, start + 1)
                 && node.kind() == "comment"
+                // The parser can end a line comment early at a NUL byte.
+                && !source[node.end_byte()..].starts_with('\0')
             {
                 comments.comment(node.start_byte(), &source[node.byte_range()]);
                 end = node.end_byte();
@@ -308,7 +313,7 @@ impl<'a> CppFile<'a> {
         ranges: &[Range<usize>],
         message: &str,
         help: &str,
-        replacement: Option<&str>,
+        replacement: fn(&str) -> Option<String>,
     ) -> Vec<Finding> {
         ranges
             .iter()
@@ -319,7 +324,7 @@ impl<'a> CppFile<'a> {
                 related: None,
                 message: message.into(),
                 help: help.into(),
-                replacement: replacement.map(str::to_owned),
+                replacement: replacement(&self.source.text[bytes.clone()]),
             })
             .collect()
     }
@@ -369,13 +374,25 @@ impl Suppressions {
         if gap.is_empty() && checks.is_some_and(|s| !s.split(',').any(|c| c.trim() == "*")) {
             return;
         }
-        if &m[2] != "NOLINTBEGIN"
-            && checks.is_some_and(|s| s.split(',').all(|c| CHECK.is_match(c.trim())))
-        {
+        let named = |list: &str| list.split(',').all(|c| CHECK.is_match(c.trim()));
+        if &m[2] != "NOLINTBEGIN" && checks.is_some_and(named) {
             self.spacing.push(start + gap.start()..start + gap.end());
-        } else {
-            self.blanket
-                .push(start + keyword.start()..start + keyword.end());
+            return;
         }
+        let mut end = keyword.end();
+        if &m[2] != "NOLINTBEGIN"
+            && let Some(suffix) = text[end..].strip_prefix(':')
+        {
+            let names = if &m[1] == "/*" {
+                suffix.strip_suffix("*/").unwrap_or(suffix)
+            } else {
+                suffix
+            }
+            .trim_end();
+            if named(names) {
+                end += 1 + names.len();
+            }
+        }
+        self.blanket.push(start + keyword.start()..start + end);
     }
 }
