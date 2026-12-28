@@ -292,6 +292,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- ⚡ Render only the lines covered by a diagnostic, reducing the cost of
+  reporting many findings in one file. ([#88]) ([**@burgholzer**])
 - [CI105] checks versioned session names against literal Nox interpreter lists,
   including shared matrices. ([#86]) ([**@burgholzer**])
 - [CI101] reports hooks that let the Python lint workflow pass without running
@@ -369,6 +371,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#88]: https://github.com/munich-quantum-toolkit/checks/pull/88
 [#86]: https://github.com/munich-quantum-toolkit/checks/pull/86
 [#85]: https://github.com/munich-quantum-toolkit/checks/pull/85
 [#84]: https://github.com/munich-quantum-toolkit/checks/pull/84

@@ -15,13 +15,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use annotate_snippets::{AnnotationKind, Level, Renderer, Snippet, renderer::DecorStyle};
+use annotate_snippets::{
+    Annotation, AnnotationKind, Level, Renderer, Snippet, renderer::DecorStyle,
+};
 use anyhow::{Result, ensure};
 use clap::{Parser, Subcommand, ValueEnum};
 use mqt_checks::{
     Plan, Sources,
     config::{Config, Settings},
-    diagnostic::{Report, Severity},
+    diagnostic::{Report, Severity, Span},
     edit,
     rules::{Fix, RULES},
 };
@@ -165,6 +167,27 @@ fn statistics(report: &Report) -> io::Result<()> {
     Ok(())
 }
 
+// Limit the renderer to the annotated lines so it never rescans a whole file per finding.
+fn snippet<'a>(
+    files: &'a Sources,
+    span: &'a Span,
+    kind: AnnotationKind,
+) -> Snippet<'a, Annotation<'a>> {
+    let source = &files[&span.path];
+    let start = source[..span.bytes.start].rfind('\n').map_or(0, |i| i + 1);
+    let end = source[span.bytes.end..]
+        .find('\n')
+        .map_or(source.len(), |i| span.bytes.end + i + 1);
+    let mark = kind.span(span.bytes.start - start..span.bytes.end - start);
+    Snippet::source(&source[start..end])
+        .line_start(span.line)
+        .path(span.path.as_str())
+        .annotation(match kind {
+            AnnotationKind::Context => mark.label("related declaration"),
+            _ => mark,
+        })
+}
+
 fn render(report: &Report, files: &Sources, previewed: bool) -> io::Result<()> {
     let mut err = io::stderr().lock();
     let renderer = Renderer::plain().decor_style(DecorStyle::Unicode);
@@ -176,21 +199,13 @@ fn render(report: &Report, files: &Sources, previewed: bool) -> io::Result<()> {
             Severity::Error => Level::ERROR,
             Severity::Warning => Level::WARNING,
         };
-        let mut group = level.primary_title(&f.message).id(f.code).element(
-            Snippet::source(files[&f.primary.path].as_str())
-                .path(f.primary.path.as_str())
-                .annotation(AnnotationKind::Primary.span(f.primary.bytes.clone())),
-        );
+        let mut group = level.primary_title(&f.message).id(f.code).element(snippet(
+            files,
+            &f.primary,
+            AnnotationKind::Primary,
+        ));
         if let Some(span) = &f.related {
-            group = group.element(
-                Snippet::source(files[&span.path].as_str())
-                    .path(span.path.as_str())
-                    .annotation(
-                        AnnotationKind::Context
-                            .span(span.bytes.clone())
-                            .label("related declaration"),
-                    ),
-            );
+            group = group.element(snippet(files, span, AnnotationKind::Context));
         }
         if f.fix() == Fix::Safe {
             group = group.element(Level::HELP.message("Apply automatically with --fix"));
