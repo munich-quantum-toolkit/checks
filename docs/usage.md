@@ -105,6 +105,9 @@ Python is parsed without executing it.
 
 [PKG101](rules/PKG101.md) checks references to dependency groups in
 `pyproject.toml`. [PKG102](rules/PKG102.md) fixes equivalent spellings.
+[PKG103](rules/PKG103.md) and [PKG104](rules/PKG104.md) check names for invalid
+characters and collisions. [PKG105](rules/PKG105.md) detects cycles in group
+includes.
 
 ### QDMI · Device discovery
 

@@ -12,6 +12,15 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[PKG103]** · `invalid-group-name` · Diagnostic only\
+  Report invalid dependency group names at their declarations.
+  ([**@burgholzer**])
+- **[PKG104]** · `duplicate-dependency-group` · Diagnostic only\
+  Link dependency group declarations that collide after normalization.
+  ([**@burgholzer**])
+- **[PKG105]** · `cyclic-group-include` · Diagnostic only\
+  Trace circular `include-group` references to the closing include.
+  ([**@burgholzer**])
 - **[MLIR102]** · `const-mlir-handle` · Opt-in migration\
   Check explicit MLIR handles and views for `const` and offer to update
   initialized local copies. ([#32]) ([**@burgholzer**])
@@ -237,6 +246,9 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [NOX103]: docs/rules/NOX103.md
 [PKG101]: docs/rules/PKG101.md
 [PKG102]: docs/rules/PKG102.md
+[PKG103]: docs/rules/PKG103.md
+[PKG104]: docs/rules/PKG104.md
+[PKG105]: docs/rules/PKG105.md
 [DOC101]: docs/rules/DOC101.md
 [DOC102]: docs/rules/DOC102.md
 [QDMI101]: docs/rules/QDMI101.md
