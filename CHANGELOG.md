@@ -250,7 +250,7 @@ a release and select individual rule codes to control adoption.
 
 - [PKG101] and [PKG102] check dependency groups in direct `uv pip install`
   commands in cibuildwheel's `before-build` and `before-test` hooks. Equivalent
-  spellings can be fixed automatically. ([**@burgholzer**])
+  spellings can be fixed automatically. ([#69]) ([**@burgholzer**])
 - [DOC104] also checks installation examples in the root `AGENTS.md` against the
   project's optional dependencies. ([#67]) ([**@burgholzer**])
 - ⚡ Skip parsing C++ files for [MLIR101] when the assertion follows a builder
@@ -311,6 +311,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#69]: https://github.com/munich-quantum-toolkit/checks/pull/69
 [#68]: https://github.com/munich-quantum-toolkit/checks/pull/68
 [#67]: https://github.com/munich-quantum-toolkit/checks/pull/67
 [#65]: https://github.com/munich-quantum-toolkit/checks/pull/65

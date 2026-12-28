@@ -7,7 +7,8 @@ of changes, see the [changelog].
 
 With `PKG102` enabled, `--fix` now aligns literal `uv pip install --group`
 arguments in cibuildwheel setup commands with `[dependency-groups]` spelling.
-Preview changes with `--diff` or ignore `PKG102` to opt out. ([**@burgholzer**])
+Preview changes with `--diff` or ignore `PKG102` to opt out. ([#69])
+([**@burgholzer**])
 
 With `ALL` or `DOC`, `--fix` quotes extras in simple Markdown installation
 commands. Ignore `DOC103` to opt out. Editing `pyproject.toml` also rechecks
@@ -92,6 +93,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#69]: https://github.com/munich-quantum-toolkit/checks/pull/69
 [#61]: https://github.com/munich-quantum-toolkit/checks/pull/61
 [#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
 [#45]: https://github.com/munich-quantum-toolkit/checks/pull/45
