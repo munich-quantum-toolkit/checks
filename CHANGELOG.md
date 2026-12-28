@@ -12,6 +12,10 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CORE103]** · `incompatible-core-discovery` · Opt-in migration\
+  Catch a CMake package request that rejects the build's Core wheel. Offer to
+  raise a stale request when the wheel and source pins agree. ([#37])
+  ([**@burgholzer**])
 - **[NOX104]** · `incompatible-mqt-nox-lines` · Opt-in migration\
   Compare script and development requirements for `mqt-nox` and offer to update
   an older compatible-release constraint in the dev group. ([#36])
@@ -191,6 +195,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#37]: https://github.com/munich-quantum-toolkit/checks/pull/37
 [#36]: https://github.com/munich-quantum-toolkit/checks/pull/36
 [#35]: https://github.com/munich-quantum-toolkit/checks/pull/35
 [#33]: https://github.com/munich-quantum-toolkit/checks/pull/33
@@ -242,6 +247,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CMAKE102]: docs/rules/CMAKE102.md
 [CORE101]: docs/rules/CORE101.md
 [CORE102]: docs/rules/CORE102.md
+[CORE103]: docs/rules/CORE103.md
 [CPP101]: docs/rules/CPP101.md
 [CPP102]: docs/rules/CPP102.md
 [CPP103]: docs/rules/CPP103.md

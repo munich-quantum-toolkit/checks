@@ -67,7 +67,8 @@ verifying the pin, opt in with `--fix --allow-migration CMAKE102`.
 [CORE101](rules/CORE101.md) compares MQT Core release lines used to build and
 run native wheels. [CORE102](rules/CORE102.md) checks versioned Linux library
 exclusions in cibuildwheel. Verify the provider wheel's filenames before opting
-in with `--fix --allow-migration CORE102`.
+in with `--fix --allow-migration CORE102`. [CORE103](rules/CORE103.md) checks
+whether CMake can discover the Core wheel declared in `build-system.requires`.
 
 ### CPP · C and C++
 
