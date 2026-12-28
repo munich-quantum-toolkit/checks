@@ -23,7 +23,7 @@ use std::{ops::Range, path::Path, sync::LazyLock};
 
 const fn suppression(run: fn(&CppFile) -> Vec<Finding>) -> Check {
     Check::Cpp {
-        applies: |source| source.contains("NOLINT"),
+        applies: |_, source| source.contains("NOLINT"),
         run,
     }
 }

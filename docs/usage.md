@@ -58,9 +58,11 @@ in with `--fix --allow-migration CORE102`.
 
 [CPP101](rules/CPP101.md) flags blanket clang-tidy suppressions.
 [CPP102](rules/CPP102.md) fixes whitespace before a named list and
-[CPP103](rules/CPP103.md) keeps suppressions out of Doxygen. These checks parse
-C and C++ source comments without a compilation database. Exclude additional
-generated or third-party trees using `exclude`.
+[CPP103](rules/CPP103.md) keeps suppressions out of Doxygen.
+[CPP104](rules/CPP104.md) detects parent-relative includes and
+[CPP105](rules/CPP105.md) flags test framework headers in production code. These
+checks run without a compilation database. Exclude additional generated or
+third-party trees using `exclude`.
 
 ### DOC · Documentation
 
@@ -92,6 +94,11 @@ Python is parsed without executing it.
 [QDMI102](rules/QDMI102.md) checks the scikit-build-core install directory and
 [QDMI103](rules/QDMI103.md) detects overlapping searches. Verify discovery in
 the installed wheel after changing entry points.
+
+### QISKIT · Qiskit C API
+
+[QISKIT101](rules/QISKIT101.md) migrates the C API includes to angle brackets
+after review. The case-sensitive match preserves a local `"Qiskit.h"`.
 
 ### REL · Release notes
 

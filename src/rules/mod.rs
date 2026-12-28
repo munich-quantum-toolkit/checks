@@ -24,6 +24,7 @@ mod core;
 mod cpp;
 pub use cpp::CppFile;
 mod docs;
+mod includes;
 mod mlir;
 mod nox;
 pub use nox::NoxFile;
@@ -52,6 +53,8 @@ pub const RULES: &[Rule] = &[
     cpp::BLANKET,
     cpp::SPACING,
     cpp::DOC_COMMENT,
+    includes::PARENT,
+    includes::TEST,
     docs::WAIVER,
     docs::RULE,
     mlir::VERIFY,
@@ -63,6 +66,7 @@ pub const RULES: &[Rule] = &[
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,
+    includes::QISKIT,
     release::TARGET,
     release::PULL_REQUESTS,
     release::CONTRIBUTORS,
@@ -137,7 +141,7 @@ pub enum Check {
         run: fn(&Project, &Analysis) -> Result<Vec<Finding>>,
     },
     Cpp {
-        applies: fn(&str) -> bool,
+        applies: fn(&str, &str) -> bool,
         run: fn(&CppFile) -> Vec<Finding>,
     },
     Cmake(fn(&Dependencies) -> Vec<Finding>),
