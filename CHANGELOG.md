@@ -12,6 +12,9 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[PREK103]** · `ruff-hook-order` · Opt-in migration\
+  Run Ruff fixes before formatting by exchanging reversed prek priorities.
+  ([**@burgholzer**])
 - **[PREK101]** · `missing-stub-hook` · Diagnostic only\
   Check that the hooks called by `mqt.nox.stubs` exist. ([#56])
   ([**@burgholzer**])
@@ -375,6 +378,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [DOC102]: docs/rules/DOC102.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
+[PREK103]: docs/rules/PREK103.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md

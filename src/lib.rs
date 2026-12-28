@@ -282,13 +282,11 @@ impl Plan {
                     continue;
                 }
                 Check::Configured {
-                    primary: path,
-                    configs,
-                    ..
+                    primary, configs, ..
                 } => {
-                    if (requested.contains(path) || touched(configs))
+                    if (touched(primary) || touched(configs))
+                        && let Some(path) = first_config(primary)?
                         && settings.allows(rule, path)
-                        && Path::new(path).try_exists()?
                     {
                         if let Some(config) = first_config(configs)? {
                             if !settings.allows(rule, config) {

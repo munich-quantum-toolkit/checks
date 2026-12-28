@@ -15,6 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod order;
+
 use super::{Analysis, Check, Fix, Rule, bind::STUBS};
 use crate::{
     HOOK_CONFIGS,
@@ -23,13 +25,16 @@ use crate::{
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub(super) struct Hooks {
     repos: Vec<Repo>,
+    #[serde(skip)]
+    has_anchors: bool,
 }
 
 #[derive(Deserialize)]
 struct Repo {
+    repo: Option<String>,
     hooks: Vec<Hook>,
 }
 
@@ -37,6 +42,11 @@ struct Repo {
 struct Hook {
     id: serde_saphyr::Spanned<String>,
     alias: Option<String>,
+    priority: Option<serde_saphyr::Spanned<serde_json::Value>>,
+    #[serde(default)]
+    args: Vec<String>,
+    files: Option<String>,
+    exclude: Option<String>,
     #[serde(default)]
     types: Vec<String>,
     #[serde(default)]
@@ -56,11 +66,15 @@ impl Hooks {
             "pyproject.toml" => {
                 let project: toml::Table = toml::from_str(source)?;
                 let Some(prek) = project.get("tool").and_then(|tool| tool.get("prek")) else {
-                    return Ok(Self { repos: vec![] });
+                    return Ok(Self::default());
                 };
                 prek.clone().try_into()?
             }
-            _ => serde_saphyr::from_str(source)?,
+            _ => {
+                let (mut hooks, anchors) = super::ci::parse_yaml::<Self>(source)?;
+                hooks.has_anchors = anchors;
+                hooks
+            }
         })
     }
 }
@@ -72,20 +86,21 @@ impl Analysis<'_> {
             .find(|name| self.files.contains_key(*name))
     }
 
-    fn hooks(&self) -> Result<&[Repo]> {
+    fn hooks(&self) -> Result<&Hooks> {
         let Some(path) = self.hook_config() else {
-            return Ok(&[]);
+            return Ok(self.hooks.get_or_init(Hooks::default));
         };
         if let Some(hooks) = self.hooks.get() {
-            return Ok(&hooks.repos);
+            return Ok(hooks);
         }
         let config = Hooks::parse(path, &self.files[path]).with_context(|| path)?;
-        Ok(&self.hooks.get_or_init(|| config).repos)
+        Ok(self.hooks.get_or_init(|| config))
     }
 
     fn matching_hooks<'a>(&'a self, selector: &'a str) -> Result<impl Iterator<Item = &'a Hook>> {
         Ok(self
             .hooks()?
+            .repos
             .iter()
             .flat_map(|repo| &repo.hooks)
             .filter(move |hook| {
@@ -99,18 +114,21 @@ impl Analysis<'_> {
 }
 
 impl Hook {
-    fn accepts_stub(&self) -> bool {
-        let tag = |s: &String| matches!(s.as_str(), "pyi" | "file" | "text" | "non-executable");
-        let stage = self.stages.is_empty()
+    fn runs_at(&self, stage: &str) -> bool {
+        self.stages.is_empty()
             || self
                 .stages
                 .iter()
-                .any(|s| matches!(s.as_str(), "pre-commit" | "commit" | "manual"));
-        stage
-            && (self.always_run
-                || (self.types.iter().all(tag)
-                    && (self.types_or.is_empty() || self.types_or.iter().any(tag))
-                    && !self.exclude_types.iter().any(tag)))
+                .any(|s| s == stage || (s == "commit" && stage == "pre-commit"))
+    }
+
+    fn accepts(&self, kind: &str) -> bool {
+        let tag =
+            |s: &String| s == kind || matches!(s.as_str(), "file" | "text" | "non-executable");
+        self.always_run
+            || (self.types.iter().all(tag)
+                && (self.types_or.is_empty() || self.types_or.iter().any(tag))
+                && !self.exclude_types.iter().any(tag))
     }
 }
 
@@ -121,7 +139,7 @@ pub const MISSING: Rule = Rule {
     default: false,
     fix: Fix::None,
     check: Check::Configured {
-        primary: "noxfile.py",
+        primary: &["noxfile.py"],
         configs: &HOOK_CONFIGS,
         run: |inputs| check(inputs, &MISSING),
     },
@@ -134,7 +152,7 @@ pub const FILTERED: Rule = Rule {
     default: false,
     fix: Fix::None,
     check: Check::Configured {
-        primary: "noxfile.py",
+        primary: &["noxfile.py"],
         configs: &HOOK_CONFIGS,
         run: |inputs| check(inputs, &FILTERED),
     },
@@ -152,7 +170,9 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
         let mut hooks = inputs.matching_hooks(selector)?.peekable();
         let first = hooks.peek().copied();
         let missing = first.is_none();
-        if missing != (rule.code == MISSING.code) || hooks.any(Hook::accepts_stub) {
+        if missing != (rule.code == MISSING.code)
+            || hooks.any(|h| (h.runs_at("pre-commit") || h.runs_at("manual")) && h.accepts("pyi"))
+        {
             continue;
         }
         let (message, help) = if missing {

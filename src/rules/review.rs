@@ -48,7 +48,7 @@ pub const RENOVATE: Rule = Rule {
     default: false,
     fix: Fix::None,
     check: Check::Configured {
-        primary: PATH,
+        primary: &[PATH],
         configs: RENOVATE_CONFIGS,
         run: |inputs| check(inputs.project()?, inputs, &RENOVATE),
     },
@@ -61,7 +61,7 @@ pub const TYPOS: Rule = Rule {
     default: false,
     fix: Fix::None,
     check: Check::Configured {
-        primary: PATH,
+        primary: &[PATH],
         configs: &HOOK_CONFIGS,
         run: |inputs| check(inputs.project()?, inputs, &TYPOS),
     },

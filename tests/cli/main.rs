@@ -25,6 +25,7 @@ mod filters;
 mod gates;
 mod mlir;
 mod nox;
+mod prek;
 mod qdmi;
 mod release;
 mod review;

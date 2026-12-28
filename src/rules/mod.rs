@@ -98,6 +98,7 @@ pub const RULES: &[Rule] = &[
     package::CYCLE,
     prek::MISSING,
     prek::FILTERED,
+    prek::order::RUFF,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,
@@ -209,7 +210,7 @@ pub enum Check {
         run: WorkflowCheck,
     },
     Configured {
-        primary: &'static str,
+        primary: &'static [&'static str],
         configs: &'static [&'static str],
         run: fn(&Analysis) -> Result<Vec<Finding>>,
     },
