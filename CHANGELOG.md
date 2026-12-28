@@ -36,6 +36,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Recognize [CPP106] documentation blocks even without a space after the opener.
+  Report Qt-style blocks and preserve separate summaries around slash dividers.
+  ([#119]) ([**@burgholzer**])
 - Require MQT Workflows v3.1.2 or newer in jobs and steps. [CI102] reports
   unverifiable revisions and offers an opt-in migration for outdated pins.
   ([#116]) ([**@burgholzer**])
@@ -58,6 +61,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Read C++ generation notices only in leading comments. Keep generated
+  FlatBuffers headers and dependencies under `extern/` out of C++ checks.
+  ([#119]) ([**@burgholzer**])
 - Ignore links and commands inside Markdown image descriptions. This keeps
   citation, installation, preset and release checks focused on rendered links
   and code. ([#112]) ([**@burgholzer**])
@@ -455,6 +461,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#119]: https://github.com/munich-quantum-toolkit/checks/pull/119
 [#118]: https://github.com/munich-quantum-toolkit/checks/pull/118
 [#117]: https://github.com/munich-quantum-toolkit/checks/pull/117
 [#116]: https://github.com/munich-quantum-toolkit/checks/pull/116

@@ -108,8 +108,9 @@ a colon followed by check names to a scoped list on request.
 [CPP104](rules/CPP104.md) detects parent-relative includes and
 [CPP105](rules/CPP105.md) flags test framework headers in production code.
 [CPP106](rules/CPP106.md) migrates standalone Doxygen blocks to `///`. These
-checks run without a compilation database. Exclude additional generated or
-third-party trees using `exclude`.
+checks run without a compilation database. They skip generated files marked in
+leading comments and dependency trees such as `extern/` and `vendor/`. Add other
+generated and third-party paths to `exclude`.
 
 ### DOC · Documentation
 
