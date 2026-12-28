@@ -14,13 +14,13 @@ a release and select individual rule codes to control adoption.
 
 - **[QDMI101]** · `invalid-manifest-anchor` · Opt-in migration\
   Check module names used for QDMI discovery and convert a package path
-  confirmed by the wheel layout. ([**@burgholzer**])
+  confirmed by the wheel layout. ([#25]) ([**@burgholzer**])
 - **[QDMI102]** · `disjoint-manifest-directory` · Diagnostic only\
   Warn when the wheel install directory and the advertised QDMI package are in
-  separate trees. ([**@burgholzer**])
+  separate trees. ([#25]) ([**@burgholzer**])
 - **[QDMI103]** · `overlapping-manifest-anchors` · Diagnostic only\
   Warn about duplicate or nested QDMI entry points that can register a manifest
-  twice. ([**@burgholzer**])
+  twice. ([#25]) ([**@burgholzer**])
 - **[CI104]** · `invalid-nox-session-list` · Opt-in migration\
   Check both session list inputs to the Python test workflow and wrap a single
   bare session name in a JSON array. ([#23]) ([**@burgholzer**])
@@ -105,7 +105,7 @@ a release and select individual rule codes to control adoption.
 ### Changed
 
 - [BIND102] now accepts Unicode identifiers in module names and leaves
-  non-identifiers unchanged. ([**@burgholzer**])
+  non-identifiers unchanged. ([#25]) ([**@burgholzer**])
 - ✨ Extend [NOX101] to the minimums, Qiskit, docs and stubs sessions and
   `mqt.nox.utils.install`. ([#14]) ([**@burgholzer**])
 
@@ -136,6 +136,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#25]: https://github.com/munich-quantum-toolkit/checks/pull/25
 [#23]: https://github.com/munich-quantum-toolkit/checks/pull/23
 [#20]: https://github.com/munich-quantum-toolkit/checks/pull/20
 [#19]: https://github.com/munich-quantum-toolkit/checks/pull/19
