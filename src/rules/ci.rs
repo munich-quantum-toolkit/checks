@@ -17,6 +17,7 @@
 
 pub(super) mod filters;
 pub(super) mod gates;
+pub(super) mod notes;
 pub(super) mod presets;
 pub(super) mod sessions;
 
@@ -33,6 +34,7 @@ use serde_saphyr::Spanned;
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
+    ops::Range,
     rc::Rc,
     sync::LazyLock,
 };
@@ -92,20 +94,25 @@ struct Job {
     needs: Option<Spanned<Value>>,
     #[serde(default)]
     steps: Vec<gates::Step>,
-    #[serde(rename = "if", default, deserialize_with = "condition")]
+    #[serde(rename = "if", default, deserialize_with = "present")]
     condition: Option<Spanned<Value>>,
     #[serde(default)]
     with: Inputs,
 }
 
-// A present but empty `if:` must not receive a second condition.
-fn condition<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Spanned<Value>>, D::Error> {
+// Keep explicit nulls distinct from omitted keys when inserting YAML.
+fn present<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<Spanned<Value>>, D::Error> {
     Spanned::deserialize(de).map(Some)
 }
 
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 struct Inputs {
+    version: Option<Spanned<Value>>,
+    #[serde(default, deserialize_with = "present")]
+    has_changelog: Option<Spanned<Value>>,
+    #[serde(default, deserialize_with = "present")]
+    has_upgrade_guide: Option<Spanned<Value>>,
     enable_ty: Option<String>,
     check_stubs: Option<String>,
     preset_name: Option<Spanned<String>>,
@@ -276,6 +283,33 @@ pub(super) fn yaml_range<T>(value: &Spanned<T>, source: &str) -> Result<std::ops
     let end = start + span.byte_len().context("missing YAML byte length")? as usize;
     source.get(start..end).context("invalid YAML span")?;
     Ok(start..end)
+}
+
+fn insert_before(
+    source: &str,
+    value: Range<usize>,
+    key: &str,
+    input: &str,
+    shared: bool,
+) -> (Range<usize>, Option<String>) {
+    let Some(prefix) = source[..value.start]
+        .trim_end()
+        .strip_suffix(':')
+        .and_then(|name| name.strip_suffix(key))
+    else {
+        return (value, None);
+    };
+    let indent = prefix.rsplit('\n').next().unwrap();
+    let span = prefix.len()..prefix.len() + key.len();
+    let fix = (!shared && indent.trim().is_empty()).then(|| {
+        let newline = if source.contains("\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        };
+        format!("{input}{newline}{indent}{key}")
+    });
+    (span, fix)
 }
 
 fn literal(raw: &str, value: &str) -> bool {

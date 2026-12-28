@@ -138,27 +138,6 @@ fn exception_span(source: &str, bytes: Range<usize>, name: &str) -> Range<usize>
     }
 }
 
-fn insert_condition(
-    source: &str,
-    needs: Range<usize>,
-    shared: bool,
-) -> (Range<usize>, Option<String>) {
-    let Some(prefix) = source[..needs.start].trim_end().strip_suffix("needs:") else {
-        return (needs, None);
-    };
-    let indent = prefix.rsplit('\n').next().unwrap();
-    let span = prefix.len()..prefix.len() + "needs".len();
-    let fix = (!shared && indent.trim().is_empty()).then(|| {
-        let newline = if source.contains("\r\n") {
-            "\r\n"
-        } else {
-            "\n"
-        };
-        format!("if: always(){newline}{indent}needs")
-    });
-    (span, fix)
-}
-
 fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
@@ -168,7 +147,13 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
             let range = yaml_range(needs, source)?;
             if rule.code == CONDITION.code {
                 if call.steps.len() == 1 && call.condition.is_none() {
-                    let (span, replacement) = insert_condition(source, range, wf.has_anchors);
+                    let (span, replacement) = super::insert_before(
+                        source,
+                        range,
+                        "needs",
+                        "if: always()",
+                        wf.has_anchors,
+                    );
                     findings.push(Finding {
                         code: rule.code,
                         severity: Default::default(),
