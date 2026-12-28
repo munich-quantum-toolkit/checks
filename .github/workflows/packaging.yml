@@ -40,13 +40,17 @@ jobs:
           version: "0.14.0"
           enable-cache: false
       - run: rustup default stable
-      - run: cargo test --locked
-      - name: Build a portable Linux wheel
+      - name: Test and build a portable Linux wheel
         if: runner.os == 'Linux'
-        run: uv run --locked --only-group build maturin build --zig --locked --release --compatibility manylinux_2_28 --out dist
-      - name: Build a native wheel
+        run: |
+          cargo test --locked
+          uv run --locked --only-group build maturin build --zig --locked --release --compatibility manylinux_2_28 --out dist
+      - name: Test and build a native wheel
         if: runner.os != 'Linux'
-        run: uv run --locked --only-group build maturin build --release --locked --out dist
+        shell: bash
+        run: |
+          cargo test --locked --release
+          uv run --locked --only-group build maturin build --release --locked --out dist
       - name: Check wheel metadata
         run: uv publish --dry-run --trusted-publishing never
       - name: Test the installed executable
@@ -55,14 +59,14 @@ jobs:
         if: runner.os == 'Linux' && runner.arch == 'X64'
         run: uv run --locked --only-dev scripts/hooks.py dist
       - name: Check out the base for comparison
-        if: runner.os == 'Linux' && runner.arch == 'X64' && github.event_name == 'pull_request'
+        if: &impact runner.os == 'Linux' && runner.arch == 'ARM64' && github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: target/base
           persist-credentials: false
       - name: Compare both revisions on the same MQT snapshots
-        if: runner.os == 'Linux' && runner.arch == 'X64' && github.event_name == 'pull_request'
+        if: *impact
         run: |
           cargo build --locked --manifest-path target/base/Cargo.toml
           uv run scripts/impact.py "$RUNNER_TEMP/corpus" --fetch
@@ -76,7 +80,7 @@ jobs:
             sed 's/^/    /' target/impact/changes.txt
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: runner.os == 'Linux' && runner.arch == 'X64' && github.event_name == 'pull_request'
+        if: *impact
         with:
           name: impact
           path: target/impact
