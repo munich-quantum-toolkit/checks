@@ -260,6 +260,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [CPP106] can migrate short descriptions and wrapped documentation without
+  promoting the text to a one-line summary. ([#75]) ([**@burgholzer**])
 - [MLIR103] can rename a `ModuleOp` parameter and its direct uses in a function
   or lambda with `--fix --allow-migration MLIR103`. ([#71]) ([**@burgholzer**])
 - [PKG101] and [PKG102] check dependency groups in direct `uv pip install`
@@ -325,6 +327,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#75]: https://github.com/munich-quantum-toolkit/checks/pull/75
 [#74]: https://github.com/munich-quantum-toolkit/checks/pull/74
 [#73]: https://github.com/munich-quantum-toolkit/checks/pull/73
 [#72]: https://github.com/munich-quantum-toolkit/checks/pull/72

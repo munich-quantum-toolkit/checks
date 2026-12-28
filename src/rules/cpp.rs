@@ -164,7 +164,7 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
         replacement: if neighbor {
             None
         } else {
-            doc_lines(body, indent)
+            doc_lines(body, indent, tail.ends_with('\r'))
         },
     })
 }
@@ -174,15 +174,33 @@ fn splice(line: &str) -> bool {
     line.ends_with('\\') || line.ends_with("??/")
 }
 
-fn doc_lines(body: &str, indent: &str) -> Option<String> {
+fn doc_lines(body: &str, indent: &str, crlf: bool) -> Option<String> {
     if body.contains("@verbatim") || body.contains("\\verbatim") {
         return None;
     }
-    let newline = if body.contains("\r\n") { "\r\n" } else { "\n" };
+    let newline = if crlf || body.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let body = body.trim_end();
+    let mut lines = body.lines();
+    let wrapped =
+        !lines.next()?.trim().is_empty() && lines.all(|line| !line.trim_start().starts_with('*'));
     let mut result = String::new();
-    for (i, line) in body.trim_end().lines().enumerate() {
+    for (i, line) in body.lines().enumerate() {
         let text = if i == 0 {
             line.trim_end()
+        } else if wrapped {
+            let text = line.trim_end().strip_prefix(indent)?.strip_prefix("   ")?;
+            if text
+                .strip_prefix(' ')
+                .unwrap_or(text)
+                .starts_with(char::is_whitespace)
+            {
+                return None;
+            }
+            text
         } else {
             line.trim().strip_prefix('*')?
         };
@@ -203,10 +221,14 @@ fn doc_lines(body: &str, indent: &str) -> Option<String> {
     if !result.contains('\n') {
         let line = result.strip_prefix("/// ")?;
         if !(line.starts_with("@brief ") || line.starts_with("\\brief "))
-            || line.contains(". ")
-            || line.contains(".\t")
+            || line
+                .split(['.', '?', '!'])
+                .skip(1)
+                .any(|s| s.starts_with(char::is_whitespace))
         {
-            return None;
+            result.push_str(newline);
+            result.push_str(indent);
+            result.push_str("///");
         }
     }
     Some(result)
