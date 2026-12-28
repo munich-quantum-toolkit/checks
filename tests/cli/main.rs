@@ -25,6 +25,7 @@ mod docs;
 mod filters;
 mod gates;
 mod mlir;
+mod notes;
 mod nox;
 mod prek;
 mod presets;
