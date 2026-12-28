@@ -100,7 +100,10 @@ third-party trees using `exclude`.
 ### DOC · Documentation
 
 [DOC101](rules/DOC101.md) warns about repo-review waivers when reStructuredText
-pages exist. [DOC102](rules/DOC102.md) checks arXiv citations when selected.
+pages exist. [DOC102](rules/DOC102.md) checks arXiv citations.
+[DOC103](rules/DOC103.md) quotes extras in installation commands.
+[DOC104](rules/DOC104.md) checks documented extras against
+`project.optional-dependencies` when either file changes.
 
 ### LINT · Python lint policy
 

@@ -80,6 +80,8 @@ pub const RULES: &[Rule] = &[
     cpp::BLOCK,
     docs::WAIVER,
     docs::RULE,
+    docs::install::QUOTES,
+    docs::install::MISSING,
     lint::RUFF,
     lint::TY,
     mlir::VERIFY,
@@ -227,6 +229,7 @@ pub enum Check {
     CmakeProject(fn(&Dependencies, &Project) -> Vec<Finding>),
     Release(fn(&Release) -> Vec<Finding>),
     Markdown(fn(&str, &str) -> Vec<Finding>),
+    ProjectDocs(fn(&str, &str, &Project) -> Vec<Finding>),
     RstPolicy(fn(&Project, &str) -> Vec<Finding>),
     Tool {
         configs: &'static [&'static str],

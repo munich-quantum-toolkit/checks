@@ -129,6 +129,7 @@ impl Plan {
     pub fn new(settings: &Settings, paths: &[PathBuf]) -> Result<Self> {
         let mut tasks = BTreeMap::<String, Vec<&Rule>>::new();
         let mut markdown = BTreeSet::new();
+        let mut project_docs = BTreeSet::new();
         let mut cpp = BTreeSet::new();
         let mut releases = BTreeSet::new();
         let mut rst = BTreeSet::new();
@@ -141,7 +142,7 @@ impl Plan {
         let wants_docs = settings
             .rules
             .iter()
-            .any(|r| matches!(r.check, Check::Markdown(_)));
+            .any(|r| matches!(r.check, Check::Markdown(_) | Check::ProjectDocs(_)));
         let wants_cpp = settings
             .rules
             .iter()
@@ -234,6 +235,32 @@ impl Plan {
                 Check::Workflow { configs, .. } if scan_all(configs) => &discovered,
                 Check::Workflow { .. } => &workflows,
                 Check::Markdown(_) => &markdown,
+                Check::ProjectDocs(_) => {
+                    let metadata = "pyproject.toml";
+                    if !settings.allows(rule, metadata) || !Path::new(metadata).try_exists()? {
+                        continue;
+                    }
+                    if project && !requested.contains("") {
+                        for dir in ["docs", "doc"] {
+                            collect_paths(Path::new(dir), "md", &mut project_docs)?;
+                        }
+                        if Path::new("README.md").try_exists()? {
+                            project_docs.insert("README.md".into());
+                        }
+                    } else {
+                        project_docs.extend(
+                            markdown
+                                .iter()
+                                .filter(|p| {
+                                    *p == "README.md"
+                                        || p.starts_with("docs/")
+                                        || p.starts_with("doc/")
+                                })
+                                .cloned(),
+                        );
+                    }
+                    &project_docs
+                }
                 Check::Cpp { .. } => &cpp,
                 Check::Release(_) => &releases,
                 Check::RstPolicy(_) => {
@@ -392,6 +419,9 @@ impl Plan {
                     active = true;
                 }
             }
+            if active && matches!(rule.check, Check::ProjectDocs(_)) {
+                tasks.entry("pyproject.toml".into()).or_default();
+            }
             if active
                 && let Check::Workflow { configs, .. } = rule.check
                 && let Some(config) = first_config(configs)?
@@ -500,6 +530,7 @@ impl Plan {
                         check(dependencies.as_ref().unwrap(), inputs.project()?)
                     }
                     Check::Markdown(check) => check(path, source),
+                    Check::ProjectDocs(check) => check(path, source, inputs.project()?),
                     Check::Release(check) => {
                         check(release.get_or_insert_with(|| Release::parse(path, source)))
                     }

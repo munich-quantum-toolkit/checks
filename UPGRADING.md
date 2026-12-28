@@ -5,6 +5,10 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+With `ALL` or `DOC`, `--fix` quotes extras in simple Markdown installation
+commands. Ignore `DOC103` to opt out. Editing `pyproject.toml` also rechecks
+documented extras in the README and Markdown guides. ([**@burgholzer**])
+
 With `ALL` or `REL`, `--fix` corrects `/pulls/NUMBER` in GitHub PR definitions
 whose numbers match the labels. Ignore `REL106` to opt out. ([#46])
 ([**@burgholzer**])

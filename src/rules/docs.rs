@@ -15,6 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod install;
+
 use super::{Check, Fix, Project, Rule};
 use crate::diagnostic::{Finding, Severity, Source, Span};
 use pulldown_cmark::{Event, LinkType, Parser, Tag};
