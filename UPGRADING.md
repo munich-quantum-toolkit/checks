@@ -5,17 +5,41 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+## [0.0.3]
+
+Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
+read-only inventory and preview the proposed edits.
+
+```sh
+uvx mqt-checks@0.0.3 check --statistics
+uvx mqt-checks@0.0.3 check --diff
+```
+
 ### All rules run as errors by default
 
-An unconfigured `check` now selects `ALL`. The previous default was `NOX101`.
-Preview changes with `mqt-checks check --diff` before using `--fix`. Safe fixes
-now cover the full selection. Migrations still require `--allow-migration` for
-each rule. ([#111]) ([**@burgholzer**])
+An unconfigured check now runs all 98 rules. An existing `select` still limits
+the selection. To keep the 0.0.2 selection during rollout, set
+`select = ["NOX101"]` under `[tool.mqt-checks]`. Previously advisory findings
+can now fail CI. Use the [severity table](docs/usage.md#configuration) to keep
+individual rules visible as warnings. ([#111]) ([**@burgholzer**])
 
-An existing `select` keeps its meaning. To keep the 0.0.2 default during
-rollout, set `select = ["NOX101"]` under `[tool.mqt-checks]`. To keep a check
-visible without failing CI, downgrade its code in the
-[severity table](docs/usage.md#configuration).
+Review the [12 safe fixes](#safe-fixes) before running `--fix` on an
+unconfigured project. They can now edit files across all rule families. The 46
+opt-in migrations still require `--allow-migration` for each rule. ([#111])
+([**@burgholzer**])
+
+### Review project defaults
+
+- Update MQT Workflows references to v3.1.2 or newer.
+  [CI102](docs/rules/CI102.md) now checks both jobs and steps. Use
+  [CI115](docs/rules/CI115.md) to let callers inherit future C++ workflow
+  defaults. ([#118]) ([#116]) ([**@burgholzer**])
+- Python projects need explicit defaults for [Ruff](docs/rules/LINT101.md) and
+  [ty](docs/rules/LINT102.md). Preview the `LINT101` migration before approving
+  it. It can replace a selector list and its comments with `ALL`. ([#113])
+  ([**@burgholzer**])
+- Rerun coverage after applying [PKG109](docs/rules/PKG109.md). A previously
+  ignored coverage threshold can now fail CI. ([#117]) ([**@burgholzer**])
 
 ## [0.0.2]
 
@@ -100,12 +124,17 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- Version links -->
 
-[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.3...HEAD
+[0.0.3]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/munich-quantum-toolkit/checks/releases/tag/v0.0.1
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#118]: https://github.com/munich-quantum-toolkit/checks/pull/118
+[#117]: https://github.com/munich-quantum-toolkit/checks/pull/117
+[#116]: https://github.com/munich-quantum-toolkit/checks/pull/116
+[#113]: https://github.com/munich-quantum-toolkit/checks/pull/113
 [#111]: https://github.com/munich-quantum-toolkit/checks/pull/111
 [#93]: https://github.com/munich-quantum-toolkit/checks/pull/93
 [#69]: https://github.com/munich-quantum-toolkit/checks/pull/69

@@ -17,8 +17,9 @@ MQT Checks is a fast, Rust-based linter for repositories in the
 It checks conventions that span multiple files, points to both sides of a
 mismatch and previews fixes before changing a project.
 
-For example, if a Nox session requests a missing dependency group, MQT Checks
-shows the call alongside the project's group declarations.
+If a Nox session requests a missing dependency group,
+`mqt-checks check --select NOX101` shows the call alongside the project's group
+declarations.
 
 ```text
 error[NOX101]: Nox requests undeclared dependency group `test-runer`
@@ -41,15 +42,15 @@ From your project root, use [uv](https://docs.astral.sh/uv/) to see which rules
 apply and preview proposed edits.
 
 ```sh
-uvx mqt-checks@0.0.2 check --select ALL --statistics
-uvx mqt-checks@0.0.2 check --select ALL --diff
+uvx mqt-checks@0.0.3 check --statistics
+uvx mqt-checks@0.0.3 check --diff
 ```
 
 For regular use, install the command or download a
 [native executable](https://github.com/munich-quantum-toolkit/checks/releases).
 
 ```sh
-uv tool install mqt-checks==0.0.2
+uv tool install mqt-checks==0.0.3
 mqt-checks rule
 ```
 
@@ -70,9 +71,6 @@ example, to allow archived documentation to retain direct PDF links, use
 [tool.mqt-checks.per-file-ignores]
 "docs/archive/**" = ["DOC102"]
 ```
-
-With 0.0.2, set `select = ["ALL"]` under `[tool.mqt-checks]` to enable the full
-catalog.
 
 The
 [usage guide](https://github.com/munich-quantum-toolkit/checks/blob/main/docs/usage.md)
