@@ -127,6 +127,8 @@ mqt.nox.stubs(session, modules=[])
 mqt.nox.stubs(session, modules=())
 mqt.nox.stubs(session, modules=None)
 mqt.nox.stubs(session, modules="")
+mqt.nox.stubs(session, modules="π._demo")
+mqt.nox.stubs(session, modules="x.demo²")
 mqt.nox.stubs(session, modules=("mqt.demo",))
 mqt.nox.stubs(session, **options)
 mqt.nox.stubs(session, modules=f"mqt.{name}")
@@ -136,6 +138,9 @@ other.stubs(session, modules="mqt.demo")
     fs::write(&path, source).unwrap();
     let report = check(dir.path(), &["--select", "BIND102", "--json", "--fix"], 1);
     let parsed: serde_json::Value = serde_json::from_str(&report).unwrap();
-    assert_eq!(parsed["diagnostics"].as_array().unwrap().len(), 5);
-    assert_eq!(fs::read_to_string(path).unwrap(), source);
+    assert_eq!(parsed["diagnostics"].as_array().unwrap().len(), 6);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        source.replace(r#""π._demo""#, r#"["π._demo"]"#)
+    );
 }

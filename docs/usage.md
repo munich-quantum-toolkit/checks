@@ -86,6 +86,13 @@ Python is parsed without executing it.
 [PKG101](rules/PKG101.md) checks references to dependency groups in
 `pyproject.toml`. [PKG102](rules/PKG102.md) fixes equivalent spellings.
 
+### QDMI · Device discovery
+
+[QDMI101](rules/QDMI101.md) checks module names in the provider entry points.
+[QDMI102](rules/QDMI102.md) checks the scikit-build-core install directory and
+[QDMI103](rules/QDMI103.md) detects overlapping searches. Verify discovery in
+the installed wheel after changing entry points.
+
 ### REL · Release notes
 
 [REL102](rules/REL102.md) sorts PR definitions by descending number and

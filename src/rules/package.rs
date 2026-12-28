@@ -47,6 +47,12 @@ pub(super) fn valid_name(name: &str) -> bool {
     VALID.is_match(name)
 }
 
+pub(super) fn module_name(name: &str) -> bool {
+    static PART: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[_\p{XID_Start}]\p{XID_Continue}*$").unwrap());
+    name.split('.').all(|part| PART.is_match(part))
+}
+
 pub(super) fn canonical(name: &str) -> String {
     static SEPARATORS: LazyLock<Regex> = LazyLock::new(|| Regex::new("[-_.]+").unwrap());
     SEPARATORS.replace_all(name, "-").to_ascii_lowercase()
@@ -78,6 +84,11 @@ impl<'a> Project<'a> {
             }
         }
         Ok(Self { doc, names })
+    }
+
+    pub(super) fn get(&self, path: &[&str]) -> Option<&Item> {
+        path.iter()
+            .try_fold(self.doc.as_item(), |item, &part| item.get(part))
     }
 
     pub(super) fn has_group(&self, name: &str) -> bool {
@@ -133,11 +144,7 @@ impl<'a> Project<'a> {
     }
 
     pub(super) fn wheel_values(&self, field: &str, mut consume: impl FnMut(&Value)) {
-        let Some(wheel) = self
-            .doc
-            .get("tool")
-            .and_then(|tool| tool.get("cibuildwheel"))
-        else {
+        let Some(wheel) = self.get(&["tool", "cibuildwheel"]) else {
             return;
         };
         let mut visit = |table: &dyn TableLike| {
