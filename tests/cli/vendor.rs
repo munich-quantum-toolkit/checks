@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 const VERSION: &str = "vendor/demo/1.0";
@@ -51,12 +51,7 @@ fn selects_one_snapshot_and_reports_each_drift_at_its_digest() {
     .unwrap();
     check(root, &["--select", "VENDOR", "vendor/demo/stubs"], 0);
 
-    let result = check(
-        root,
-        &["--select", "ALL", "--strict", "--fix", "--json", HEADER],
-        1,
-    );
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let report = check_json(root, &["--select", "ALL", "--strict", "--fix", HEADER], 1);
     assert_eq!(report["inputs"].as_array().unwrap().len(), 4);
     let issues = report["diagnostics"].as_array().unwrap();
     assert_eq!(issues.len(), 2);

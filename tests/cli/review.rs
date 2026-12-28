@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 const WAIVERS: &str = r#"[tool.repo-review.ignore]
@@ -29,8 +29,7 @@ fn checks_named_replacements_on_either_input_and_honors_severity() {
     let root = dir.path();
     let project = root.join("pyproject.toml");
     fs::write(&project, WAIVERS).unwrap();
-    let out = check(root, &["--select", "REV", "--json", "pyproject.toml"], 0);
-    let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let parsed = check_json(root, &["--select", "REV", "pyproject.toml"], 0);
     let found = parsed["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 2);
     assert_eq!(found[0]["code"], "REV101");
@@ -78,8 +77,7 @@ fn ignores_unrelated_waivers_and_handles_embedded_prek() {
     let other = "[tool.repo-review.ignore]\nGH200='no bot'\nPC160='custom-typoscript'\n";
     fs::write(&project, other).unwrap();
     fs::write(root.join("package.json"), "invalid").unwrap();
-    let out = check(root, &["--select", "REV", "--json"], 0);
-    let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let parsed = check_json(root, &["--select", "REV"], 0);
     assert_eq!(parsed["diagnostics"], serde_json::json!([]));
     fs::write(&project,format!("{WAIVERS}\n[tool.prek]\nrepos=[{{hooks=[{{id='typos'}}]}}]\n[tool.mqt-checks.severity]\nREV102='error'")).unwrap();
     check(root, &["--select", "REV102"], 0);

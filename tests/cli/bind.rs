@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 #[test]
@@ -32,12 +32,7 @@ fn copies_the_build_requirement_only_on_request_and_rechecks_both_files() {
     let call = "mqt.nox.stubs(session, modules='mqt.sample._ext') # retain\n";
     fs::write(&project, source).unwrap();
     fs::write(&script, call).unwrap();
-    let report = check(
-        root,
-        &["--select", "BIND", "--json", "--fix", "noxfile.py"],
-        1,
-    );
-    let parsed: serde_json::Value = serde_json::from_str(&report).unwrap();
+    let parsed = check_json(root, &["--select", "BIND", "--fix", "noxfile.py"], 1);
     let findings = parsed["diagnostics"].as_array().unwrap();
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0]["code"], "BIND101");
@@ -136,8 +131,7 @@ other.stubs(session, modules="mqt.demo")
 "#;
     let path = dir.path().join("noxfile.py");
     fs::write(&path, source).unwrap();
-    let report = check(dir.path(), &["--select", "BIND102", "--json", "--fix"], 1);
-    let parsed: serde_json::Value = serde_json::from_str(&report).unwrap();
+    let parsed = check_json(dir.path(), &["--select", "BIND102", "--fix"], 1);
     assert_eq!(parsed["diagnostics"].as_array().unwrap().len(), 6);
     assert_eq!(
         fs::read_to_string(path).unwrap(),
@@ -153,8 +147,7 @@ fn detects_conflicting_imports_in_the_same_generator_invocation() {
 mqt.nox.stubs(session, modules=["other._native"], output_dir="other")
 "#;
     fs::write(dir.path().join("noxfile.py"), source).unwrap();
-    let report = check(dir.path(), &["--select", "BIND103", "--json"], 1);
-    let parsed: serde_json::Value = serde_json::from_str(&report).unwrap();
+    let parsed = check_json(dir.path(), &["--select", "BIND103"], 1);
     let found = parsed["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0]["primary"]["line"], 2);
@@ -187,8 +180,7 @@ mqt.nox.stubs(session, modules=["skip.args"], stubgen_args=options)
         "python",
         "python/mqt/demo/_old.pyi",
     ] {
-        let out = check(root, &["--select", "BIND104", "--json", path], 0);
-        let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let parsed = check_json(root, &["--select", "BIND104", path], 0);
         let found = parsed["diagnostics"].as_array().unwrap();
         assert_eq!(found.len(), 1);
         assert!(
@@ -231,12 +223,7 @@ fn shadowed_patterns_require_a_literal_nox_reference_and_review() {
         "['-pbindings/sub/patterns.txt']",
     ] {
         fs::write(&script, call(args)).unwrap();
-        let result = check(
-            root,
-            &["--select", "BIND105", "--fix", "--json", "noxfile.py"],
-            1,
-        );
-        let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+        let report = check_json(root, &["--select", "BIND105", "--fix", "noxfile.py"], 1);
         let issues = report["diagnostics"].as_array().unwrap();
         assert_eq!(issues.len(), 2);
         for issue in issues {
@@ -298,7 +285,7 @@ mqt.nox.stubs(s, stubgen_args=['--pattern-file', 'bindings/options.txt'])
 other.stubs(s, stubgen_args=['-O', 'ignored'])
 "#;
     fs::write(&path, source).unwrap();
-    let report: serde_json::Value = serde_json::from_str(&check(
+    let report = check_json(
         dir.path(),
         &[
             "--select",
@@ -306,11 +293,9 @@ other.stubs(s, stubgen_args=['-O', 'ignored'])
             "--fix",
             "--allow-migration",
             "BIND106",
-            "--json",
         ],
         1,
-    ))
-    .unwrap();
+    );
     let issues = report["diagnostics"].as_array().unwrap();
     assert_eq!(issues.len(), 7);
     assert!(issues.iter().all(|i| i["replacement"].is_null()));
@@ -337,12 +322,11 @@ fn moved_pattern_files_need_one_reference_and_one_candidate() {
         "mqt.nox.stubs(s, modules=['mod'], stubgen_args=('-p=bindings/old/patterns.txt',))\r\n";
     fs::write(&script, before).unwrap();
     let run = |file: &str| {
-        let out = check(
+        check_json(
             root,
             &[
                 "--select",
                 "BIND107",
-                "--json",
                 "--strict",
                 "--fix",
                 "--allow-migration",
@@ -350,8 +334,7 @@ fn moved_pattern_files_need_one_reference_and_one_candidate() {
                 file,
             ],
             0,
-        );
-        serde_json::from_str::<serde_json::Value>(&out).unwrap()
+        )
     };
     fs::write(root.join("bindings/patterns.txt"), "").unwrap();
     let report = run(path);

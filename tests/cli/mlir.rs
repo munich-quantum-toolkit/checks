@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 const TEST: &str = r#"TEST_F(Parse, Module) {
@@ -34,8 +34,7 @@ fn removes_only_the_immediate_verification_after_review() {
     let path = dir.path().join("test.cpp");
     let source = TEST.replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let out = check(dir.path(), &["--select", "MLIR", "--fix", "--json"], 1);
-    let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let report = check_json(dir.path(), &["--select", "MLIR", "--fix"], 1);
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0]["related"]["line"], 2);
@@ -122,7 +121,7 @@ void f(const ::mlir::Value &input, mlir::Operation const *op) {
         .replace("const Value local", "Value local")
         .replace("IntegerType> const value", "IntegerType> value");
     for _ in 0..2 {
-        let out = check(
+        let parsed = check_json(
             dir.path(),
             &[
                 "--select",
@@ -130,11 +129,9 @@ void f(const ::mlir::Value &input, mlir::Operation const *op) {
                 "--fix",
                 "--allow-migration",
                 "MLIR102",
-                "--json",
             ],
             1,
         );
-        let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(parsed["diagnostics"].as_array().unwrap().len(), 7);
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     }
@@ -184,8 +181,7 @@ namespace outer {
 }
 "#;
     fs::write(dir.path().join("test.cpp"), source).unwrap();
-    let out = check(dir.path(), &["--select", "MLIR", "--json"], 1);
-    let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let parsed = check_json(dir.path(), &["--select", "MLIR"], 1);
     let found: Vec<_> = parsed["diagnostics"]
         .as_array()
         .unwrap()
@@ -223,8 +219,7 @@ fn only_declared_mirrors_require_a_matching_policy() {
     check(root, &["--select", "MLIR104"], 0);
     fs::write(root.join(a), header).unwrap();
     for input in [a, "bindings", "."] {
-        let json = check(root, &["--select", "MLIR104", "--json", input], 1);
-        let report: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let report = check_json(root, &["--select", "MLIR104", input], 1);
         let [finding] = &report["diagnostics"].as_array().unwrap()[..] else {
             panic!("{report}")
         };

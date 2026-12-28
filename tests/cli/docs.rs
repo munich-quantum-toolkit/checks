@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 #[test]
@@ -41,12 +41,7 @@ fn doc101_warns_once_and_obeys_both_file_selections() {
         fs::write(root.join(name), "Title\n=====\n").unwrap();
     }
     for path in [".", config, "docs", "./docs/a.rst"] {
-        let output = check(
-            root,
-            &["--select", "ALL", "--fix", "--strict", "--json", path],
-            0,
-        );
-        let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+        let report = check_json(root, &["--select", "ALL", "--fix", "--strict", path], 0);
         assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
         let d = &report["diagnostics"][0];
         assert_eq!(d["code"], "DOC101");
@@ -90,12 +85,7 @@ fn doc102_edits_are_local_previewable_and_idempotent() {
         "```\r\n[example](https://arxiv.org/pdf/1905.06903)\r\n```\r\n",
     );
     fs::write(&path, source).unwrap();
-    let before = check(
-        dir.path(),
-        &["--select", "DOC102", "--json", "a.md", "a.md"],
-        1,
-    );
-    let report: serde_json::Value = serde_json::from_str(&before).unwrap();
+    let report = check_json(dir.path(), &["--select", "DOC102", "a.md", "a.md"], 1);
     let json = &report["diagnostics"];
     assert_eq!(json.as_array().unwrap().len(), 2);
     assert_eq!(json[0]["primary"]["column"], 7);
@@ -150,8 +140,7 @@ pip install mqt-demo[example]
     )
     .unwrap();
     let issues = |file: &str| {
-        let out = check(root, &["--select", "DOC104", "--strict", "--json", file], 1);
-        let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let report = check_json(root, &["--select", "DOC104", "--strict", file], 1);
         assert_eq!(report["inputs"], serde_json::json!([doc, "pyproject.toml"]));
         report["diagnostics"].clone()
     };
@@ -214,8 +203,7 @@ cmake --preset other
         ("AGENTS.md", 4),
         ("mqt-checks.toml", 4),
     ] {
-        let out = check(root, &["--json", "--select", "DOC104,CMAKE103", input], 1);
-        let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let report = check_json(root, &["--select", "DOC104,CMAKE103", input], 1);
         assert_eq!(report["diagnostics"].as_array().unwrap().len(), total);
     }
     check(

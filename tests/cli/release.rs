@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json, parse_json};
 use std::fs;
 
 #[test]
@@ -32,8 +32,7 @@ fn rel101_leaves_ambiguous_pr_targets_for_review_after_other_edits() {
     );
     fs::write(&path, source).unwrap();
     fs::write(root.join("README.md"), source).unwrap();
-    let report: serde_json::Value =
-        serde_json::from_str(&check(root, &["--select", "REL101", "--json"], 1)).unwrap();
+    let report = check_json(root, &["--select", "REL101"], 1);
     assert_eq!(report["inputs"], serde_json::json!(["CHANGELOG.md"]));
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
     let result = check(
@@ -51,7 +50,7 @@ fn rel101_leaves_ambiguous_pr_targets_for_review_after_other_edits() {
     );
     let fixed = source.replace("pdf/2311.03454.pdf", "abs/2311.03454");
     assert_eq!(fs::read_to_string(path).unwrap(), fixed);
-    let after: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let after = parse_json(&result);
     let remaining = &after["diagnostics"][0];
     assert_eq!(remaining["code"], "REL101");
     assert!(remaining["replacement"].is_null());
@@ -80,9 +79,8 @@ fn release_references_use_active_markdown_and_unambiguous_profiles() {
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "REL104,REL105", "--fix", "--json"];
-    let result = check(dir.path(), &args, 1);
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let args = ["--select", "REL104,REL105", "--fix"];
+    let report = check_json(dir.path(), &args, 1);
     let codes: Vec<_> = report["diagnostics"]
         .as_array()
         .unwrap()
@@ -113,8 +111,7 @@ fn release_link_fixes_preserve_rendered_text_and_defer_migrations() {
     let patch = check(root, &["--select", "REL", "--diff"], 1);
     assert!(patch.contains(&format!("+{p12}")) || patch.contains(&format!("+{p2}")));
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
-    let output = check(root, &["--select", "ALL", "--fix", "--json"], 1);
-    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let report = check_json(root, &["--select", "ALL", "--fix"], 1);
     assert_eq!(report["changed"], serde_json::json!(["UPGRADING.md"]));
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
     assert_eq!(report["diagnostics"][0]["code"], "DOC102");
@@ -143,8 +140,7 @@ fn rel102_limits_the_edit_to_the_out_of_order_lines() {
     let lines = |ids: [u32; 4]| ids.map(line).concat();
     let original = format!("{header}{}{tail}", lines([30, 9, 10, 1]));
     fs::write(&path, original).unwrap();
-    let output = check(dir.path(), &["--select", "REL102", "--json"], 1);
-    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
+    let report = check_json(dir.path(), &["--select", "REL102"], 1);
     assert_eq!(
         report["diagnostics"][0]["replacement"],
         format!("{}{}", line(10), line(9)).trim_end()
@@ -249,8 +245,7 @@ fn rel106_preserves_unrelated_urls_and_ambiguous_destinations() {
         "~~~\n[#6]: https://github.com/org/tool/pulls/6\n~~~\n",
     );
     fs::write(&path, source).unwrap();
-    let result = check(dir.path(), &["--select", "REL106", "--fix", "--json"], 1);
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let report = check_json(dir.path(), &["--select", "REL106", "--fix"], 1);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
 }

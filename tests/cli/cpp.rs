@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 #[test]
@@ -33,12 +33,7 @@ fn edits_only_comment_tokens_and_preserves_suppression_scope() {
         "auto t = \"// NOLINT\"; // NOLINT(*-qualified-auto)\r\n",
     );
     fs::write(&path, source).unwrap();
-    let before = check(
-        dir.path(),
-        &["--select", "CPP", "--json", "test.cpp", "."],
-        1,
-    );
-    let report: serde_json::Value = serde_json::from_str(&before).unwrap();
+    let report = check_json(dir.path(), &["--select", "CPP", "test.cpp", "."], 1);
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 4);
     assert_eq!(found[0]["code"], "CPP103");
@@ -73,8 +68,7 @@ fn leaves_blanket_suppressions_and_regions_for_review() {
         "int n; // NOLINT(ms\n",
     );
     fs::write(&path, source).unwrap();
-    let out = check(dir.path(), &["--select", "CPP", "--fix", "--json"], 1);
-    let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let report = check_json(dir.path(), &["--select", "CPP", "--fix"], 1);
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 7);
     assert!(
@@ -136,8 +130,7 @@ auto literal = R"(
 )";
 "#;
     fs::write(root.join("src/file.cpp"), source).unwrap();
-    let out = check(root, &["--select", "CPP", "--json", "--fix"], 1);
-    let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let parsed = check_json(root, &["--select", "CPP", "--fix"], 1);
     let positions: Vec<_> = parsed["diagnostics"]
         .as_array()
         .unwrap()
@@ -260,16 +253,8 @@ struct S {
 "#;
     let crlf = |s: &str| s.replace('\n', "\r\n");
     fs::write(&path, crlf(source)).unwrap();
-    let args = [
-        "--select",
-        "CPP",
-        "--json",
-        "--fix",
-        "--allow-migration",
-        "CPP106",
-    ];
-    let result = check(dir.path(), &args, 1);
-    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let args = ["--select", "CPP", "--fix", "--allow-migration", "CPP106"];
+    let report = check_json(dir.path(), &args, 1);
     let findings = report["diagnostics"].as_array().unwrap();
     assert_eq!(findings.len(), 4);
     assert!(
@@ -298,11 +283,8 @@ struct S {
         )
         .replace("/// NOLINT", "// NOLINT");
     assert_eq!(fs::read_to_string(&path).unwrap(), crlf(&updated));
-    let again = check(dir.path(), &args, 1);
-    assert_eq!(
-        serde_json::from_str::<serde_json::Value>(&again).unwrap()["changed"],
-        serde_json::json!([])
-    );
+    let again = check_json(dir.path(), &args, 1);
+    assert_eq!(again["changed"], serde_json::json!([]));
 }
 
 #[test]
@@ -346,8 +328,7 @@ MQT_QISKIT_VERSION(6, 0, 2.5.0, ">=2.5.0,<3.0.0")
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let result = check(dir.path(), &["--select", "QISKIT", "--fix", "--json"], 1);
-    let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let parsed = check_json(dir.path(), &["--select", "QISKIT", "--fix"], 1);
     let issues = parsed["diagnostics"].as_array().unwrap();
     let found: Vec<_> = issues
         .iter()
@@ -396,19 +377,17 @@ fn qiskit_declarations_and_tables_must_share_a_branch_to_move() {
     let api = "#include <qiskit.h> // π declarations\r\n";
     let apply = |input: &str, status| {
         fs::write(&file, input).unwrap();
-        let out = check(
+        check_json(
             dir.path(),
             &[
                 "--select",
                 "QISKIT105",
-                "--json",
                 "--fix",
                 "--allow-migration",
                 "QISKIT105",
             ],
             status,
-        );
-        serde_json::from_str::<serde_json::Value>(&out).unwrap()
+        )
     };
     let allowed = apply(&format!("{table}{api}"), 0);
     assert_eq!(allowed["changed"], serde_json::json!(["adapter.h"]));
@@ -443,8 +422,8 @@ auto text = "// NOLINT: misc-include-cleaner";
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "CPP101", "--fix", "--json"];
-    check(dir.path(), &args, 1);
+    let args = ["--select", "CPP101", "--fix"];
+    check_json(dir.path(), &args, 1);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     let aligned = source
         .replace(
@@ -455,18 +434,17 @@ auto text = "// NOLINT: misc-include-cleaner";
             "NOLINTNEXTLINE: modernize-use-nullptr, misc-include-cleaner",
             "NOLINTNEXTLINE(modernize-use-nullptr, misc-include-cleaner)",
         );
-    let output = check(
+    let report = check_json(
         dir.path(),
         &[args.as_slice(), &["--allow-migration", "CPP101"]].concat(),
         1,
     );
-    let report: serde_json::Value = serde_json::from_str(&output).unwrap();
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), aligned);
 
     let truncated = "// NOLINT: modernize-use-nullptr\0 and a reason\n";
     fs::write(&path, truncated).unwrap();
-    check(
+    check_json(
         dir.path(),
         &[args.as_slice(), &["--allow-migration", "CPP101"]].concat(),
         0,

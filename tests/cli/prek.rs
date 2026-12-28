@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::check;
+use super::{check, check_json};
 use std::fs;
 
 #[test]
@@ -36,10 +36,7 @@ fn stubs_check_the_active_prek_config_and_consider_all_aliases() {
         {id="ruff-format",stages=["pre-push"]},
     ]}]"#;
     fs::write(root.join(config), hooks).unwrap();
-    let result = |file: &str| {
-        let out = check(root, &["--select", "PREK", "--json", "--strict", file], 0);
-        serde_json::from_str::<serde_json::Value>(&out).unwrap()
-    };
+    let result = |file: &str| check_json(root, &["--select", "PREK", "--strict", file], 0);
     for file in ["noxfile.py", config, ".pre-commit-config.yaml"] {
         let report = result(file);
         assert_eq!(report["inputs"], serde_json::json!(["noxfile.py", config]));
@@ -92,21 +89,19 @@ repos = [{repo = "https://github.com/astral-sh/ruff-pre-commit", hooks = [
     .replace('\n', "\r\n");
     fs::write(&toml, &hooks).unwrap();
     let run = |file: &str| {
-        let out = check(
+        check_json(
             root,
             &[
                 "--select",
                 "PREK103",
                 "--strict",
-                "--json",
                 "--fix",
                 "--allow-migration",
                 "PREK103",
                 file,
             ],
             0,
-        );
-        serde_json::from_str::<serde_json::Value>(&out).unwrap()
+        )
     };
     fs::write(root.join(".ruff.toml"), "fix = false").unwrap();
     assert_eq!(run(".")["changed"], serde_json::json!([]));
@@ -144,7 +139,7 @@ fn uv_lock_uses_the_effective_project_minimum_and_skips_custom_commands() {
     let source = r#"repos = [{repo = "https://github.com/astral-sh/uv-pre-commit.git", rev = '0.9.9', hooks = [{id = "uv-lock"}]}]
 "#;
     let run = |file: &str| {
-        let out = check(
+        check_json(
             root,
             &[
                 "--select",
@@ -152,12 +147,10 @@ fn uv_lock_uses_the_effective_project_minimum_and_skips_custom_commands() {
                 "--fix",
                 "--allow-migration",
                 "PREK104",
-                "--json",
                 file,
             ],
             0,
-        );
-        serde_json::from_str::<serde_json::Value>(&out).unwrap()
+        )
     };
     fs::write(
         root.join("pyproject.toml"),
@@ -245,20 +238,18 @@ fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
       - {id: ty, pass_filenames: true}
 ";
     fs::write(&path, source).unwrap();
-    let out = check(
+    let r = check_json(
         root,
         &[
             "--select",
             "PREK105,PREK106",
             "--strict",
-            "--json",
             "--fix",
             "--allow-migration",
             "PREK105,PREK106",
         ],
         1,
     );
-    let r: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(r["diagnostics"].as_array().unwrap().len(), 3);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
 }
