@@ -36,6 +36,10 @@ MQT workflows. [CI103](rules/CI103.md) checks that requests for stub
 regeneration have a `stubs` session. Passing a hook configuration or
 `noxfile.py` rechecks the corresponding requirement across workflows.
 
+[CI104](rules/CI104.md) checks the format of ready and draft test session lists.
+[CI105](rules/CI105.md) checks their names against `noxfile.py`, including the
+defaults in MQT Workflows.
+
 ### CMAKE · Native dependencies
 
 [CMAKE101](rules/CMAKE101.md) checks that the default fetch in

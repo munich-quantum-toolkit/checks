@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CI104]** · `invalid-nox-session-list` · Opt-in migration\
+  Check both session list inputs to the Python test workflow and wrap a single
+  bare session name in a JSON array. ([#23]) ([**@burgholzer**])
+- **[CI105]** · `missing-test-session` · Diagnostic only\
+  Check the session names requested for draft and ready PRs against
+  `noxfile.py`, including workflow defaults. ([#23]) ([**@burgholzer**])
 - **[REV101]** · `missing-renovate-config` · Diagnostic only\
   Warn when a repo-review waiver names Renovate but the project has no local
   configuration. ([#20]) ([**@burgholzer**])
@@ -119,6 +125,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#23]: https://github.com/munich-quantum-toolkit/checks/pull/23
 [#20]: https://github.com/munich-quantum-toolkit/checks/pull/20
 [#19]: https://github.com/munich-quantum-toolkit/checks/pull/19
 [#18]: https://github.com/munich-quantum-toolkit/checks/pull/18
@@ -147,6 +154,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI101]: docs/rules/CI101.md
 [CI102]: docs/rules/CI102.md
 [CI103]: docs/rules/CI103.md
+[CI104]: docs/rules/CI104.md
+[CI105]: docs/rules/CI105.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
 [CORE101]: docs/rules/CORE101.md

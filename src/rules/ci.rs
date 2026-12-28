@@ -15,6 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod sessions;
+
 use super::{Analysis, Check, Fix, Rule};
 use crate::{
     HOOK_CONFIGS,
@@ -74,6 +76,7 @@ pub struct Workflow {
 #[derive(Deserialize)]
 struct Job {
     uses: Option<Spanned<String>>,
+    strategy: Option<serde_json::Value>,
     #[serde(default)]
     with: Inputs,
 }
@@ -83,6 +86,8 @@ struct Job {
 struct Inputs {
     enable_ty: Option<String>,
     check_stubs: Option<String>,
+    sessions: Option<Spanned<serde_json::Value>>,
+    draft_sessions: Option<Spanned<serde_json::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -143,6 +148,16 @@ impl Analysis<'_> {
     }
 }
 
+impl Job {
+    fn calls(&self, workflow: &str) -> Option<&Spanned<String>> {
+        let uses = self.uses.as_ref()?;
+        uses.value
+            .strip_prefix(WORKFLOWS)?
+            .starts_with(workflow)
+            .then_some(uses)
+    }
+}
+
 impl Workflow {
     pub fn parse(source: &str) -> Result<Self> {
         if !source.contains(WORKFLOWS) {
@@ -159,14 +174,9 @@ impl Workflow {
     ) -> Vec<(&'a str, &'a Spanned<String>)> {
         let mut calls = Vec::new();
         for (job, call) in &self.jobs {
-            let Some(uses) = &call.uses else { continue };
-            if !uses
-                .value
-                .strip_prefix(WORKFLOWS)
-                .is_some_and(|s| s.starts_with(LINTER))
-            {
+            let Some(uses) = call.calls(LINTER) else {
                 continue;
-            }
+            };
             let (field, enabled) = if rule.code == TY_HOOK.code {
                 (
                     "enable-ty",
@@ -224,15 +234,20 @@ fn check_ty(
     Ok(findings)
 }
 
-fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
-    let span = uses.referenced.span();
+fn yaml_range<T>(value: &Spanned<T>, source: &str) -> Result<std::ops::Range<usize>> {
+    let span = value.referenced.span();
     let start = span.byte_offset().context("missing YAML byte offset")? as usize;
     let end = start + span.byte_len().context("missing YAML byte length")? as usize;
-    let range = source
-        .get(start..end)
-        .context("invalid YAML span")?
+    source.get(start..end).context("invalid YAML span")?;
+    Ok(start..end)
+}
+
+fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
+    let range = yaml_range(uses, source)?;
+    let start = range.start;
+    let range = source[range.clone()]
         .find(&uses.value)
-        .map_or(start..end, |i| start + i..start + i + uses.value.len());
+        .map_or(range, |i| start + i..start + i + uses.value.len());
     Ok(Span::new(path, source, range))
 }
 
@@ -319,7 +334,7 @@ fn check_stubs(
         return Ok(vec![]);
     }
     if let Some(nox) = inputs.nox()? {
-        match super::nox::has_session(nox, "stubs") {
+        match nox.has_session("stubs") {
             Some(true) => return Ok(vec![]),
             None => {
                 skipped.push(format!("CI103 dynamic Nox session registration for {path}"));

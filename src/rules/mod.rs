@@ -42,6 +42,8 @@ pub const RULES: &[Rule] = &[
     ci::TY_HOOK,
     ci::VERSION,
     ci::STUBS,
+    ci::sessions::FORMAT,
+    ci::sessions::MISSING,
     cmake::MINIMUM,
     cmake::VERSION,
     core::REQUIREMENTS,

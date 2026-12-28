@@ -18,7 +18,7 @@
 use super::{Check, Fix, Project, Rule, nodes};
 use crate::diagnostic::{Finding, Span};
 use anyhow::{Context, Result, ensure};
-use std::ops::Range;
+use std::{cell::OnceCell, collections::BTreeSet, ops::Range};
 use tree_sitter::Node;
 
 pub const RULE: Rule = Rule {
@@ -103,6 +103,7 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
 pub struct NoxFile<'a> {
     pub(super) source: &'a str,
     tree: tree_sitter::Tree,
+    sessions: OnceCell<Sessions<'a>>,
 }
 
 impl<'a> NoxFile<'a> {
@@ -115,6 +116,26 @@ impl<'a> NoxFile<'a> {
         })
     }
 
+    pub(super) fn has_session(&self, selector: &str) -> Option<bool> {
+        let sessions = self.sessions.get_or_init(|| session_names(self));
+        let name = selector.split('(').next()?;
+        let base = name
+            .rsplit_once('-')
+            .filter(|(_, version)| {
+                version
+                    .trim_start_matches("pypy")
+                    .starts_with(|c: char| c.is_ascii_digit())
+            })
+            .map_or(name, |(base, _)| base);
+        // Keep literal names such as project-3.14 ahead of the versioned form.
+        let candidates = [selector, name, base];
+        if candidates.iter().any(|key| sessions.names.contains(key)) {
+            return Some(true);
+        }
+        (!sessions.dynamic && !candidates.iter().any(|key| sessions.imports.contains(key)))
+            .then_some(false)
+    }
+
     pub fn parse(source: &'a str) -> Result<Self> {
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_python::LANGUAGE.into())?;
@@ -122,7 +143,11 @@ impl<'a> NoxFile<'a> {
             .parse(source, None)
             .ok_or_else(|| anyhow::anyhow!("Python parser interrupted"))?;
         ensure!(!tree.root_node().has_error(), "Cannot parse noxfile.py");
-        Ok(Self { source, tree })
+        Ok(Self {
+            source,
+            tree,
+            sessions: OnceCell::new(),
+        })
     }
 }
 
@@ -172,15 +197,22 @@ fn check(
     findings
 }
 
+#[derive(Default)]
+struct Sessions<'a> {
+    names: BTreeSet<&'a str>,
+    imports: BTreeSet<&'a str>,
+    dynamic: bool,
+}
+
 /// Unknown registrations must not turn a generated session into a false positive.
-pub(super) fn has_session(file: &NoxFile, wanted: &str) -> Option<bool> {
+fn session_names<'a>(file: &NoxFile<'a>) -> Sessions<'a> {
     let source = file.source;
     let text = |node: Node| &source[node.byte_range()];
     let mut decorators = vec!["nox.session".to_owned()];
-    let mut unknown = false;
+    let mut sessions = Sessions::default();
     for node in nodes(&file.tree) {
         if node.kind() == "wildcard_import" {
-            unknown = true;
+            sessions.dynamic = true;
         }
         if matches!(node.kind(), "import_statement" | "import_from_statement") {
             let from = node.child_by_field_name("module_name").map(text);
@@ -190,8 +222,9 @@ pub(super) fn has_session(file: &NoxFile, wanted: &str) -> Option<bool> {
                 match (from, name) {
                     (None, "nox") => decorators.push(format!("{alias}.session")),
                     (Some("nox"), "session") => decorators.push(alias.to_owned()),
-                    _ if alias == wanted => unknown = true,
-                    _ => (),
+                    _ => {
+                        sessions.imports.insert(alias);
+                    }
                 }
             }
             continue;
@@ -207,12 +240,13 @@ pub(super) fn has_session(file: &NoxFile, wanted: &str) -> Option<bool> {
             continue;
         }
         match session_name(node, expr, source) {
-            Some(name) if name == wanted => return Some(true),
-            Some(_) => (),
-            None => unknown = true,
+            Some(name) => {
+                sessions.names.insert(name);
+            }
+            None => sessions.dynamic = true,
         }
     }
-    (!unknown).then_some(false)
+    sessions
 }
 
 fn session_name<'a>(node: Node, expr: Node, source: &'a str) -> Option<&'a str> {
