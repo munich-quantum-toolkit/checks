@@ -6,7 +6,8 @@ of changes, see the [changelog].
 ## [Unreleased]
 
 With `ALL` or `REL`, `--fix` corrects `/pulls/NUMBER` in GitHub PR definitions
-whose numbers match the labels. Ignore `REL106` to opt out. ([**@burgholzer**])
+whose numbers match the labels. Ignore `REL106` to opt out. ([#46])
+([**@burgholzer**])
 
 With `ALL` or `REL`, `--fix` can repair the emphasis of an unresolved
 contributor reference in `CHANGELOG.md` or `UPGRADING.md`. The login stays
@@ -83,6 +84,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
 [#45]: https://github.com/munich-quantum-toolkit/checks/pull/45
 [#42]: https://github.com/munich-quantum-toolkit/checks/pull/42
 [#29]: https://github.com/munich-quantum-toolkit/checks/pull/29

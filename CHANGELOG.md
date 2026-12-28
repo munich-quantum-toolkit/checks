@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[REL106]** · `invalid-pr-path` · Safe fix\
   Correct `/pulls/NUMBER` in GitHub PR definitions and report missing repository
-  names. ([**@burgholzer**])
+  names. ([#46]) ([**@burgholzer**])
 - **[REL104]** · `missing-pr-reference` · Diagnostic only\
   Report each unresolved PR reference in release notes. ([#45])
   ([**@burgholzer**])
@@ -224,6 +224,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#46]: https://github.com/munich-quantum-toolkit/checks/pull/46
 [#45]: https://github.com/munich-quantum-toolkit/checks/pull/45
 [#44]: https://github.com/munich-quantum-toolkit/checks/pull/44
 [#43]: https://github.com/munich-quantum-toolkit/checks/pull/43
