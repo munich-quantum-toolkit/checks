@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule};
+use super::{Analysis, Check, Fix, Rule, version_triplet};
 use crate::diagnostic::{Finding, Span};
 use regex::Regex;
 use std::{
@@ -74,6 +74,45 @@ pub const CLASSIFIER: Rule = rule!(
 );
 
 pub(super) const PATH: &str = "pyproject.toml";
+pub(super) const UV_CONFIGS: &[&str] = &["uv.toml", PATH];
+
+pub(super) struct UvMinimum<'a> {
+    pub version: &'a str,
+    parts: (u32, u32, u32),
+    path: &'static str,
+    requirement: &'a Item,
+}
+
+impl UvMinimum<'_> {
+    pub fn excludes(&self, pin: &str) -> bool {
+        version_triplet(pin).is_some_and(|version| version < self.parts)
+    }
+
+    pub fn location(&self, inputs: &Analysis) -> Option<Span> {
+        self.requirement
+            .span()
+            .map(|range| Span::new(self.path, &inputs.files[self.path], range))
+    }
+}
+
+impl Analysis<'_> {
+    pub(super) fn uv_minimum(&self) -> anyhow::Result<Option<UvMinimum<'_>>> {
+        let Some(&path) = UV_CONFIGS.iter().find(|p| self.files.contains_key(**p)) else {
+            return Ok(None);
+        };
+        let project = self.toml(path)?;
+        Ok(project.tool_config(path, "uv").and_then(|table| {
+            let requirement = table.get("required-version")?;
+            let version = requirement.as_str()?.trim().strip_prefix(">=")?.trim();
+            Some(UvMinimum {
+                version,
+                parts: version_triplet(version)?,
+                path,
+                requirement,
+            })
+        }))
+    }
+}
 
 pub(super) fn python_minor(version: &str) -> Option<u32> {
     let text = version.strip_prefix("3.")?;
@@ -197,6 +236,14 @@ impl<'a> Project<'a> {
     pub(super) fn get(&self, path: &[&str]) -> Option<&Item> {
         path.iter()
             .try_fold(self.doc.as_item(), |item, &part| item.get(part))
+    }
+
+    pub(super) fn tool_config(&self, path: &str, name: &str) -> Option<&Item> {
+        if path == PATH {
+            self.get(&["tool", name])
+        } else {
+            Some(self.doc.as_item())
+        }
     }
 
     pub(super) fn python_minimum(&self) -> Option<(&str, std::ops::Range<usize>)> {

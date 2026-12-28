@@ -16,10 +16,9 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Span};
-use crate::rules::{ci::yaml_range, lint::config, package::PATH, unquote, version_triplet};
+use crate::rules::{ci::yaml_range, package::UV_CONFIGS, unquote};
 use anyhow::Result;
 
-const CONFIGS: &[&str] = &["uv.toml", PATH];
 const REPO: &str = "https://github.com/astral-sh/uv-pre-commit";
 
 pub const LOCK: Rule = rule!(
@@ -28,7 +27,7 @@ pub const LOCK: Rule = rule!(
     Fix::Migration,
     Check::Configured {
         primary: &HOOK_CONFIGS,
-        configs: CONFIGS,
+        configs: UV_CONFIGS,
         run: check,
     },
 );
@@ -53,24 +52,10 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
     if !source.contains(REPO) {
         return Ok(vec![]);
     }
-    let Some(&metadata) = CONFIGS.iter().find(|p| inputs.files.contains_key(**p)) else {
+    let Some(floor) = inputs.uv_minimum()? else {
         return Ok(vec![]);
     };
-    let Some(requirement) =
-        config(inputs.toml(metadata)?, metadata, "uv").and_then(|t| t.get("required-version"))
-    else {
-        return Ok(vec![]);
-    };
-    let Some(minimum) = requirement
-        .as_str()
-        .and_then(|s| s.trim().strip_prefix(">="))
-        .map(str::trim)
-    else {
-        return Ok(vec![]);
-    };
-    let Some(floor) = version_triplet(minimum) else {
-        return Ok(vec![]);
-    };
+    let minimum = floor.version;
     let hooks = inputs.hooks()?;
     let mut findings = Vec::new();
     for (i, repo) in hooks.repos.iter().enumerate() {
@@ -82,7 +67,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
             .as_deref()
             .is_none_or(|url| url.trim_end_matches(".git") != REPO)
             || !repo.hooks.iter().any(project_lock)
-            || !version_triplet(&rev.value).is_some_and(|pin| pin < floor)
+            || !floor.excludes(&rev.value)
         {
             continue;
         }
@@ -101,9 +86,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
             code: LOCK.code,
             severity: Default::default(),
             primary: Span::new(path, source, range),
-            related: requirement
-                .span()
-                .map(|span| Span::new(metadata, &inputs.files[metadata], span)),
+            related: floor.location(inputs),
             message: format!(
                 "`uv-lock` runs uv {} below the required {minimum}",
                 rev.value

@@ -17,7 +17,6 @@
 
 use super::{Check, Fix, Project, Rule, package::PATH};
 use crate::diagnostic::{Finding, Severity, Span};
-use toml_edit::Item;
 
 pub(super) const RUFF_CONFIGS: &[&str] = &[".ruff.toml", "ruff.toml", PATH];
 
@@ -41,16 +40,8 @@ pub const TY: Rule = rule!(
     },
 );
 
-pub(super) fn config<'a>(project: &'a Project, path: &str, name: &str) -> Option<&'a Item> {
-    if path == PATH {
-        project.get(&["tool", name])
-    } else {
-        Some(project.doc.as_item())
-    }
-}
-
 fn ruff(path: &str, project: &Project) -> Option<Finding> {
-    let root = config(project, path, "ruff")?;
+    let root = project.tool_config(path, "ruff")?;
     if root.get("extend").is_some() {
         return None;
     }
@@ -118,7 +109,7 @@ fn newline(source: &str) -> &str {
 }
 
 fn ty(path: &str, project: &Project) -> Option<Finding> {
-    let root = config(project, path, "ty")?;
+    let root = project.tool_config(path, "ty")?;
     let source = project.doc.raw();
     let rules = root.get("rules");
     let (range, replacement) = if let Some(all) = rules.and_then(|r| r.get("all")) {

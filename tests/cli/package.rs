@@ -224,3 +224,50 @@ test-groups = ["unrelated"]
     .unwrap();
     check(dir.path(), &["--select", "ALL"], 0);
 }
+
+#[test]
+fn devcontainer_uses_the_effective_uv_floor_and_one_literal_image() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = ".devcontainer/Dockerfile";
+    fs::create_dir(root.join(".devcontainer")).unwrap();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[tool.uv]\nrequired-version = '>=0.9.9'",
+    )
+    .unwrap();
+    let docker = root.join(path);
+    let copy = "COPY --from=ghcr.io/astral-sh/uv:0.11.25 /uv /uvx /usr/local/bin/";
+    let recipe = format!("FROM base\r\n# π\r\n{copy}\r\n");
+    fs::write(&docker, &recipe).unwrap();
+    check(root, &["--select", "PKG", path], 0);
+    fs::write(root.join("uv.toml"), "required-version = '>=0.13.4'").unwrap();
+    let report = check_json(root, &["--select", "PKG", "--fix", "uv.toml"], 1);
+    assert_eq!(report["diagnostics"][0]["related"]["path"], "uv.toml");
+    assert_eq!(fs::read_to_string(&docker).unwrap(), recipe);
+    let args = [
+        "--select",
+        "PKG",
+        "--fix",
+        "--allow-migration",
+        "PKG108",
+        path,
+    ];
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&docker).unwrap(),
+        recipe.replace("0.11.25", "0.13.4")
+    );
+    for input in [
+        recipe.replace("0.11.25", "0.13.5"),
+        recipe.replace("0.11.25", "0.11.25@sha256:abc"),
+        recipe.replace("0.11.25", "${UV_VERSION}"),
+        format!("FROM build\n{recipe}"),
+        format!("FROM base\nRUN <<EOF\n{copy}\nEOF\n"),
+        format!("FROM base\nRUN echo \\\n# example\n{copy}\n"),
+    ] {
+        fs::write(&docker, &input).unwrap();
+        check(root, &args, 0);
+        assert_eq!(fs::read_to_string(&docker).unwrap(), input);
+    }
+}
