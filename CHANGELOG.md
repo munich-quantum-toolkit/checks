@@ -19,6 +19,9 @@ that select `ALL`.
 
 ### Changed
 
+- ⚡ Skip parsing C++ function bodies for [CPP104] and [CPP105] when all
+  directives are in a simple file header and no other check needs the body.
+  ([#106]) ([**@burgholzer**])
 - [CPP106] now preserves a preceding `///<` member summary when converting the
   next block. It also recognizes `@name` groups and declarations with a trailing
   suppression. ([#105]) ([**@burgholzer**])
@@ -412,6 +415,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#106]: https://github.com/munich-quantum-toolkit/checks/pull/106
 [#105]: https://github.com/munich-quantum-toolkit/checks/pull/105
 [#103]: https://github.com/munich-quantum-toolkit/checks/pull/103
 [#101]: https://github.com/munich-quantum-toolkit/checks/pull/101

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule};
+use super::{Check, Fix, Rule, includes};
 use crate::diagnostic::{Finding, Source};
 use anyhow::{Context, Result};
 use regex::Regex;
@@ -241,7 +241,7 @@ fn doc_lines(body: &str, indent: &str, crlf: bool) -> Option<String> {
     Some(result)
 }
 
-/// Comment checks need lexical context only up to the last candidate.
+/// Comment and include checks need lexical context up to the last candidate.
 fn parse_input<'a>(path: &str, source: &'a str, rules: &[&Rule]) -> &'a str {
     let mut end = 0;
     let mut nolint = false;
@@ -254,12 +254,15 @@ fn parse_input<'a>(path: &str, source: &'a str, rules: &[&Rule]) -> &'a str {
                 let Some((_, rest)) = tail.split_once("*/") else {
                     return source;
                 };
-                end = source.len() - rest.len();
+                end = end.max(source.len() - rest.len());
             }
         } else if [BLANKET.code, SPACING.code, DOC_COMMENT.code].contains(&rule.code) {
             nolint = true;
         } else if applies(path, source) {
-            return source;
+            if ![includes::PARENT.code, includes::TEST.code].contains(&rule.code) {
+                return source;
+            }
+            end = end.max(includes::preamble_end(source).unwrap_or(source.len()));
         }
     }
     if nolint && let Some(start) = candidates(source).last() {

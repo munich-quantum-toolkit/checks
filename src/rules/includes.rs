@@ -87,6 +87,29 @@ fn production(path: &str) -> bool {
         })
 }
 
+/// Include diagnostics can stop at the last directive in a simple file header.
+pub(super) fn preamble_end(source: &str) -> Option<usize> {
+    let last = source.rfind('#')?;
+    let end = last + source[last..].find('\n')? + 1;
+    let head = source[..end].trim_ascii_start();
+    // Allow a leading license block.
+    let head = head
+        .strip_prefix("/*")
+        .and_then(|s| s.split_once("*/"))
+        .map_or(head, |(_, tail)| tail);
+    head.lines()
+        .map(str::trim_ascii)
+        .all(|line| {
+            !splice(line)
+                && !line.contains("/*")
+                && (line.is_empty()
+                    || line.starts_with("//")
+                    || line.starts_with("#include ")
+                    || line == "#pragma once")
+        })
+        .then_some(end)
+}
+
 fn directives<'a>(file: &'a CppFile) -> impl Iterator<Item = (Node<'a>, Node<'a>)> {
     nodes(&file.tree)
         .filter(|n| n.kind() == "preproc_include")

@@ -166,6 +166,25 @@ auto literal = R"(
 }
 
 #[test]
+fn include_prefix_preserves_comment_and_continuation_boundaries() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("example.cpp");
+    fs::write(&path, "/** File. */\n#include \"../a.h\"\nint i;\n").unwrap();
+    let report = check_json(dir.path(), &["--select", "CPP"], 1);
+    assert_eq!(report["diagnostics"][0]["code"], "CPP106");
+    assert_eq!(report["diagnostics"][1]["code"], "CPP104");
+
+    fs::write(&path, "#include \\\n  \"../a.h\"\nint i;\n").unwrap();
+    check(dir.path(), &["--select", "CPP104"], 1);
+
+    let hidden =
+        "#define F(x) /* Example\n#include \"../a.h\"\n// NOLINT (misc-include-cleaner)\n*/\n";
+    fs::write(&path, hidden).unwrap();
+    check(dir.path(), &["--select", "CPP", "--fix"], 0);
+    assert_eq!(fs::read_to_string(path).unwrap(), hidden);
+}
+
+#[test]
 fn qiskit_migration_leaves_local_headers_macros_and_comments_alone() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("adapter.h");
