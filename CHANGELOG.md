@@ -14,10 +14,11 @@ a release and select individual rule codes to control adoption.
 
 - **[NOX104]** · `incompatible-mqt-nox-lines` · Opt-in migration\
   Compare script and development requirements for `mqt-nox` and offer to update
-  an older compatible-release constraint in the dev group. ([**@burgholzer**])
+  an older compatible-release constraint in the dev group. ([#36])
+  ([**@burgholzer**])
 - **[NOX105]** · `unsupported-test-groups` · Diagnostic only\
   Flag calls to `mqt.nox.tests` with `groups` when the script requires `mqt-nox`
-  1.0. ([**@burgholzer**])
+  1.0. ([#36]) ([**@burgholzer**])
 - **[PKG103]** · `invalid-group-name` · Diagnostic only\
   Report invalid dependency group names at their declarations. ([#35])
   ([**@burgholzer**])
@@ -190,6 +191,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#36]: https://github.com/munich-quantum-toolkit/checks/pull/36
 [#35]: https://github.com/munich-quantum-toolkit/checks/pull/35
 [#33]: https://github.com/munich-quantum-toolkit/checks/pull/33
 [#32]: https://github.com/munich-quantum-toolkit/checks/pull/32
