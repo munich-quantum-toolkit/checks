@@ -323,3 +323,56 @@ other.stubs(s, stubgen_args=['-O', 'ignored'])
         )
     );
 }
+
+#[test]
+fn moved_pattern_files_need_one_reference_and_one_candidate() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let script = root.join("noxfile.py");
+    let path = "bindings/π/patterns.txt";
+    fs::create_dir_all(root.join("bindings/π")).unwrap();
+    // Only the path is needed for BIND107.
+    fs::write(root.join(path), [0xff]).unwrap();
+    let before =
+        "mqt.nox.stubs(s, modules=['mod'], stubgen_args=('-p=bindings/old/patterns.txt',))\r\n";
+    fs::write(&script, before).unwrap();
+    let run = |file: &str| {
+        let out = check(
+            root,
+            &[
+                "--select",
+                "BIND107",
+                "--json",
+                "--strict",
+                "--fix",
+                "--allow-migration",
+                "BIND107",
+                file,
+            ],
+            0,
+        );
+        serde_json::from_str::<serde_json::Value>(&out).unwrap()
+    };
+    fs::write(root.join("bindings/patterns.txt"), "").unwrap();
+    let report = run(path);
+    assert_eq!(report["diagnostics"][0]["code"], "BIND107");
+    assert!(report["diagnostics"][0]["replacement"].is_null());
+    assert_eq!(fs::read_to_string(&script).unwrap(), before);
+    fs::remove_file(root.join("bindings/patterns.txt")).unwrap();
+    fs::write(
+        &script,
+        before.replace("',)", "', '-p', 'bindings/π/patterns.txt')"),
+    )
+    .unwrap();
+    assert!(run(".")["diagnostics"][0]["replacement"].is_null());
+    fs::write(&script, before).unwrap();
+    assert_eq!(
+        run("bindings")["changed"],
+        serde_json::json!(["noxfile.py"])
+    );
+    assert_eq!(
+        fs::read_to_string(&script).unwrap(),
+        before.replace("bindings/old/patterns.txt", path)
+    );
+    assert_eq!(run("noxfile.py")["diagnostics"], serde_json::json!([]));
+}

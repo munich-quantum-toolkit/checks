@@ -183,6 +183,7 @@ pub struct NoxFile<'a> {
     tree: tree_sitter::Tree,
     sessions: OnceCell<Sessions<'a>>,
     script: OnceCell<Option<script::Script>>,
+    pub(super) patterns: OnceCell<Vec<(String, Range<usize>)>>,
 }
 
 impl<'a> NoxFile<'a> {
@@ -227,6 +228,7 @@ impl<'a> NoxFile<'a> {
             tree,
             sessions: OnceCell::new(),
             script: OnceCell::new(),
+            patterns: OnceCell::new(),
         })
     }
 }

@@ -17,12 +17,17 @@
 
 use super::{STUBS, arguments, literal, option};
 use crate::{
-    diagnostic::{Finding, Source},
+    config::Settings,
+    diagnostic::{Finding, Severity, Source, Span},
     relative,
     rules::{Check, Fix, NoxFile, Rule},
 };
-use std::collections::BTreeMap;
-use std::path::Path;
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+    path::Path,
+};
 
 pub const SHADOWED: Rule = Rule {
     code: "BIND105",
@@ -33,39 +38,92 @@ pub const SHADOWED: Rule = Rule {
     check: Check::StubPatterns(shadowed),
 };
 
-fn configured(file: &NoxFile, path: &str) -> bool {
-    file.calls(STUBS).any(|call| {
-        let Some(args) = arguments(call, file.source).and_then(|a| a.stubgen) else {
-            return false;
-        };
-        if !matches!(args.kind(), "list" | "tuple") {
-            return false;
-        }
-        let mut next = false;
-        for node in args
-            .named_children(&mut args.walk())
-            .filter(|n| n.kind() != "comment")
-        {
-            let Some(arg) = literal(node, file.source) else {
-                next = false;
+pub const MISSING: Rule = Rule {
+    code: "BIND107",
+    name: "missing-stub-pattern-file",
+    explanation: include_str!("../../../docs/rules/BIND107.md"),
+    default: false,
+    fix: Fix::Migration,
+    check: Check::PatternPaths(missing),
+};
+
+fn configured<'a>(file: &'a NoxFile) -> &'a [(String, Range<usize>)] {
+    file.patterns.get_or_init(|| {
+        let mut paths = Vec::new();
+        for call in file.calls(STUBS) {
+            let Some(args) = arguments(call, file.source).and_then(|a| a.stubgen) else {
                 continue;
             };
-            let name = if next {
-                Some(arg)
-            } else {
-                option(arg, "-p", "--pattern-file")
-            };
-            if name.is_some_and(|s| relative(Path::new(s)).as_deref().is_ok_and(|p| p == path)) {
-                return true;
+            if !matches!(args.kind(), "list" | "tuple") {
+                continue;
             }
-            next = matches!(arg, "-p" | "--pattern-file");
+            let mut next = false;
+            for node in args
+                .named_children(&mut args.walk())
+                .filter(|n| n.kind() != "comment")
+            {
+                let Some(arg) = literal(node, file.source) else {
+                    next = false;
+                    continue;
+                };
+                if arg == "--" {
+                    break;
+                }
+                let name = if next {
+                    Some(arg)
+                } else {
+                    option(arg, "-p", "--pattern-file")
+                };
+                if let Some(raw) = name
+                    && let Ok(path) = relative(Path::new(raw))
+                    && path.starts_with("bindings/")
+                    && path.ends_with(".txt")
+                    && !path.ends_with("/CMakeLists.txt")
+                {
+                    let end = node.end_byte() - 1;
+                    paths.push((path, end - raw.len()..end));
+                }
+                next = matches!(arg, "-p" | "--pattern-file");
+            }
         }
-        false
+        paths
     })
 }
 
+fn missing(file: &NoxFile, paths: &BTreeSet<String>, settings: &Settings) -> Vec<Finding> {
+    let references = configured(file);
+    let mut findings = Vec::new();
+    for (path, range) in references {
+        if paths.contains(path) || !settings.allows(&MISSING, path) {
+            continue;
+        }
+        let name = Path::new(path).file_name();
+        let mut alternatives = paths.iter().filter(|p| Path::new(p).file_name() == name);
+        let replacement = alternatives.next().filter(|p| {
+            alternatives.next().is_none()
+                && references
+                    .iter()
+                    .filter(|(other, _)| Path::new(other).file_name() == name)
+                    .count()
+                    == 1
+                && !p.contains(['\\', '\'', '"'])
+                && !p.contains(char::is_control)
+        });
+        findings.push(Finding {
+            code: MISSING.code,
+            primary: Span::new("noxfile.py", file.source, range.clone()),
+            related: None,
+            message: format!("Missing nanobind pattern file `{path}`"),
+            help: "Check the pattern path against the files under `bindings/`".into(),
+            severity: Severity::Warning,
+            replacement: replacement.cloned(),
+        });
+    }
+    findings
+}
+
 fn shadowed(file: &NoxFile, path: &str, source: &str) -> Vec<Finding> {
-    if !configured(file, path) {
+    if !configured(file).iter().any(|(p, _)| p == path) {
         return vec![];
     }
     // nanobind reads unindented queries in order and stops at the first match.
