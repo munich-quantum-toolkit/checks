@@ -133,7 +133,7 @@ a release and select individual rule codes to control adoption.
 ### Added
 
 - ✨ Browse rule names, defaults and fix policies with `mqt-checks rule`. Pass a
-  family such as `rule MLIR` to filter the list. ([**@burgholzer**])
+  family such as `rule MLIR` to filter the list. ([#33]) ([**@burgholzer**])
 - ✨ Select every rule with `select = ["ALL"]` or `--select ALL`. Repository and
   per-file ignores still apply. ([#7]) ([**@burgholzer**])
 
@@ -175,6 +175,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#33]: https://github.com/munich-quantum-toolkit/checks/pull/33
 [#32]: https://github.com/munich-quantum-toolkit/checks/pull/32
 [#31]: https://github.com/munich-quantum-toolkit/checks/pull/31
 [#30]: https://github.com/munich-quantum-toolkit/checks/pull/30
