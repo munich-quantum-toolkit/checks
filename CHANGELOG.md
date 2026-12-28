@@ -10,6 +10,11 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-28
+
+_An unconfigured check now runs all 98 rules as errors. Read the
+[upgrade guide](UPGRADING.md#003) before running `--fix`._
+
 ### New rules
 
 - **[CI115]** · `redundant-cpp-workflow-input` · Opt-in migration\
@@ -49,7 +54,7 @@ the version and [review the changes](UPGRADING.md) before upgrading.
   ([**@burgholzer**])
 - Run all rules as errors by default. Use project configuration to narrow the
   selection or downgrade individual findings. See the
-  [upgrade guide](UPGRADING.md#unreleased). ([#111]) ([**@burgholzer**])
+  [upgrade guide](UPGRADING.md#003). ([#111]) ([**@burgholzer**])
 - Reduce [MLIR101] startup time by letting the C++ parser validate identifiers
   in candidate verification checks. ([#109]) ([**@burgholzer**])
 - ⚡ Skip parsing C++ function bodies for [CPP104] and [CPP105] when all
@@ -455,7 +460,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- Version links -->
 
-[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.3...HEAD
+[0.0.3]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/munich-quantum-toolkit/checks/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/munich-quantum-toolkit/checks/releases/tag/v0.0.1
 

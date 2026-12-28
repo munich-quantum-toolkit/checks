@@ -306,7 +306,7 @@ Both prek and pre-commit can use the same hook. It requires uv on the PATH.
 ```yaml
 repos:
   - repo: https://github.com/munich-quantum-toolkit/checks
-    rev: v0.0.2
+    rev: v0.0.3
     hooks:
       - id: mqt-checks
 ```

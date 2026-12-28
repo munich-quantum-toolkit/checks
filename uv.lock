@@ -61,7 +61,7 @@ wheels = [
 
 [[package]]
 name = "mqt-checks"
-version = "0.0.3.dev0"
+version = "0.0.3"
 source = { editable = "." }
 
 [package.dev-dependencies]
