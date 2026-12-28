@@ -39,5 +39,6 @@ jobs:
           synchronize-agents-md: false
           synchronize-gitignore: false
           synchronize-contribution-guide: false
+          synchronize-pull-request-template: false
           synchronize-documentation-utilities: false
           synchronize-installation-guide: false

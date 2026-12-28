@@ -1,8 +1,17 @@
 # MQT Checks
 
-Keep each change focused on one rule or one shared behavior. Preserve local
-changes. Ask for explicit authorization before publishing or contacting others.
-Follow [MQT's AI usage guidelines](docs/ai_usage.md) for attribution and review.
+Take a maintainer-assigned implementation task through merge by default. Honor
+narrower requests such as local work or review only. Preserve unrelated work.
 
-Run `cargo test --locked`. The [contributor guide](docs/development.md) covers
-rule examples, the impact report and wheel tests.
+- Start from current `main`. Split independent changes into focused PRs. For a
+  rule, start with a failing example and a valid counterexample.
+- Run `cargo test --locked` and review the diff. The
+  [contributor guide](docs/development.md) covers linting, corpus comparisons
+  and wheel tests.
+- Open the PR with [AI disclosure](docs/ai_usage.md) and concrete verification.
+  Follow CI, fix failures and inspect any changes in the impact report.
+- Merge your own PR once required checks pass on the current head and review
+  feedback is resolved. Verify the result on `main` before continuing.
+
+Ask the maintainer about unresolved policy choices. Never bypass repository
+protections or approve a release on the maintainer's behalf.
