@@ -22,7 +22,7 @@ requires = [ "maturin>=1.17,<2" ]
 
 [project]
 name = "mqt-checks"
-version = "0.0.2"
+version = "0.0.3.dev0"
 description = "Repository checks for the Munich Quantum Toolkit"
 readme = "README.md"
 license = "Apache-2.0"
