@@ -14,10 +14,10 @@ a release and select individual rule codes to control adoption.
 
 - **[CMAKE104]** · `documented-cmake-minimum` · Opt-in migration\
   Warn when setup instructions recommend an older CMake than the root build
-  accepts and offer to align the version. ([**@burgholzer**])
+  accepts and offer to align the version. ([#78]) ([**@burgholzer**])
 - **[DOC105]** · `documented-python-minimum` · Opt-in migration\
   Check documented Python minimums against the package metadata and update them
-  on request. ([**@burgholzer**])
+  on request. ([#78]) ([**@burgholzer**])
 - **[CI113]** · `invalid-docs-workflows` · Diagnostic only\
   Report malformed builder lists and stale workflow paths that prevent
   documentation publication. ([#77]) ([**@burgholzer**])
@@ -344,6 +344,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#78]: https://github.com/munich-quantum-toolkit/checks/pull/78
 [#77]: https://github.com/munich-quantum-toolkit/checks/pull/77
 [#76]: https://github.com/munich-quantum-toolkit/checks/pull/76
 [#75]: https://github.com/munich-quantum-toolkit/checks/pull/75
