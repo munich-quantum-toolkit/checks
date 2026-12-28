@@ -61,6 +61,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Read C++ generation notices only in leading comments. Keep generated
+  FlatBuffers headers and dependencies under `extern/` out of C++ checks.
+  ([#119]) ([**@burgholzer**])
 - Ignore links and commands inside Markdown image descriptions. This keeps
   citation, installation, preset and release checks focused on rendered links
   and code. ([#112]) ([**@burgholzer**])
