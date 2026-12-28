@@ -71,6 +71,32 @@ pub const PYTEST_COV: Rule = Rule {
     check: Check::NoxProject(|project, file| Ok(coverage(project, file))),
 };
 
+pub(super) fn test_calls<'a>(
+    file: &'a NoxFile,
+) -> impl Iterator<Item = (tree_sitter::Node<'a>, tree_sitter::Node<'a>)> {
+    let source = file.source;
+    super::nodes(&file.tree)
+        .filter(|n| n.kind() == "call")
+        .filter_map(move |call| {
+            let function = call.child_by_field_name("function")?;
+            if !matches!(
+                &source[function.byte_range()],
+                "mqt.nox.tests" | "mqt.nox.minimums" | "mqt.nox.qiskit"
+            ) {
+                return None;
+            }
+            let args = call.child_by_field_name("arguments")?;
+            let custom = args.named_children(&mut args.walk()).any(|arg| {
+                arg.kind() == "dictionary_splat"
+                    || matches!(
+                        keyword(arg, source),
+                        Some(("install_args" | "extra_deps", _))
+                    )
+            });
+            (!custom).then_some((call, function))
+        })
+}
+
 fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
     if project
         .get(&["project", "dependencies"])
@@ -82,27 +108,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
     let source = file.source;
     let mut seen = BTreeSet::new();
     let mut findings = Vec::new();
-    for call in super::nodes(&file.tree).filter(|n| n.kind() == "call") {
-        let Some(function) = call.child_by_field_name("function") else {
-            continue;
-        };
-        if !matches!(
-            &source[function.byte_range()],
-            "mqt.nox.tests" | "mqt.nox.minimums" | "mqt.nox.qiskit"
-        ) {
-            continue;
-        }
-        let Some(args) = call.child_by_field_name("arguments") else {
-            continue;
-        };
-        if args.named_children(&mut args.walk()).any(|arg| {
-            matches!(
-                keyword(arg, source),
-                Some(("install_args" | "extra_deps", _))
-            )
-        }) {
-            continue;
-        }
+    for (call, function) in test_calls(file) {
         let Some(groups) = requested(call, source) else {
             continue;
         };

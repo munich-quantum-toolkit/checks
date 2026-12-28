@@ -15,6 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod matrix;
 pub(super) mod script;
 mod sync;
 pub use sync::{PYTEST_COV, SELECTOR};
