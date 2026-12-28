@@ -237,3 +237,77 @@ cmake --preset other
     fs::write(root.join(presets), r#"{"include":["other.json"]}"#).unwrap();
     check(root, &["--select", "CMAKE103"], 0);
 }
+
+#[test]
+fn minimum_migrations_only_raise_explicit_project_requirements() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let readme = root.join("README.md");
+    let python = "pyproject.toml";
+    let cmake = "CMakeLists.txt";
+    fs::create_dir(root.join("docs")).unwrap();
+    fs::write(root.join("docs/history.md"), [0xff]).unwrap();
+    fs::write(
+        root.join(python),
+        "[project]\nrequires-python = '>=3.11.5'\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join(cmake),
+        "# cmake_minimum_required(VERSION 4.0)\ncmake_minimum_required( VERSION \"3.28...4.5\" )\n",
+    )
+    .unwrap();
+    let source = r#"This package requires **Python 3.11 or newer**.
+
+Building from source needs CMake
+3.24 or later.
+
+Use Python >=3.12 and CMake 3.28 or newer.
+
+A dependency needs Python 3.9 or later.
+
+> CMake 3.18 or later
+
+Python >=3.8,<3.10
+
+Python >=3.8rc1
+
+Use `Python 3.10 or later` with [CMake 3.20 or newer](example.md).
+
+```text
+Python 3.7 or later
+```
+"#
+    .replace('\n', "\r\n");
+    fs::write(&readme, &source).unwrap();
+    let args = [
+        "--select",
+        "CMAKE104,DOC105",
+        "--strict",
+        "--fix",
+        "--allow-migration",
+        "CMAKE104,DOC105",
+    ];
+    check(root, &[args.as_slice(), &[python]].concat(), 0);
+    let aligned = source.replace("3.11 or", "3.11.5 or");
+    assert_eq!(fs::read_to_string(&readme).unwrap(), aligned);
+    check(root, &[args.as_slice(), &[cmake]].concat(), 0);
+    assert_eq!(
+        fs::read_to_string(&readme).unwrap(),
+        aligned.replace("3.24", "3.28")
+    );
+
+    fs::write(&readme, &source).unwrap();
+    fs::write(
+        root.join(python),
+        "[project]\nrequires-python = '>=3.11.5,<4'\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join(cmake),
+        "if(BUILD)\ncmake_minimum_required(VERSION 3.28)\nendif()\n",
+    )
+    .unwrap();
+    check(root, &args, 0);
+    assert_eq!(fs::read_to_string(&readme).unwrap(), source);
+}

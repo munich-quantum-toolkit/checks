@@ -82,6 +82,8 @@ session.
 verifying the pin, opt in with `--fix --allow-migration CMAKE102`.
 [CMAKE103](rules/CMAKE103.md) checks documented CMake and CTest commands against
 their respective preset lists in `CMakePresets.json`.
+[CMAKE104](rules/CMAKE104.md) compares source build instructions to the root
+`cmake_minimum_required` declaration.
 
 ### CORE · MQT Core
 
@@ -114,6 +116,8 @@ pages exist. [DOC102](rules/DOC102.md) checks arXiv citations.
 [DOC103](rules/DOC103.md) quotes extras in installation commands.
 [DOC104](rules/DOC104.md) checks documented extras against
 `project.optional-dependencies` when either file changes.
+[DOC105](rules/DOC105.md) compares documented Python minimums to
+`project.requires-python`.
 
 ### LINT · Python lint policy
 

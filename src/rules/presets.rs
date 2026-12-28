@@ -29,6 +29,7 @@ pub const DOCUMENTED: Rule = Rule {
     default: false,
     fix: Fix::Migration,
     check: Check::ProjectDocs {
+        applies: |_| true,
         metadata: PATH,
         run: check,
     },

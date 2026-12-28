@@ -10,6 +10,7 @@
     | ^docs?/.*\.rst$
     | ^(?:
         (?:bindings/)?mlir/\.clang-tidy
+        | CMakeLists\.txt
         | CMakePresets\.json
         | cmake/(?:ExternalDependencies|SetupMLIR)\.cmake
         | \.devcontainer/Dockerfile

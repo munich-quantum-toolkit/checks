@@ -55,6 +55,7 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         *(f"*.{ext}" for ext in ("c", "h", "cc", "hh", "cpp", "hpp", "cxx", "hxx", "cu", "cuh", "inc")),
         "/docs/**/*.rst",
         "/doc/**/*.rst",
+        "/CMakeLists.txt",
         "/CMakePresets.json",
         "/cmake/ExternalDependencies.cmake",
         "/cmake/SetupMLIR.cmake",

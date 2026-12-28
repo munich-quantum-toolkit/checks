@@ -300,9 +300,10 @@ impl Plan {
             };
             let mut active = false;
             for path in paths {
-                if let Check::ProjectDocs { metadata, .. } = rule.check
-                    && !selected(metadata)
-                    && !tree.markdown.contains(path)
+                if let Check::ProjectDocs {
+                    metadata, applies, ..
+                } = rule.check
+                    && (!applies(path) || (!selected(metadata) && !tree.markdown.contains(path)))
                 {
                     continue;
                 }
@@ -369,6 +370,11 @@ impl Plan {
             .get(DEPENDENCIES)
             .map(|s| Dependencies::parse(s, &self.tasks[DEPENDENCIES], &mut report.skipped))
             .transpose()?;
+        inputs.cmake_minimum = files
+            .get(rules::CMAKE_ROOT)
+            .map(|s| rules::cmake_minimum(s, &mut report.skipped))
+            .transpose()?
+            .flatten();
         let sdk = files
             .get(SETUP)
             .map(|s| Sdk::parse(s, &mut report.skipped))
