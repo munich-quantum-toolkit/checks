@@ -91,6 +91,12 @@ fn invalid_lists_and_shared_values_stay_intact() {
         migrate(dir.path(), "CI104", 1);
         assert_eq!(fs::read_to_string(&path).unwrap(), source);
     }
+    let source = format!(
+        "jobs:\n  test:\n{CALL}\n    with: &shared\n      sessions: tests\n  other:\n    uses: other/repo/.github/workflows/test.yml@v1\n    with: *shared\n"
+    );
+    fs::write(&path, &source).unwrap();
+    migrate(dir.path(), "CI104", 1);
+    assert_eq!(fs::read_to_string(path).unwrap(), source);
 }
 
 #[test]

@@ -15,6 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod filters;
 pub(super) mod sessions;
 
 use super::{Analysis, Check, Fix, Rule};
@@ -25,7 +26,11 @@ use crate::{
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_saphyr::Spanned;
-use std::collections::BTreeMap;
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
+    rc::Rc,
+};
 
 pub const TY_HOOK: Rule = Rule {
     code: "CI101",
@@ -69,6 +74,8 @@ const MINIMUM: (u32, u32, u32) = (3, 1, 0);
 
 #[derive(Default, Deserialize)]
 pub struct Workflow {
+    #[serde(skip)]
+    has_anchors: bool,
     #[serde(default)]
     jobs: BTreeMap<String, Job>,
 }
@@ -77,6 +84,8 @@ pub struct Workflow {
 struct Job {
     uses: Option<Spanned<String>>,
     strategy: Option<serde_json::Value>,
+    #[serde(rename = "if")]
+    condition: Option<Spanned<String>>,
     #[serde(default)]
     with: Inputs,
 }
@@ -88,6 +97,8 @@ struct Inputs {
     check_stubs: Option<String>,
     sessions: Option<Spanned<serde_json::Value>>,
     draft_sessions: Option<Spanned<serde_json::Value>>,
+    extend_default_filters: Option<Spanned<serde_json::Value>>,
+    additional_filters: Option<Spanned<serde_json::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -163,7 +174,16 @@ impl Workflow {
         if !source.contains(WORKFLOWS) {
             return Ok(Self::default());
         }
-        Ok(serde_saphyr::from_str(source)?)
+        // An anchor on the whole job or its inputs can share an otherwise plain scalar.
+        let anchors = Rc::new(Cell::new(false));
+        let seen = Rc::clone(&anchors);
+        let record = move |stats: serde_saphyr::budget::BudgetReport| seen.set(stats.anchors != 0);
+        let options = serde_saphyr::options! {
+            budget_report_cb: Some(Rc::new(RefCell::new(record))),
+        };
+        let mut workflow: Self = serde_saphyr::from_str_with_options(source, options)?;
+        workflow.has_anchors = anchors.get();
+        Ok(workflow)
     }
 
     fn lint_jobs<'a>(

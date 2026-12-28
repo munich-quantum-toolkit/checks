@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[CI106]** · `invalid-change-filters` · Safe fix\
+  Validate change detection inputs and correct capitalization of built-in filter
+  names. ([**@burgholzer**])
+- **[CI107]** · `unknown-change-filter` · Diagnostic only\
+  Report job conditions that check for undeclared additional filters.
+  ([**@burgholzer**])
 - **[CPP104]** · `parent-relative-include` · Diagnostic only\
   Report literal includes that traverse parent directories. ([#27])
   ([**@burgholzer**])
@@ -113,6 +119,8 @@ a release and select individual rule codes to control adoption.
 
 ### Changed
 
+- [CI104] now avoids editing inputs shared through a YAML anchor on a job or its
+  input mapping. ([**@burgholzer**])
 - ⚡ Skip parsing C++ files when [CPP101], [CPP102] and [CPP103] only encounter
   ordinary scoped suppressions. ([#28]) ([**@burgholzer**])
 - [BIND102] now accepts Unicode identifiers in module names and leaves
@@ -181,6 +189,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI103]: docs/rules/CI103.md
 [CI104]: docs/rules/CI104.md
 [CI105]: docs/rules/CI105.md
+[CI106]: docs/rules/CI106.md
+[CI107]: docs/rules/CI107.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
 [CORE101]: docs/rules/CORE101.md
