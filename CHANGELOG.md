@@ -13,6 +13,12 @@ that select `ALL`.
 
 ### New rules
 
+- **[REL107]** · `missing-release-reference` · Diagnostic only\
+  Report release headings without link definitions in the changelog and upgrade
+  guide. ([#107]) ([**@burgholzer**])
+- **[REL108]** · `single-tag-comparison` · Opt-in migration\
+  Link a version label to its GitHub release when a comparison specifies only
+  its own tag. ([#107]) ([**@burgholzer**])
 - **[PKG108]** · `devcontainer-uv-minimum` · Opt-in migration\
   Raise a stale uv image tag in the dev container to the project's required
   minimum. ([#103]) ([**@burgholzer**])
@@ -415,6 +421,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#107]: https://github.com/munich-quantum-toolkit/checks/pull/107
 [#106]: https://github.com/munich-quantum-toolkit/checks/pull/106
 [#105]: https://github.com/munich-quantum-toolkit/checks/pull/105
 [#103]: https://github.com/munich-quantum-toolkit/checks/pull/103
@@ -594,6 +601,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [REL104]: docs/rules/REL104.md
 [REL105]: docs/rules/REL105.md
 [REL106]: docs/rules/REL106.md
+[REL107]: docs/rules/REL107.md
+[REL108]: docs/rules/REL108.md
 [REN101]: docs/rules/REN101.md
 [REN102]: docs/rules/REN102.md
 [REV101]: docs/rules/REV101.md
