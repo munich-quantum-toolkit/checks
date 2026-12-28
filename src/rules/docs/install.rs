@@ -17,7 +17,6 @@
 
 use super::{Check, Finding, Fix, Project, Rule, Source};
 use crate::rules::package::{canonical, valid_name};
-use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -36,7 +35,10 @@ pub const MISSING: Rule = Rule {
     default: false,
     fix: Fix::None,
     explanation: include_str!("../../../docs/rules/DOC104.md"),
-    check: Check::ProjectDocs(missing),
+    check: Check::ProjectDocs {
+        metadata: "pyproject.toml",
+        run: |path, source, inputs| Ok(missing(path, source, inputs.project()?)),
+    },
 };
 
 struct Requirement<'a> {
@@ -87,29 +89,8 @@ fn examples(source: &str) -> Vec<Requirement<'_>> {
     if !source.contains('[') || !(source.contains("install") || source.contains("uv add")) {
         return found;
     }
-    let mut shell = false;
-    for (event, range) in Parser::new(source).into_offset_iter() {
-        match event {
-            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(language))) => {
-                shell = matches!(
-                    language.as_ref(),
-                    "console" | "shell" | "shell-session" | "sh" | "bash" | "zsh"
-                );
-            }
-            Event::End(TagEnd::CodeBlock) => shell = false,
-            Event::Text(_) if shell => {
-                for line in source[range].lines() {
-                    command(line, &mut found);
-                }
-            }
-            Event::Code(_) => {
-                let code = source[range].trim_matches('`');
-                if !code.contains(['\n', '\r']) {
-                    command(code, &mut found);
-                }
-            }
-            _ => {}
-        }
+    for line in super::commands(source) {
+        command(line, &mut found);
     }
     found
 }

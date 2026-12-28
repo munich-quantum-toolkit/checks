@@ -76,6 +76,8 @@ the MQT C++ workflows against `CMakePresets.json`.
 `cmake/ExternalDependencies.cmake` meets its minimum version.
 [CMAKE102](rules/CMAKE102.md) detects a stale version declaration. After
 verifying the pin, opt in with `--fix --allow-migration CMAKE102`.
+[CMAKE103](rules/CMAKE103.md) checks documented CMake and CTest commands against
+their respective preset lists in `CMakePresets.json`.
 
 ### CORE · MQT Core
 

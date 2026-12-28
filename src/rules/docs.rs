@@ -19,7 +19,7 @@ pub(super) mod install;
 
 use super::{Check, Fix, Project, Rule};
 use crate::diagnostic::{Finding, Severity, Source, Span};
-use pulldown_cmark::{Event, LinkType, Parser, Tag};
+use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -102,4 +102,32 @@ fn check(path: &str, source: &str) -> Vec<Finding> {
         });
     }
     findings
+}
+
+/// Yield literal shell lines from fenced blocks and single-line code spans.
+pub(super) fn commands(source: &str) -> impl Iterator<Item = &str> {
+    let mut shell = false;
+    Parser::new(source)
+        .into_offset_iter()
+        .filter_map(move |(event, range)| {
+            match event {
+                Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(language))) => {
+                    shell = matches!(
+                        language.as_ref(),
+                        "console" | "shell" | "shell-session" | "sh" | "bash" | "zsh"
+                    );
+                }
+                Event::End(TagEnd::CodeBlock) => shell = false,
+                Event::Text(_) if shell => return Some(&source[range]),
+                Event::Code(_) => {
+                    let code = source[range].trim_matches('`');
+                    if !code.contains(['\n', '\r']) {
+                        return Some(code);
+                    }
+                }
+                _ => {}
+            }
+            None
+        })
+        .flat_map(str::lines)
 }

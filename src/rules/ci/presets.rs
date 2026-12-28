@@ -16,10 +16,9 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Finding, Fix, Rule, Workflow, location};
-use anyhow::{Context, Result};
-use serde::Deserialize;
+use crate::rules::presets::PATH;
+use anyhow::Result;
 
-const PATH: &str = "CMakePresets.json";
 pub const MISSING: Rule = Rule {
     code: "CI110",
     name: "missing-cmake-preset",
@@ -32,43 +31,6 @@ pub const MISSING: Rule = Rule {
     },
 };
 
-#[derive(Deserialize)]
-struct Preset {
-    name: String,
-    #[serde(default)]
-    hidden: bool,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Presets {
-    configure_presets: Vec<Preset>,
-    build_presets: Vec<Preset>,
-    test_presets: Vec<Preset>,
-    include: Vec<String>,
-}
-
-impl Presets {
-    fn spelling(&self, name: &str) -> Option<String> {
-        let mut common = None;
-        for entries in [
-            &self.configure_presets,
-            &self.build_presets,
-            &self.test_presets,
-        ] {
-            let mut matches = entries
-                .iter()
-                .filter(|p| !p.hidden && p.name.eq_ignore_ascii_case(name));
-            let candidate = matches.next()?.name.as_str();
-            if matches.next().is_some() || common.is_some_and(|s| s != candidate) {
-                return None;
-            }
-            common = Some(candidate);
-        }
-        common.map(str::to_owned)
-    }
-}
-
 fn check(
     workflow: &Workflow,
     path: &str,
@@ -77,7 +39,6 @@ fn check(
 ) -> Result<Vec<Finding>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
-    let mut file = None;
     for (job, call) in &workflow.jobs {
         let Some(uses) = &call.uses else {
             continue;
@@ -117,33 +78,19 @@ fn check(
             }
             _ => continue,
         };
-        let presets: &Presets = match &file {
-            Some(p) => p,
-            None => file.insert(
-                inputs
-                    .files
-                    .get(PATH)
-                    .map(|s| serde_json::from_str(s).context(PATH))
-                    .transpose()?
-                    .unwrap_or_default(),
-            ),
-        };
-        let stages = [
-            ("configure", &presets.configure_presets),
-            ("build", &presets.build_presets),
-            ("test", &presets.test_presets),
-        ];
+        let presets = inputs.presets()?;
+        let stages = presets.stages();
         for name in names {
             let missing: Vec<_> = stages
                 .iter()
                 .take(if lint { 1 } else { 3 })
-                .filter(|(_, entries)| !entries.iter().any(|p| !p.hidden && p.name == name))
+                .filter(|(_, entries)| !entries.has(name))
                 .map(|(stage, _)| *stage)
                 .collect();
             if missing.is_empty() {
                 continue;
             }
-            if !presets.include.is_empty() {
+            if presets.includes_files() {
                 skipped.push(format!(
                     "CI110 preset `{name}` may be included by {PATH} (job {job} at {path})"
                 ));
