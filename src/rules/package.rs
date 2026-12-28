@@ -18,7 +18,10 @@
 use super::{Check, Fix, Rule};
 use crate::diagnostic::{Finding, Span};
 use regex::Regex;
-use std::{collections::BTreeMap, sync::LazyLock};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
+};
 use toml_edit::{Document, Item, Key, TableLike, Value};
 
 pub const MISSING: Rule = Rule {
@@ -37,6 +40,33 @@ pub const SPELLING: Rule = Rule {
     default: false,
     fix: Fix::Safe,
     check: Check::Project(|project| project.check(&SPELLING)),
+};
+
+pub const INVALID: Rule = Rule {
+    code: "PKG103",
+    name: "invalid-group-name",
+    explanation: include_str!("../../docs/rules/PKG103.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Project(|project| project.declarations(&INVALID)),
+};
+
+pub const DUPLICATE: Rule = Rule {
+    code: "PKG104",
+    name: "duplicate-dependency-group",
+    explanation: include_str!("../../docs/rules/PKG104.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Project(|project| project.declarations(&DUPLICATE)),
+};
+
+pub const CYCLE: Rule = Rule {
+    code: "PKG105",
+    name: "cyclic-group-include",
+    explanation: include_str!("../../docs/rules/PKG105.md"),
+    default: false,
+    fix: Fix::None,
+    check: Check::Project(|project| project.cycles()),
 };
 
 pub(super) const PATH: &str = "pyproject.toml";
@@ -68,19 +98,19 @@ pub(super) fn distribution(requirement: &str) -> &str {
 
 pub struct Project<'a> {
     pub(super) doc: Document<&'a str>,
-    names: BTreeMap<String, Option<Key>>,
+    names: BTreeMap<String, Vec<Key>>,
 }
 
 impl<'a> Project<'a> {
     pub fn parse(source: &'a str) -> Result<Self, toml_edit::TomlError> {
         let doc = Document::parse(source)?;
-        let mut names = BTreeMap::new();
+        let mut names: BTreeMap<_, Vec<_>> = BTreeMap::new();
         if let Some(groups) = doc.get("dependency-groups").and_then(Item::as_table_like) {
             for (name, _) in groups.iter() {
                 names
                     .entry(canonical(name))
-                    .and_modify(|v| *v = None)
-                    .or_insert_with(|| groups.key(name).cloned());
+                    .or_default()
+                    .extend(groups.key(name).cloned());
             }
         }
         Ok(Self { doc, names })
@@ -95,11 +125,15 @@ impl<'a> Project<'a> {
         self.names.contains_key(&canonical(name))
     }
 
+    fn key(&self, name: &str) -> Option<&Key> {
+        let [key] = self.names.get(&canonical(name))?.as_slice() else {
+            return None;
+        };
+        Some(key)
+    }
+
     pub(super) fn group(&self, name: &str) -> Option<&toml_edit::Array> {
-        let key = self.names.get(&canonical(name))?.as_ref()?;
-        self.doc
-            .get("dependency-groups")?
-            .get(key.get())?
+        self.get(&["dependency-groups", self.key(name)?.get()])?
             .as_array()
     }
 
@@ -108,21 +142,108 @@ impl<'a> Project<'a> {
         Some(Span::new(PATH, self.doc.raw(), key.span()?))
     }
 
+    fn declarations(&self, rule: &Rule) -> Vec<Finding> {
+        let mut findings = Vec::new();
+        let span = |key: &Key| key.span().map(|r| Span::new(PATH, self.doc.raw(), r));
+        for keys in self.names.values() {
+            for (i, key) in keys.iter().enumerate() {
+                let name = key.get();
+                let (message, help, related) = if rule.code == INVALID.code && !valid_name(name) {
+                    (
+                        format!("Invalid dependency group name {name:?}"),
+                        "Use ASCII letters, digits and internal hyphens, underscores or periods",
+                        None,
+                    )
+                } else if rule.code == DUPLICATE.code && i > 0 && valid_name(name) {
+                    (
+                        format!(
+                            "`{name}` and `{}` name the same dependency group",
+                            keys[0].get()
+                        ),
+                        "Combine the groups or give one a distinct name and update its references",
+                        span(&keys[0]),
+                    )
+                } else {
+                    continue;
+                };
+                let Some(primary) = span(key) else { continue };
+                findings.push(Finding {
+                    code: rule.code,
+                    severity: Default::default(),
+                    primary,
+                    related,
+                    message,
+                    help: help.into(),
+                    replacement: None,
+                });
+            }
+        }
+        findings
+    }
+
+    fn includes(&self, name: &str) -> impl Iterator<Item = &Value> {
+        self.get(&["dependency-groups", name])
+            .and_then(Item::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry.as_inline_table()?.get("include-group"))
+    }
+
+    fn cycles(&self) -> Vec<Finding> {
+        let mut findings = Vec::new();
+        let mut seen = BTreeSet::new();
+        let mut active = BTreeSet::new();
+        for keys in self.names.values() {
+            let [root] = keys.as_slice() else { continue };
+            if !valid_name(root.get()) || !seen.insert(root.get()) {
+                continue;
+            }
+            active.insert(root.get());
+            // Only a reference back into the current path closes a cycle.
+            let mut stack = vec![(root.get(), self.includes(root.get()))];
+            while let Some((group, links)) = stack.last_mut() {
+                let Some(link) = links.next() else {
+                    active.remove(*group);
+                    stack.pop();
+                    continue;
+                };
+                let Some(key) = link.as_str().and_then(|name| self.key(name)) else {
+                    continue;
+                };
+                let name = key.get();
+                if !valid_name(name) {
+                    continue;
+                }
+                if seen.insert(name) {
+                    active.insert(name);
+                    stack.push((name, self.includes(name)));
+                } else if active.contains(name)
+                    && let Some(range) = link.span()
+                {
+                    let source = self.doc.raw();
+                    findings.push(Finding {
+                        code: CYCLE.code,
+                        severity: Default::default(),
+                        primary: Span::new(PATH, source, range),
+                        related: key.span().map(|r| Span::new(PATH, source, r)),
+                        message: format!(
+                            "Including `{name}` from `{group}` creates a dependency group cycle"
+                        ),
+                        help: "Break the cycle by removing or redirecting one include-group entry"
+                            .into(),
+                        replacement: None,
+                    });
+                }
+            }
+        }
+        findings
+    }
+
     fn check(&self, rule: &Rule) -> Vec<Finding> {
         let mut findings = Vec::new();
-        if let Some(groups) = self
-            .doc
-            .get("dependency-groups")
-            .and_then(Item::as_table_like)
-        {
-            for (_, group) in groups.iter() {
-                for entry in group.as_array().into_iter().flatten() {
-                    if let Some(value) =
-                        entry.as_inline_table().and_then(|t| t.get("include-group"))
-                    {
-                        self.reference(value, "include-group", rule, &mut findings);
-                    }
-                }
+        for key in self.names.values().flatten() {
+            for value in self.includes(key.get()) {
+                self.reference(value, "include-group", rule, &mut findings);
             }
         }
         let Some(tool) = self.doc.get("tool") else {
@@ -221,7 +342,7 @@ impl<'a> Project<'a> {
         name: &str,
         primary: impl FnOnce() -> Span,
     ) -> Option<Finding> {
-        let key = self.names.get(&canonical(name))?.as_ref()?;
+        let key = self.key(name)?;
         if key.get() == name {
             return None;
         }

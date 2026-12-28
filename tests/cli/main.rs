@@ -636,6 +636,30 @@ test-groups = []
 }
 
 #[test]
+fn group_cycles_resolve_aliases_but_allow_repeated_includes_and_diamonds() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = r#"[dependency-groups]
+a-base = [{include-group = "b"}, {include-group = "c"}]
+b = [{include-group = "d"}, {include-group = "d"}]
+c = [{include-group = "d"}]
+d = [{include-group = "A__Base"}]
+e = [{include-group = "e"}]
+"bad name" = []
+"#;
+    fs::write(dir.path().join("pyproject.toml"), source).unwrap();
+    let result = check(dir.path(), &["--select", "PKG103,PKG105", "--json"], 1);
+    let report: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let diagnostics = report["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 3);
+    assert_eq!(diagnostics[0]["primary"]["line"], 5);
+    assert_eq!(diagnostics[0]["related"]["line"], 2);
+    assert_eq!(diagnostics[1]["primary"]["line"], 6);
+    assert_eq!(diagnostics[1]["related"]["line"], 6);
+    assert_eq!(diagnostics[2]["code"], "PKG103");
+    assert_eq!(diagnostics[2]["primary"]["line"], 7);
+}
+
+#[test]
 fn package_groups_require_a_unique_plain_reference() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pyproject.toml");
@@ -655,7 +679,12 @@ test-groups = ["unrelated"]
     fs::write(&path, source).unwrap();
     let result = check(dir.path(), &["--select", "PKG", "--fix", "--json"], 1);
     let report: serde_json::Value = serde_json::from_str(&result).unwrap();
-    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+    let diagnostics = report["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 2);
+    assert_eq!(diagnostics[0]["code"], "PKG104");
+    assert_eq!(diagnostics[0]["primary"]["line"], 4);
+    assert_eq!(diagnostics[0]["related"]["line"], 3);
+    assert_eq!(diagnostics[1]["code"], "PKG101");
     assert!(result.contains("unlisted"));
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     fs::write(
