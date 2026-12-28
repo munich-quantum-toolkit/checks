@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule, nodes};
-use crate::diagnostic::{Finding, Severity, Span};
+use crate::diagnostic::{Finding, Severity};
 use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;
@@ -53,7 +53,9 @@ pub const CONST: Rule = Rule {
         },
         run: |file| {
             nodes(&file.tree)
-                .filter(|n| n.kind() == "type_qualifier" && &file.source[n.byte_range()] == "const")
+                .filter(|n| {
+                    n.kind() == "type_qualifier" && &file.source.text[n.byte_range()] == "const"
+                })
                 .filter_map(|qualifier| qualifier_finding(file, qualifier))
                 .collect()
         },
@@ -78,7 +80,9 @@ pub const MODULE: Rule = Rule {
         },
         run: |file| {
             nodes(&file.tree)
-                .filter(|n| n.kind() == "identifier" && &file.source[n.byte_range()] == "module")
+                .filter(|n| {
+                    n.kind() == "identifier" && &file.source.text[n.byte_range()] == "module"
+                })
                 .filter_map(|name| module_finding(file, name))
                 .collect()
         },
@@ -86,7 +90,7 @@ pub const MODULE: Rule = Rule {
 };
 
 fn imported(file: &CppFile, mut node: Node, name: &str) -> bool {
-    let text = |n: Node| &file.source[n.byte_range()];
+    let text = |n: Node| &file.source.text[n.byte_range()];
     let imports = |n: Node| {
         if n.kind() != "using_declaration" {
             return false;
@@ -155,10 +159,10 @@ fn handle<'a>(file: &CppFile<'a>, decl: Node) -> Option<&'a str> {
     let mut ty = decl.child_by_field_name("type")?;
     let qualified = ty.kind() == "qualified_identifier";
     if qualified {
-        if file.source[ty.byte_range()].starts_with("::") {
+        if file.source.text[ty.byte_range()].starts_with("::") {
             ty = ty.child_by_field_name("name")?;
         }
-        if &file.source[ty.child_by_field_name("scope")?.byte_range()] != "mlir" {
+        if &file.source.text[ty.child_by_field_name("scope")?.byte_range()] != "mlir" {
             return None;
         }
         ty = ty.child_by_field_name("name")?;
@@ -166,7 +170,7 @@ fn handle<'a>(file: &CppFile<'a>, decl: Node) -> Option<&'a str> {
     if ty.kind() == "template_type" {
         ty = ty.child_by_field_name("name")?;
     }
-    let name = &file.source[ty.byte_range()];
+    let name = &file.source.text[ty.byte_range()];
     (HANDLES.contains(&name) && (qualified || imported(file, decl, name))).then_some(name)
 }
 
@@ -195,10 +199,10 @@ fn qualifier_finding(file: &CppFile, qualifier: Node) -> Option<Finding> {
         && let Some(init) = decl.child_by_field_name("declarator")
         && init.kind() == "init_declarator"
         && init.child_by_field_name("declarator")?.kind() == "identifier"
-        && file.source[span.end..].starts_with([' ', '\t'])
+        && file.source.text[span.end..].starts_with([' ', '\t'])
     {
-        span.end = file.source.len()
-            - file.source[span.end..]
+        span.end = file.source.text.len()
+            - file.source.text[span.end..]
                 .trim_start_matches([' ', '\t'])
                 .len();
         replacement = Some(String::new());
@@ -206,7 +210,7 @@ fn qualifier_finding(file: &CppFile, qualifier: Node) -> Option<Finding> {
     Some(Finding {
         code: CONST.code,
         severity: Default::default(),
-        primary: Span::new(file.path, file.source, span),
+        primary: file.source.span(span),
         related: None,
         message: format!("Explicit `mlir::{ty}` handle is const-qualified"),
         help: "Use an unqualified handle. Review pointer and reference semantics".into(),
@@ -235,7 +239,7 @@ fn module_finding(file: &CppFile, name: Node) -> Option<Finding> {
     Some(Finding {
         code: MODULE.code,
         severity: Severity::Warning,
-        primary: Span::new(file.path, file.source, name.byte_range()),
+        primary: file.source.span(name.byte_range()),
         related: None,
         message: "An MLIR ModuleOp handle is named `module`".into(),
         help: "Rename the handle and its uses to `moduleOp`".into(),

@@ -103,7 +103,7 @@ pub const VERIFY: Rule = Rule {
 };
 
 fn redundant(file: &CppFile, statement: Node) -> Option<Finding> {
-    let source = file.source;
+    let source = file.source.text;
     let text = |node: Node| &source[node.byte_range()];
     if !text(statement).contains("verify") || statement.parent()?.kind() != "compound_statement" {
         return None;
@@ -175,8 +175,8 @@ fn redundant(file: &CppFile, statement: Node) -> Option<Finding> {
     Some(Finding {
         code: VERIFY.code,
         severity: Default::default(),
-        primary: Span::new(file.path, source, line..end),
-        related: Some(Span::new(file.path, source, function.byte_range())),
+        primary: file.source.span(line..end),
+        related: Some(file.source.span(function.byte_range())),
         message: format!("Default MLIR parsing already verified `{name}`"),
         help: "Keep the parse assertion and remove the immediate repeat verification".into(),
         replacement: Some(String::new()),

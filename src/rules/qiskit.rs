@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::Finding;
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -70,7 +70,7 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
         )).unwrap()
     });
     let mut groups = BTreeMap::<_, Vec<_>>::new();
-    for row in ROW.captures_iter(file.source) {
+    for row in ROW.captures_iter(file.source.text) {
         let name = row.get(1).unwrap();
         if file
             .tree
@@ -89,8 +89,8 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
     let mut emit = |primary, related, message, help: &str, replacement| {
         findings.push(Finding {
             code: rule.code,
-            primary: Span::new(file.path, file.source, primary),
-            related: Some(Span::new(file.path, file.source, related)),
+            primary: file.source.span(primary),
+            related: Some(file.source.span(related)),
             message,
             help: help.into(),
             severity: Default::default(),

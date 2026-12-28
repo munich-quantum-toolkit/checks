@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Rule};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Finding, Source};
 use anyhow::{Context, Result};
 use regex::Regex;
 use std::{ops::Range, path::Path, sync::LazyLock};
@@ -107,6 +107,7 @@ pub const BLOCK: Rule = Rule {
         applies: |_, source| source.contains("/**"),
         run: |file| {
             file.source
+                .text
                 .match_indices("/**")
                 .filter_map(|(start, _)| doc_block(file, start))
                 .collect()
@@ -115,7 +116,7 @@ pub const BLOCK: Rule = Rule {
 };
 
 fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
-    let source = file.source;
+    let source = file.source.text;
     let node = file
         .tree
         .root_node()
@@ -156,7 +157,7 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
     Some(Finding {
         code: BLOCK.code,
         severity: Default::default(),
-        primary: Span::new(file.path, source, node.byte_range()),
+        primary: file.source.span(node.byte_range()),
         related: None,
         message: "Documentation uses a block comment".into(),
         help: "Use /// for standalone documentation and review the rendered summary".into(),
@@ -212,8 +213,7 @@ fn doc_lines(body: &str, indent: &str) -> Option<String> {
 }
 
 pub struct CppFile<'a> {
-    pub(super) path: &'a str,
-    pub(super) source: &'a str,
+    pub(super) source: Source<'a>,
     pub(super) tree: tree_sitter::Tree,
     comments: Suppressions,
 }
@@ -274,8 +274,7 @@ impl<'a> CppFile<'a> {
             }
         }
         Ok(Self {
-            path,
-            source,
+            source: Source::new(path, source),
             tree,
             comments,
         })
@@ -294,7 +293,7 @@ impl<'a> CppFile<'a> {
             .map(|bytes| Finding {
                 code,
                 severity: Default::default(),
-                primary: Span::new(self.path, self.source, bytes.clone()),
+                primary: self.source.span(bytes.clone()),
                 related: None,
                 message: message.into(),
                 help: help.into(),

@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Project, Rule};
-use crate::diagnostic::{Finding, Severity, Span};
+use crate::diagnostic::{Finding, Severity, Source, Span};
 use pulldown_cmark::{Event, LinkType, Parser, Tag};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -63,6 +63,7 @@ fn check(path: &str, source: &str) -> Vec<Finding> {
     if !source.contains("arxiv.org/") {
         return Vec::new();
     }
+    let file = Source::new(path, source);
     let mut findings = Vec::new();
     for (event, range) in Parser::new(source).into_offset_iter() {
         let Event::Start(Tag::Link {
@@ -92,7 +93,7 @@ fn check(path: &str, source: &str) -> Vec<Finding> {
             code: RULE.code,
             severity: Default::default(),
             help: "Review the destination and preserve intentional download links".into(),
-            primary: Span::new(path, source, end - dest_url.len()..end),
+            primary: file.span(end - dest_url.len()..end),
             related: None,
             message: "Use the arXiv abstract for this citation".into(),
             replacement: Some(format!("https://arxiv.org/abs/{}", &id[1])),

@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Rule};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Finding, Source};
 use pulldown_cmark::{BrokenLink, CowStr, Event, LinkType, OffsetIter, Options, Parser, Tag};
 use regex::Regex;
 use std::ops::Range;
@@ -25,8 +25,7 @@ use std::sync::LazyLock;
 type Resolver<'a> = fn(BrokenLink<'a>) -> Option<(CowStr<'a>, CowStr<'a>)>;
 
 pub struct Release<'a> {
-    path: &'a str,
-    source: &'a str,
+    source: Source<'a>,
     parser: OffsetIter<'a, Resolver<'a>>,
     missing: Vec<Range<usize>>,
 }
@@ -57,8 +56,7 @@ impl<'a> Release<'a> {
             })
             .collect();
         Self {
-            path,
-            source,
+            source: Source::new(path, source),
             parser,
             missing,
         }
@@ -85,7 +83,7 @@ static PR: LazyLock<Regex> = LazyLock::new(|| {
 fn targets(file: &Release) -> Vec<Finding> {
     let mut findings = Vec::new();
     for (_, def) in file.parser.reference_definitions().iter() {
-        let Some(parts) = PR.captures(&file.source[def.span.clone()]) else {
+        let Some(parts) = PR.captures(&file.source.text[def.span.clone()]) else {
             continue;
         };
         if parts["label"] == parts["number"] {
@@ -96,7 +94,7 @@ fn targets(file: &Release) -> Vec<Finding> {
         findings.push(Finding {
             code: TARGET.code,
             severity: Default::default(),
-            primary: Span::new(file.path, file.source, start..start + number.len()),
+            primary: file.source.span(start..start + number.len()),
             related: None,
             message: format!(
                 "Reference [#{}] links to PR #{} in {}",
@@ -181,7 +179,7 @@ fn sorted_section<'a, K: Ord>(
     key: impl Fn(&'a str) -> Option<(&'a str, K)>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let source = file.source;
+    let source = file.source.text;
     let defs = file.parser.reference_definitions();
     'section: for marker in header.find_iter(source) {
         let start = marker.end();
@@ -237,7 +235,7 @@ fn sorted_section<'a, K: Ord>(
         findings.push(Finding {
             code: rule.code,
             severity: Default::default(),
-            primary: Span::new(file.path, file.source, start..start + replacement.len()),
+            primary: file.source.span(start..start + replacement.len()),
             related: None,
             message: message.into(),
             help: "Keep release entries and their visible credits in their original order".into(),
@@ -276,15 +274,15 @@ pub const MISSING_PR: Rule = Rule {
             LazyLock::new(|| Regex::new(r"^\[#[1-9][0-9]*\]$").unwrap());
         file.missing
             .iter()
-            .filter(|span| LABEL.is_match(&file.source[(*span).clone()]))
+            .filter(|span| LABEL.is_match(&file.source.text[(*span).clone()]))
             .map(|span| Finding {
                 code: MISSING_PR.code,
                 severity: Default::default(),
-                primary: Span::new(file.path, file.source, span.clone()),
+                primary: file.source.span(span.clone()),
                 related: None,
                 message: format!(
                     "Missing PR link definition for {}",
-                    &file.source[span.clone()]
+                    &file.source.text[span.clone()]
                 ),
                 help: "Check the number and add the matching PR definition to the release links"
                     .into(),
@@ -311,17 +309,14 @@ pub const MISSING_USER: Rule = Rule {
 fn credit(file: &Release, span: Range<usize>) -> Option<Finding> {
     static LABEL: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^\[(?:\*\*)?@([A-Za-z0-9-]+)(?:\*\*)?\]$").unwrap());
-    let label = &file.source[span.clone()];
+    let label = &file.source.text[span.clone()];
     let login = LABEL.captures(label)?.get(1)?.as_str();
     let defs = file.parser.reference_definitions();
     let variants = [format!("**@{login}**"), format!("@{login}")];
     let mut candidates = variants.into_iter().filter_map(|variant| {
         let span = defs.get(&variant)?.span.clone();
-        profile(&file.source[span.clone()])?;
-        Some((
-            format!("[{variant}]"),
-            Span::new(file.path, file.source, span),
-        ))
+        profile(&file.source.text[span.clone()])?;
+        Some((format!("[{variant}]"), file.source.span(span)))
     });
     let (replacement, related) = candidates
         .next()
@@ -330,7 +325,7 @@ fn credit(file: &Release, span: Range<usize>) -> Option<Finding> {
     Some(Finding {
         code: MISSING_USER.code,
         severity: Default::default(),
-        primary: Span::new(file.path, file.source, span),
+        primary: file.source.span(span),
         related,
         message: format!("Unresolved contributor reference {label}"),
         help: "Check the login and match its contributor link definition".into(),
@@ -349,7 +344,7 @@ pub const PR_PATH: Rule = Rule {
             .reference_definitions()
             .iter()
             .filter_map(|(_, def)| {
-                let parts = PR.captures(&file.source[def.span.clone()])?;
+                let parts = PR.captures(&file.source.text[def.span.clone()])?;
                 let missing = parts["project"].ends_with('/');
                 if !missing && &parts["path"] == "pull" {
                     return None;
@@ -359,7 +354,7 @@ pub const PR_PATH: Rule = Rule {
                 Some(Finding {
                     code: PR_PATH.code,
                     severity: Default::default(),
-                    primary: Span::new(file.path, file.source, start..start + segment.len()),
+                    primary: file.source.span(start..start + segment.len()),
                     related: None,
                     message: if missing {
                         "GitHub PR link is missing the repository name"
