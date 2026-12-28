@@ -144,3 +144,65 @@ other.stubs(session, modules="mqt.demo")
         source.replace(r#""π._demo""#, r#"["π._demo"]"#)
     );
 }
+
+#[test]
+fn detects_conflicting_imports_in_the_same_generator_invocation() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = r#"mqt.nox.stubs(session, modules=("π._native",
+    "other._native", dynamic, f"test.{name}"))
+mqt.nox.stubs(session, modules=["other._native"], output_dir="other")
+"#;
+    fs::write(dir.path().join("noxfile.py"), source).unwrap();
+    let report = check(dir.path(), &["--select", "BIND103", "--json"], 1);
+    let parsed: serde_json::Value = serde_json::from_str(&report).unwrap();
+    let found = parsed["diagnostics"].as_array().unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["primary"]["line"], 2);
+    assert_eq!(found[0]["related"]["line"], 1);
+}
+
+#[test]
+fn checks_default_stub_names_from_each_input_without_reading_stubs() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let package = root.join("python/mqt/demo");
+    fs::create_dir_all(package.join("tree")).unwrap();
+    fs::write(package.join("_native.pyi"), [0xff]).unwrap();
+    fs::write(package.join("tree/__init__.pyi"), "").unwrap();
+    fs::write(root.join("pyproject.toml"), "[project]\nname = 'mqt--demo'").unwrap();
+    let source = r#"mqt.nox.stubs(session, modules=["mqt.demo.tree", "mqt.demo._native"],
+    stubgen_args=["--pattern-file", "bindings/patterns.txt"])
+mqt.nox.stubs(session, modules=["skip.custom"], output_dir="generated")
+mqt.nox.stubs(session, modules=["skip.alt"], stubgen_args=["-Ogenerated"])
+mqt.nox.stubs(session, modules=["skip.dynamic"], **kwargs)
+mqt.nox.stubs(session, modules=["skip.args"], stubgen_args=options)
+"#;
+    fs::write(root.join("noxfile.py"), source).unwrap();
+    check(root, &["--select", "BIND104", "--strict"], 0);
+    fs::rename(package.join("_native.pyi"), package.join("_old.pyi")).unwrap();
+    for path in [
+        ".",
+        "noxfile.py",
+        "pyproject.toml",
+        "python",
+        "python/mqt/demo/_old.pyi",
+    ] {
+        let out = check(root, &["--select", "BIND104", "--json", path], 0);
+        let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let found = parsed["diagnostics"].as_array().unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(
+            found[0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("mqt.demo._native")
+        );
+        assert_eq!(parsed["inputs"].as_array().unwrap().len(), 4);
+    }
+    fs::write(
+        root.join("mqt-checks.toml"),
+        "[per-file-ignores]\n'noxfile.py'=['BIND104']",
+    )
+    .unwrap();
+    assert!(check(root, &["--select", "BIND104", "--show-plan"], 0).contains("\"inputs\": []"));
+}

@@ -12,6 +12,12 @@ a release and select individual rule codes to control adoption.
 
 ### New rules
 
+- **[BIND103]** · `stub-output-collision` · Diagnostic only\
+  Detect extensions that would write stubs under the same name in one generation
+  step. ([**@burgholzer**])
+- **[BIND104]** · `missing-extension-stub` · Diagnostic only\
+  Warn about missing flat or recursive stubs in the default MQT Nox output
+  directory. ([**@burgholzer**])
 - **[CI106]** · `invalid-change-filters` · Safe fix\
   Validate change detection inputs and correct capitalization of built-in filter
   names. ([#29]) ([**@burgholzer**])
@@ -185,6 +191,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [Common Changelog]: https://common-changelog.org
 [BIND101]: docs/rules/BIND101.md
 [BIND102]: docs/rules/BIND102.md
+[BIND103]: docs/rules/BIND103.md
+[BIND104]: docs/rules/BIND104.md
 [CI101]: docs/rules/CI101.md
 [CI102]: docs/rules/CI102.md
 [CI103]: docs/rules/CI103.md

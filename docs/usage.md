@@ -28,6 +28,11 @@ includes nanobind. [BIND102](rules/BIND102.md) checks the module list. The
 dependency migration can update `pyproject.toml` when you pass `noxfile.py`.
 Review the diff and run `uv lock` after applying it.
 
+[BIND103](rules/BIND103.md) catches extensions competing for one output name.
+[BIND104](rules/BIND104.md) checks for generated stubs under `python/`. Passing
+a `.pyi` file there rechecks the layout. Only filenames are needed for this
+check.
+
 ### CI · MQT Workflows
 
 [CI101](rules/CI101.md) checks that the MQT Python lint workflow can select a

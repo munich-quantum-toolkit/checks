@@ -79,9 +79,12 @@ fn discover(path: &Path, parents: bool, mut visit: impl FnMut(&Path) -> Result<(
     Ok(())
 }
 
-fn discover_rst(path: &Path, files: &mut BTreeSet<String>) -> Result<()> {
+fn collect_paths(path: &Path, extension: &str, files: &mut BTreeSet<String>) -> Result<()> {
+    if !path.is_dir() || path.is_symlink() {
+        return Ok(());
+    }
     discover(path, true, |file| {
-        if file.extension().is_some_and(|s| s == "rst") {
+        if file.extension().is_some_and(|s| s == extension) {
             files.insert(relative(file)?);
         }
         Ok(())
@@ -115,6 +118,8 @@ fn first_config(configs: &[&'static str]) -> Result<Option<&'static str>> {
 pub struct Plan {
     // Supporting inputs have no primary checks of their own.
     tasks: BTreeMap<String, Vec<&'static Rule>>,
+    // The stub layout needs paths only, including for the in-memory recheck.
+    stubs: BTreeSet<String>,
 }
 
 impl Plan {
@@ -170,11 +175,8 @@ impl Plan {
                 if wants_docs || wants_cpp {
                     discover(path, false, &mut add_source)?;
                 }
-                if wants_rst
-                    && !path.is_symlink()
-                    && matches!(name.split('/').next(), Some("docs" | "doc"))
-                {
-                    discover_rst(path, &mut rst)?;
+                if wants_rst && matches!(name.split('/').next(), Some("docs" | "doc")) {
+                    collect_paths(path, "rst", &mut rst)?;
                 }
             } else {
                 add_source(path)?;
@@ -184,9 +186,7 @@ impl Plan {
         let project = root || requested.contains("pyproject.toml");
         if wants_rst && project {
             for dir in [Path::new("docs"), Path::new("doc")] {
-                if dir.is_dir() && !dir.is_symlink() {
-                    discover_rst(dir, &mut rst)?;
-                }
+                collect_paths(dir, "rst", &mut rst)?;
             }
         }
         let all_workflows = root || requested.contains(".github") || requested.contains(WORKFLOWS);
@@ -209,6 +209,7 @@ impl Plan {
                 }
             }
         }
+        let mut stubs = BTreeSet::new();
         for &rule in &settings.rules {
             let paths = match rule.check {
                 Check::Workflow { configs, .. } if scan_all(configs) => &discovered,
@@ -251,16 +252,28 @@ impl Plan {
                     }
                     continue;
                 }
-                Check::NoxProject(_) => {
-                    let path = "pyproject.toml";
-                    if (project || requested.contains("noxfile.py"))
-                        && settings.allows(rule, path)
+                Check::NoxProject(_) | Check::StubLayout(_) => {
+                    let layout = matches!(rule.check, Check::StubLayout(_));
+                    let stub_input = || {
+                        requested.iter().any(|name| {
+                            (name == "python" || name.starts_with("python/"))
+                                && (name.ends_with(".pyi") || Path::new(name).is_dir())
+                        })
+                    };
+                    if (project || requested.contains("noxfile.py") || (layout && stub_input()))
+                        && settings.allows(rule, "pyproject.toml")
                         && settings.allows(rule, "noxfile.py")
-                        && Path::new(path).try_exists()?
+                        && Path::new("pyproject.toml").try_exists()?
                         && Path::new("noxfile.py").try_exists()?
                     {
-                        tasks.entry("noxfile.py".into()).or_default();
-                        tasks.entry(path.into()).or_default().push(rule);
+                        let (primary, related) = if layout {
+                            collect_paths(Path::new("python"), "pyi", &mut stubs)?;
+                            ("noxfile.py", "pyproject.toml")
+                        } else {
+                            ("pyproject.toml", "noxfile.py")
+                        };
+                        tasks.entry(related.into()).or_default();
+                        tasks.entry(primary.into()).or_default().push(rule);
                     }
                     continue;
                 }
@@ -305,15 +318,17 @@ impl Plan {
                 tasks.entry(config.into()).or_default();
             }
         }
-        Ok(Self { tasks })
+        Ok(Self { tasks, stubs })
     }
 
     pub fn report(&self, settings: &Settings) -> Report {
+        let mut inputs: Vec<_> = self.tasks.keys().chain(&self.stubs).cloned().collect();
+        inputs.sort_unstable();
         Report {
             schema_version: 1,
             version: env!("MQT_CHECKS_VERSION"),
             selected: settings.rules.iter().map(|r| r.code).collect(),
-            inputs: self.tasks.keys().cloned().collect(),
+            inputs,
             diagnostics: vec![],
             skipped: vec![],
             changed: vec![],
@@ -354,6 +369,7 @@ impl Plan {
                         | Check::RstPolicy(_)
                         | Check::Nox(_)
                         | Check::NoxProject(_)
+                        | Check::StubLayout(_)
                         | Check::Review { .. }
                 )
             })
@@ -404,6 +420,11 @@ impl Plan {
                     }
                     Check::Review { run, .. } => run(project.as_ref().unwrap(), &inputs)?,
                     Check::Project(check) => check(project.as_ref().unwrap()),
+                    Check::StubLayout(check) => check(
+                        inputs.nox()?.unwrap(),
+                        project.as_ref().unwrap(),
+                        &self.stubs,
+                    ),
                     Check::NoxProject(check) => {
                         check(project.as_ref().unwrap(), inputs.nox()?.unwrap())
                     }

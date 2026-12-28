@@ -5,6 +5,7 @@
   files: |
     (?x)
     \.(?:md|c|h|cc|hh|cpp|hpp|cxx|hxx|cu|cuh|inc)$
+    | ^python/.*\.pyi$
     | ^docs?/.*\.rst$
     | ^(?:
         cmake/ExternalDependencies\.cmake

@@ -119,6 +119,17 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         run("git", "add", "--", ".renovaterc.json5")
         run(runner, "run", "mqt-checks", "--files", "package.json")
 
+        (root / "pyproject.toml").write_text(
+            '[project]\nname = "mqt-demo"\n[tool.mqt-checks.severity]\nBIND104 = "error"\n', encoding="utf-8"
+        )
+        (root / "noxfile.py").write_text('mqt.nox.stubs(session, modules=["mqt.demo._ext"])\n', encoding="utf-8")
+        stub = "python/mqt/demo/_renamed.pyi"
+        (root / stub).parent.mkdir(parents=True)
+        (root / stub).touch()
+        run("git", "add", "--", "noxfile.py", "pyproject.toml", stub)
+        output = run(runner, "run", "mqt-checks", "--files", stub, status=1)
+        assert "BIND104" in output, output
+
         # The consumer has only mqt-checks, while the workflow also requests ty.
         workflow = Path(".github/workflows/ci.yml")
         (root / workflow.parent).mkdir(parents=True)

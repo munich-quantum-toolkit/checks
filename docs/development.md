@@ -51,9 +51,9 @@ report and a patch for each project in `target/impact`. Add
 `--baseline /path/to/previous/mqt-checks` to compare diagnostics and proposed
 edits with another executable. The pinned inputs cover Markdown,
 reStructuredText pages under `docs/` and `doc/`, root Nox and TOML files, GitHub
-workflows, hook and Renovate configurations, C and C++ sources and
-`cmake/ExternalDependencies.cmake`. When adding an input type, extend the sparse
-checkout and fetch into a fresh directory.
+workflows, hook and Renovate configurations, Python stubs under `python/`, C and
+C++ sources and `cmake/ExternalDependencies.cmake`. When adding an input type,
+extend the sparse checkout and fetch into a fresh directory.
 
 Pull requests that trigger the native matrix include an `impact` artifact. Open
 `changes.txt` to compare the candidate against the PR base.

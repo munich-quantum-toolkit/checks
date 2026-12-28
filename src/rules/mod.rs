@@ -41,6 +41,8 @@ use serde::Serialize;
 pub const RULES: &[Rule] = &[
     bind::DEPENDENCY,
     bind::MODULES,
+    bind::COLLISION,
+    bind::COVERAGE,
     ci::TY_HOOK,
     ci::VERSION,
     ci::STUBS,
@@ -151,6 +153,7 @@ pub enum Check {
     Markdown(fn(&str, &str) -> Vec<Finding>),
     RstPolicy(fn(&Project, &str) -> Vec<Finding>),
     Project(fn(&Project) -> Vec<Finding>),
+    StubLayout(fn(&NoxFile, &Project, &std::collections::BTreeSet<String>) -> Vec<Finding>),
     NoxProject(fn(&Project, &NoxFile) -> Vec<Finding>),
     Nox(fn(&NoxFile, &Project, &mut Vec<String>) -> Vec<Finding>),
     Script(fn(&NoxFile) -> Result<Vec<Finding>>),
