@@ -14,7 +14,7 @@ a release and select individual rule codes to control adoption.
 
 - **[BIND106]** · `stubgen-output-option` · Opt-in migration\
   Move a stub generator directory override to `mqt.nox.stubs` and flag
-  incompatible single-file output. ([**@burgholzer**])
+  incompatible single-file output. ([#54]) ([**@burgholzer**])
 - **[NOX106]** · `string-session-argument` · Opt-in migration\
   Wrap a single MQT Nox argument to prevent character-by-character expansion.
   ([#53]) ([**@burgholzer**])
@@ -260,6 +260,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#54]: https://github.com/munich-quantum-toolkit/checks/pull/54
 [#53]: https://github.com/munich-quantum-toolkit/checks/pull/53
 [#52]: https://github.com/munich-quantum-toolkit/checks/pull/52
 [#51]: https://github.com/munich-quantum-toolkit/checks/pull/51
