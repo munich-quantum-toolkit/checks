@@ -200,6 +200,11 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
             output = run(runner, "run", "mqt-checks", "--files", path, status=1)
             assert code in output, output
 
+        (root / "uv.toml").write_text('required-version = ">=0.13.4"\n', encoding="utf-8")
+        run("git", "add", "--", "uv.toml")
+        output = run(runner, "run", "mqt-checks", "--files", "uv.toml")
+        assert "Passed" in output, output
+
         # The consumer has only mqt-checks, while the workflow also requests ty.
         workflow = Path(".github/workflows/ci.yml")
         (root / workflow.parent).mkdir(parents=True)

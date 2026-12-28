@@ -70,6 +70,7 @@ def fetch(root: Path, repo: str, revision: str) -> None:
         "/.ruff.toml",
         "/ruff.toml",
         "/ty.toml",
+        "/uv.toml",
         "/.github/workflows/*.yml",
         "/.github/workflows/*.yaml",
         "/.pre-commit-config.yaml",
