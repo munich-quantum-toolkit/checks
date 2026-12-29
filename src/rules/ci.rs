@@ -297,7 +297,6 @@ fn shell(workflow: &Workflow, file: &Source, inputs: &Analysis) -> Result<Vec<Vi
     {
         return Ok(vec![]);
     }
-    let project = inputs.project()?;
     let mut findings = Vec::new();
     for job in workflow.jobs.values().filter(|j| !redirected(&j.defaults)) {
         for step in &job.steps {
@@ -310,14 +309,13 @@ fn shell(workflow: &Workflow, file: &Source, inputs: &Analysis) -> Result<Vec<Vi
                 continue;
             };
             let decoded = run.value.trim();
-            let mut visit = |line| findings.extend(selectors::shell(file, line, project));
             // YAML folds some newlines into spaces. Keep byte positions in the original scalar.
             if !decoded.contains('\n')
                 && script
                     .split_ascii_whitespace()
                     .eq(decoded.split_ascii_whitespace())
             {
-                visit(script);
+                findings.extend(selectors::shell(file, script, inputs)?);
             } else if script
                 .lines()
                 .map(str::trim)
@@ -333,7 +331,7 @@ fn shell(workflow: &Workflow, file: &Source, inputs: &Analysis) -> Result<Vec<Vi
                     {
                         break;
                     }
-                    visit(line);
+                    findings.extend(selectors::shell(file, line, inputs)?);
                 }
             }
         }

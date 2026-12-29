@@ -34,14 +34,14 @@ pub const RULE: Rule = rule!(
     "NOX101",
     "missing-dependency-group",
     Fix::None,
-    Check::Nox(|file, project, skipped| check(file, project, skipped, &RULE)),
+    Check::Nox(|file, inputs, skipped| Ok(check(file, inputs.project()?, skipped, &RULE))),
 );
 
 pub const SPELLING: Rule = rule!(
     "NOX103",
     "nox-group-spelling",
     Fix::Safe,
-    Check::Nox(|file, project, skipped| check(file, project, skipped, &SPELLING)),
+    Check::Nox(|file, inputs, skipped| Ok(check(file, inputs.project()?, skipped, &SPELLING))),
 );
 
 pub const SEQUENCE: Rule = rule!(

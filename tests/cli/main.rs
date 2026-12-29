@@ -117,6 +117,59 @@ fn parse_json(output: &str) -> serde_json::Value {
 }
 
 #[test]
+fn only_root_dependency_requests_need_project_metadata() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    fs::write(root.join("pyproject.toml"), "[").unwrap();
+
+    let workflow = "jobs:\n  a:\n    steps:\n      - run: uv sync --group test";
+    let hook = |arg| {
+        format!(
+            "[[repos]]\nrepo='https://github.com/astral-sh/ty-pre-commit'\n[[repos.hooks]]\nid='ty'\nargs=['{arg}']\n"
+        )
+    };
+    for (code, path, other, local) in [
+        (
+            "DOC104",
+            "AGENTS.md",
+            "Try pip install demo[test]",
+            "`pip install demo[test]`",
+        ),
+        (
+            "DOC109",
+            "AGENTS.md",
+            "`uv run app --group test`",
+            "`uv sync --group test`",
+        ),
+        (
+            "CI116",
+            ".github/workflows/test.yml",
+            &format!("{workflow}\n        working-directory: subdir"),
+            workflow,
+        ),
+        (
+            "NOX107",
+            "noxfile.py",
+            "mqt.nox.tests(s, install_args=['--project=other','--group=test'])",
+            "mqt.nox.tests(s, install_args=['--group=test'])",
+        ),
+        (
+            "PREK105",
+            "prek.toml",
+            &hook("--extra-index-url=example"),
+            &hook("--extra=test"),
+        ),
+    ] {
+        let args = ["--isolated", "--select", code, path];
+        fs::write(root.join(path), other).unwrap();
+        check_json(root, &args, 0);
+        fs::write(root.join(path), local).unwrap();
+        check(root, &args, 2);
+    }
+}
+
+#[test]
 fn selection_precedes_input_reads() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("note.md"), "No citations.").unwrap();

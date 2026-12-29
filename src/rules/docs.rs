@@ -24,7 +24,30 @@ use super::{Check, Fix, Project, Rule, package};
 use crate::diagnostic::{Source, Violation};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 use regex::Regex;
-use std::{ops::Range, sync::LazyLock};
+use std::{cell::OnceCell, ops::Range, sync::LazyLock};
+
+pub struct Markdown<'a> {
+    pub(super) file: &'a Source<'a>,
+    commands: OnceCell<Vec<&'a str>>,
+    requirements: OnceCell<Vec<install::Requirement<'a>>>,
+}
+
+impl<'a> Markdown<'a> {
+    pub(crate) fn new(file: &'a Source<'a>) -> Self {
+        Self {
+            file,
+            commands: OnceCell::new(),
+            requirements: OnceCell::new(),
+        }
+    }
+
+    pub(super) fn commands(&self) -> impl Iterator<Item = &'a str> {
+        self.commands
+            .get_or_init(|| commands(self.file.text).collect())
+            .iter()
+            .copied()
+    }
+}
 
 /// Markdown renders links and code inside an image description as plain alt text.
 pub(super) fn outside_alt_text() -> impl FnMut(&(Event<'_>, Range<usize>)) -> bool {
@@ -67,8 +90,8 @@ pub const RST: Rule = rule!(
     "DOC108",
     "restructuredtext-page",
     Fix::None,
-    Check::Rst(|path, source| vec![Violation {
-        primary: Source::new(path, source).span(0..0),
+    Check::Rst(|file| vec![Violation {
+        primary: file.span(0..0),
         related: None,
         message: "Documentation page uses reStructuredText".into(),
         help: "Convert the page to MyST Markdown, rename it to `.md` and update its links".into(),
@@ -83,7 +106,9 @@ pub const RULE: Rule = rule!(
     Check::Markdown(check),
 );
 
-fn check(path: &str, source: &str) -> Vec<Violation> {
+fn check(doc: &Markdown) -> Vec<Violation> {
+    let file = doc.file;
+    let source = file.text;
     static URL: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
             r"^https://arxiv\.org/(?:html|pdf)/((?:[0-9]{4}\.[0-9]{4,5}|[a-z-]+/[0-9]{7})(?:v[0-9]+)?)(?:\.pdf)?$"
@@ -92,7 +117,6 @@ fn check(path: &str, source: &str) -> Vec<Violation> {
     if !source.contains("arxiv.org/") {
         return Vec::new();
     }
-    let file = Source::new(path, source);
     let mut findings = Vec::new();
     for (event, range) in events(source) {
         let Event::Start(Tag::Link {
@@ -135,7 +159,7 @@ pub const BADGE: Rule = rule!(
     Check::ProjectDocs {
         applies: |path| path == "README.md",
         metadata: package::PATH,
-        run: |path, source, inputs| Ok(badges(path, source, inputs.project()?)),
+        run: |doc, inputs| Ok(badges(doc.file, inputs.project()?)),
     },
 );
 
@@ -156,7 +180,8 @@ fn badge_project(url: &str, package: Option<&str>) -> Option<String> {
     Some(host.to_owned())
 }
 
-fn badges(path: &str, source: &str, project: &Project) -> Vec<Violation> {
+fn badges(file: &Source, project: &Project) -> Vec<Violation> {
+    let source = file.text;
     const PREFIX: &str = "https://img.shields.io/readthedocs/";
     if !source.contains(PREFIX) {
         return Vec::new();
@@ -166,7 +191,6 @@ fn badges(path: &str, source: &str, project: &Project) -> Vec<Violation> {
         .and_then(|v| v.as_str())
         .filter(|s| package::valid_name(s))
         .map(package::canonical);
-    let file = Source::new(path, source);
     let mut findings = Vec::new();
     let mut linked = None;
     for (event, span) in events(source) {
@@ -209,7 +233,7 @@ fn badges(path: &str, source: &str, project: &Project) -> Vec<Violation> {
 }
 
 /// Yield literal shell lines from fenced blocks and single-line code spans.
-pub(super) fn commands(source: &str) -> impl Iterator<Item = &str> {
+fn commands(source: &str) -> impl Iterator<Item = &str> {
     let mut shell = false;
     events(source)
         .filter_map(move |(event, range)| {

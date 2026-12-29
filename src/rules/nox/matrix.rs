@@ -26,7 +26,7 @@ pub const VERSION: Rule = rule!(
     "NOX109",
     "unsupported-test-python",
     Fix::Migration,
-    Check::Nox(|file, project, _| check(file, project)),
+    Check::Nox(|file, inputs, _| Ok(check(file, inputs.project()?))),
 );
 
 fn interpreter<'a>(call: Node<'a>, source: &str) -> Option<Node<'a>> {

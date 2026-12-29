@@ -39,12 +39,12 @@ pub const CMAKE: Rule = rule!(
     Check::ProjectDocs {
         applies: guide,
         metadata: CMAKE_ROOT,
-        run: |path, source, inputs| {
+        run: |doc, inputs| {
             let metadata = Source::new(CMAKE_ROOT, &inputs.files[CMAKE_ROOT]);
             let minimum = inputs
                 .cmake_minimum
                 .and_then(|v| Some((v, metadata.text.substr_range(v)?.into())));
-            Ok(check(path, source, "CMake", &metadata, minimum))
+            Ok(check(doc.file, "CMake", &metadata, minimum))
         },
     },
 );
@@ -56,11 +56,10 @@ pub const PYTHON: Rule = rule!(
     Check::ProjectDocs {
         applies: guide,
         metadata: package::PATH,
-        run: |path, source, inputs| {
+        run: |doc, inputs| {
             let project = inputs.project()?;
             Ok(check(
-                path,
-                source,
+                doc.file,
                 "Python",
                 &project.source,
                 project.python_minimum(),
@@ -70,8 +69,7 @@ pub const PYTHON: Rule = rule!(
 );
 
 fn check(
-    path: &str,
-    source: &str,
+    document: &Source,
     tool: &str,
     metadata: &Source,
     floor: Option<(&str, Range<usize>)>,
@@ -90,6 +88,7 @@ fn check(
         )).unwrap()
     });
     let file = metadata.path;
+    let source = document.text;
     if !source.contains(tool) {
         return vec![];
     }
@@ -99,12 +98,12 @@ fn check(
     let Some(required) = numeric_version(text) else {
         return vec![];
     };
-    let document = Source::new(path, source);
     let mut findings = Vec::new();
     let mut blocked = 0;
     let mut project = false;
-    let mut prose = Parser::new(source)
-        .into_offset_iter()
+    // Parser construction scans the page. Wait for a claim below the required version.
+    let mut prose = std::iter::once_with(|| Parser::new(source).into_offset_iter())
+        .flatten()
         .filter_map(|(event, range)| {
             match event {
                 Event::Start(Tag::Paragraph) => project = INTRO.is_match(&source[range]),

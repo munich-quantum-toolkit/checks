@@ -19,17 +19,20 @@ use super::{
     Check, Fix, NoxFile, Project, Rule, Violation, keyword, literal, requested, sequence,
     sequence_arguments,
 };
-use crate::{
-    rules::package::{requires, specifier},
-    rules::tools::PYTEST_COV as COVERAGE_VERSION,
+use crate::rules::{
+    Analysis,
+    package::{requires, specifier},
+    selectors,
+    tools::PYTEST_COV as COVERAGE_VERSION,
 };
+use anyhow::Result;
 use std::collections::BTreeSet;
 
 pub const SELECTOR: Rule = rule!(
     "NOX107",
     "unknown-sync-selector",
     Fix::Migration,
-    Check::Nox(|file, project, _| check(file, project)),
+    Check::Nox(|file, inputs, _| check(file, inputs)),
 );
 
 fn arguments<'a>(value: tree_sitter::Node, source: &'a str) -> Option<Vec<&'a str>> {
@@ -39,10 +42,10 @@ fn arguments<'a>(value: tree_sitter::Node, source: &'a str) -> Option<Vec<&'a st
         .collect()
 }
 
-fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
+fn check(file: &NoxFile, inputs: &Analysis) -> Result<Vec<Violation>> {
     let source = file.source.text;
     if !source.contains("install_args") {
-        return vec![];
+        return Ok(vec![]);
     }
     let mut findings = Vec::new();
     for (helper, key, value) in sequence_arguments(file) {
@@ -56,14 +59,9 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
         if helper != "minimums" {
             args.push("--no-dev");
         }
-        findings.extend(super::super::selectors::check(
-            &file.source,
-            "uv sync",
-            &args,
-            project,
-        ));
+        findings.extend(selectors::check(&file.source, "uv sync", &args, inputs)?);
     }
-    findings
+    Ok(findings)
 }
 
 pub const PYTEST_COV: Rule = rule!(

@@ -26,8 +26,8 @@ use config::Settings;
 use diagnostic::{Finding, Report, Source, Violation};
 use discovery::{Configs, Tree};
 use rules::{
-    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, INSTALL, Release, Rule, SETUP, Sdk,
-    Workflow,
+    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, INSTALL, Markdown, Release, Rule, SETUP,
+    Sdk, Workflow,
 };
 use std::{
     cell::OnceCell,
@@ -391,6 +391,7 @@ impl Plan {
         for (path, rules) in &self.tasks {
             let source = &files[path];
             let file = Source::new(path, source);
+            let markdown = Markdown::new(&file);
             let release = OnceCell::new();
             let snapshot = OnceCell::new();
             let workflow = OnceCell::new();
@@ -419,8 +420,9 @@ impl Plan {
                     Check::CmakeProject(check) => {
                         check(inputs.dependencies.as_ref().unwrap(), inputs.project()?)
                     }
-                    Check::Markdown(check) | Check::Rst(check) => check(path, source),
-                    Check::ProjectDocs { run, .. } => run(path, source, &inputs)?,
+                    Check::Markdown(check) => check(&markdown),
+                    Check::Rst(check) => check(&file),
+                    Check::ProjectDocs { run, .. } => run(&markdown, &inputs)?,
                     Check::Release(check) => {
                         check(release.get_or_init(|| Release::parse(path, source)))
                     }
@@ -432,7 +434,7 @@ impl Plan {
                     Check::StubPatterns(check) => check(nox()?, path, source),
                     Check::StubLayout(check) => check(nox()?, inputs.project()?, &self.filenames),
                     Check::NoxProject(check) => check(inputs.project()?, nox()?)?,
-                    Check::Nox(check) => check(nox()?, inputs.project()?, &mut report.skipped),
+                    Check::Nox(check) => check(nox()?, &inputs, &mut report.skipped)?,
                     Check::Script(check) => check(nox()?)?,
                 };
                 self.record(&mut report.diagnostics, path, rule, found)?;

@@ -106,7 +106,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
             })
             .collect::<Option<Vec<_>>>();
         if let Some(args) = args {
-            let mut found = selectors::check(&file, "uv check", &args, inputs.project()?);
+            let mut found = selectors::check(&file, "uv check", &args, inputs)?;
             if hooks.has_anchors {
                 for finding in &mut found {
                     finding.replacement = None;
