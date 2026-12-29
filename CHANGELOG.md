@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- `CI115` recognizes mixed-case workflow pins accepted by `CI102`. `CI117` keeps
+  the original spelling of the artifact path key when adding the missing input.
+  ([#183]) ([**@burgholzer**])
 - `CI107` points to each repeated filter expression in a workflow condition.
   ([#182]) ([**@burgholzer**])
 - `REL105` preserves links whose one-sided emphasis already resolves to a
@@ -660,6 +663,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#183]: https://github.com/munich-quantum-toolkit/checks/pull/183
 [#182]: https://github.com/munich-quantum-toolkit/checks/pull/182
 [#180]: https://github.com/munich-quantum-toolkit/checks/pull/180
 [#179]: https://github.com/munich-quantum-toolkit/checks/pull/179

@@ -61,10 +61,8 @@ fn check(wf: &Workflow, file: &Source) -> Result<Vec<Violation>> {
             continue;
         };
         // Changing a different release's inputs can change its behavior.
-        if !matches!(
-            uses.value.rsplit_once('@'),
-            Some((_, super::MINIMUM | super::PIN))
-        ) {
+        let (revision, known_pin) = super::revision(uses);
+        if revision != super::MINIMUM && !known_pin {
             continue;
         }
         let start = findings.len();

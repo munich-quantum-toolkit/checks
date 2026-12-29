@@ -47,7 +47,7 @@ impl Step {
         self.uses(ACTION)
             && self
                 .input("jobs")
-                .and_then(|input| input.value.as_str())
+                .and_then(|(_, input)| input.value.as_str())
                 .is_some_and(|s| {
                     s.split_ascii_whitespace()
                         .collect::<String>()
@@ -144,7 +144,7 @@ fn check(wf: &Workflow, file: &Source, rule: &Rule) -> Result<Vec<Violation>> {
             }
             let dependencies = &needs.value;
             for field in ["allowed-skips", "allowed-failures"] {
-                let Some(input) = step.input(field) else {
+                let Some((_, input)) = step.input(field) else {
                     continue;
                 };
                 let Some(raw) = input.value.as_str() else {

@@ -18,6 +18,8 @@
 use super::{check, check_json, parse_json};
 use std::fs;
 
+const PIN: &str = "13350d1839a72acdcc87c1b12a9239faf5899b5d";
+
 #[test]
 fn workflow_selectors_use_root_shell_commands_only() {
     let dir = tempfile::tempdir().unwrap();
@@ -130,7 +132,9 @@ fn ci101_checks_both_sides_of_the_workflow_contract() {
     let path = ".github/workflows/lint.yaml";
     let hooks = ".pre-commit-config.yaml";
     fs::create_dir_all(root.join(".github/workflows")).unwrap();
-    let uses = "munich-quantum-toolkit/workflows/.github/workflows/reusable-python-linter.yml@13350d1839a72acdcc87c1b12a9239faf5899b5d";
+    let uses = format!(
+        "munich-quantum-toolkit/workflows/.github/workflows/reusable-python-linter.yml@{PIN}"
+    );
     let source = format!(
         "name: π
 jobs:
@@ -155,7 +159,7 @@ jobs:
         let span = &finding["primary"];
         assert_eq!(span["path"], path);
         assert_eq!(span["line"], i + 4);
-        let offset = source.match_indices(uses).nth(i).unwrap().0;
+        let offset = source.match_indices(&uses).nth(i).unwrap().0;
         assert_eq!(span["bytes"]["start"], offset);
         assert_eq!(span["bytes"]["end"], offset + uses.len());
         assert!(finding["replacement"].is_null());
@@ -209,7 +213,7 @@ jobs:
   unknown:
     uses: {uses}@unverified # v3.1.2
   bare:
-    uses: {uses}@13350d1839a72acdcc87c1b12a9239faf5899b5d
+    uses: {uses}@{PIN}
     # v3.1.2
   disabled:
     uses: {uses}@v3.1.2
@@ -291,14 +295,13 @@ fn ci102_checks_reusable_workflows_independently_of_the_ty_hook() {
         &["--select", "CI102", "--fix", "--allow-migration", "CI102"],
         0,
     );
-    let pin = "13350d1839a72acdcc87c1b12a9239faf5899b5d";
     assert_eq!(
         fs::read_to_string(root.join(path)).unwrap(),
         source
-            .replacen("@v3.0.0", &format!("@{pin} # v3.1.2"), 1)
+            .replacen("@v3.0.0", &format!("@{PIN} # v3.1.2"), 1)
             .replace(
                 "ffe0f2765a034310f50e3e17715e744daf9789b1' # v3.0.0",
-                &format!("{pin}' # v3.1.2")
+                &format!("{PIN}' # v3.1.2")
             )
     );
 }
@@ -311,7 +314,6 @@ fn ci102_checks_action_steps_and_reports_unverifiable_revisions_without_strict()
     let path = ".github/workflows/ci.yml";
     let action = "munich-quantum-toolkit/workflows/.github/actions/build-sdist";
     let old = "e83939ee416074b48eccb2022767de812c701465";
-    let pin = "13350d1839a72acdcc87c1b12a9239faf5899b5d";
     let source = format!(
         r#"jobs:
   package:
@@ -321,7 +323,7 @@ fn ci102_checks_action_steps_and_reports_unverifiable_revisions_without_strict()
       - uses: {action}@{old}
       - uses: {action}@{old} # v3.1.2
       - uses: {action}@v3.1.0 # keep this note
-      - uses: {action}@{pin} # v3.1.2
+      - uses: {action}@{PIN} # v3.1.2
       - uses: {action}@1111111111111111111111111111111111111111 # v4.0.0
 "#
     );
@@ -340,7 +342,7 @@ fn ci102_checks_action_steps_and_reports_unverifiable_revisions_without_strict()
         fs::read_to_string(root.join(path)).unwrap(),
         source.replacen(
             &format!("{old}\" # v3.1.1"),
-            &format!("{pin}\" # v3.1.2"),
+            &format!("{PIN}\" # v3.1.2"),
             1
         )
     );
@@ -440,6 +442,7 @@ fn ci115_inherits_cpp_defaults_and_keeps_project_choices() {
     fs::create_dir_all(root.join(".github/workflows")).unwrap();
     let path = root.join(".github/workflows/ci.yml");
     let cpp = "munich-quantum-toolkit/workflows/.github/workflows/reusable-cpp-";
+    let pin = PIN.to_ascii_uppercase();
     let source = format!(
         r#"jobs:
   lint:
@@ -450,7 +453,7 @@ fn ci115_inherits_cpp_defaults_and_keeps_project_choices() {
       files-changed-only: true
       cpp-linter-extra-args: "-std=c++20 -Wunused-template"
   test:
-    uses: {cpp}tests-ubuntu.yml@v3.1.2
+    uses: {cpp}tests-ubuntu.yml@{pin} # v3.1.2
     with:
       runs-on: ubuntu-26.04
       preset-name: ubuntu
@@ -468,7 +471,7 @@ fn ci115_inherits_cpp_defaults_and_keeps_project_choices() {
     )
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "CI115", "--fix"];
+    let args = ["--select", "CI102,CI115", "--fix"];
     let result = check_json(root, &args[..2], 1);
     assert_eq!(result["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
@@ -490,7 +493,7 @@ fn ci115_keeps_commented_inline_and_aliased_inputs_for_review() {
     fs::create_dir_all(root.join(".github/workflows")).unwrap();
     let path = root.join(".github/workflows/ci.yml");
     let lint = "munich-quantum-toolkit/workflows/.github/workflows/reusable-cpp-linter.yml@v3.1.2";
-    for version in ["v2.0.0", "main", "v4.0.0"] {
+    for version in ["v2.0.0", "main", "v4.0.0", "tag@v3.1.2"] {
         let other = lint.replace("v3.1.2", version);
         let text =
             format!("jobs:\n  cpp:\n    uses: {other}\n    with:\n      clang-version: 23\n");
@@ -523,7 +526,7 @@ fn required_artifact_uploads_fail_when_the_path_matches_nothing() {
       - uses: actions/upload-artifact@v7
         with:
           name: wheel
-          path: |
+          PaTh: |
             dist/*.whl
             dist/*.tar.gz
       - uses: actions/upload-artifact@v7
@@ -546,7 +549,7 @@ fn required_artifact_uploads_fail_when_the_path_matches_nothing() {
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         source
-            .replacen("path:", "if-no-files-found: error\r\n          path:", 1)
+            .replace("PaTh:", "if-no-files-found: error\r\n          PaTh:")
             .replace("'warn'", "'error'")
     );
     fs::write(&path, source.replace("name: wheel", "name: &label wheel")).unwrap();
