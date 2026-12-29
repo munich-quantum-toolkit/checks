@@ -25,6 +25,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from textwrap import indent
 
+from impact import INPUT_SPECS
+
 
 def main(directory: Path) -> None:
     """Use a private uv cache so the test cannot accidentally select a released package."""
@@ -162,12 +164,18 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
             "vendor/demo/LICENSE",
             ".github/actions/ci.yml",
         ]
-        for path in [*paths, *ignored]:
+        metadata = [".gitignore", ".gitattributes", ".ignore", "docs/.ignore", "docs/_static/logo-mqt-light.svg"]
+        candidates = paths + ignored + metadata
+        for path in candidates:
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).touch()
-        run("git", "add", "--", *paths, *ignored)
+        run("git", "add", "--", *candidates)
+        # Corpus comparisons read ignore files but run with --isolated.
+        tracked = set(run("git", "ls-files", "--", *INPUT_SPECS).splitlines()).intersection(candidates)
+        expected_inputs = set(paths + metadata) - {"mqt-checks.toml"}
+        assert tracked == expected_inputs, tracked ^ expected_inputs
         output = run(runner, "run", "mqt-checks", "--config", config.name, "--verbose", "--all-files")
-        assert set(output.split()) & set(paths + ignored) == set(paths), output
+        assert set(output.split()).intersection(candidates) == set(paths), output
 
 
 if __name__ == "__main__":

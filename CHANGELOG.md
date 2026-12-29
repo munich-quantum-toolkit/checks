@@ -159,6 +159,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Include root and nested `.ignore` files in corpus snapshots so offline reviews
+  respect the same exclusions as a full checkout. ([#192]) ([**@burgholzer**])
 - Keep [NOX101] skips attached to the dynamic argument. Moving a call no longer
   blocks an unrelated edit, and changing the skipped expression on the same line
   now stops the edit. ([#190]) ([**@burgholzer**])
@@ -675,6 +677,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#192]: https://github.com/munich-quantum-toolkit/checks/pull/192
 [#190]: https://github.com/munich-quantum-toolkit/checks/pull/190
 [#188]: https://github.com/munich-quantum-toolkit/checks/pull/188
 [#187]: https://github.com/munich-quantum-toolkit/checks/pull/187
