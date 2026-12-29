@@ -14,10 +14,10 @@ mqt-checks check --select DOC102 --diff README.md
 mqt-checks check --select DOC102 --fix README.md
 ```
 
-Directory scans respect Git ignore files. Explicit Markdown and C++ file
-arguments bypass Git ignore patterns. Both respect configured exclusions and
-skip build, environment and vendor directories. The `VENDOR` checks inspect
-imported headers separately.
+Directory scans respect Git ignore files. Explicit Markdown, reStructuredText
+and C++ file arguments bypass Git ignore patterns. Both respect configured
+exclusions and skip build, environment and vendor directories. The `VENDOR`
+checks inspect imported headers separately.
 
 Use `--statistics` to see which rules account for the most findings. The table
 on stdout separates errors and warnings and counts available safe fixes and
@@ -115,8 +115,8 @@ generated and third-party paths to `exclude`.
 
 ### DOC · Documentation
 
-[DOC101](rules/DOC101.md) reports repo-review waivers when reStructuredText
-pages exist. [DOC102](rules/DOC102.md) checks arXiv citations.
+[DOC101](rules/DOC101.md) requires the `PC170` waiver in Markdown projects that
+configure repo-review. [DOC102](rules/DOC102.md) checks arXiv citations.
 [DOC103](rules/DOC103.md) quotes extras in installation commands.
 [DOC104](rules/DOC104.md) checks documented extras against
 `project.optional-dependencies` when either file changes.
@@ -124,6 +124,8 @@ pages exist. [DOC102](rules/DOC102.md) checks arXiv citations.
 `project.requires-python`. [DOC106](rules/DOC106.md) checks that a Read the Docs
 badge shows the status of the linked project. [DOC107](rules/DOC107.md) checks
 relative links and images in a root `README.md` used as the package description.
+[DOC108](rules/DOC108.md) flags each reStructuredText page in `docs/` and
+`doc/`.
 
 ### LINT · Python lint policy
 

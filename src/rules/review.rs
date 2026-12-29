@@ -64,12 +64,45 @@ pub const TYPOS: Rule = rule!(
 );
 
 impl Project<'_> {
-    pub(super) fn waiver(&self, code: &str) -> Option<(Range<usize>, &toml_edit::Item)> {
+    pub(super) fn missing_waiver(&self, rule: &Rule, code: &str, reason: &str) -> Vec<Finding> {
+        let Some(root) = self.get(&["tool", "repo-review"]) else {
+            return vec![];
+        };
+        let ignore = root.get("ignore");
+        if ignore.is_some_and(|t| t.get(code).is_some()) {
+            return vec![];
+        }
+        let source = self.doc.raw();
+        let setting = format!(r#"{code} = "{reason}""#);
+        let (table, line) = match ignore {
+            Some(item) if !item.as_table().is_some_and(|t| t.is_dotted()) => {
+                (item, setting.clone())
+            }
+            _ => (root, format!("ignore.{setting}")),
+        };
+        let range = table.span().unwrap_or_default();
+        let (range, replacement) = if table
+            .as_table()
+            .is_some_and(|t| !t.is_implicit() && !t.is_dotted())
+        {
+            super::lint::after_header(source, range, &line)
+        } else {
+            (range, None)
+        };
+        vec![Finding {
+            code: rule.code,
+            severity: Default::default(),
+            primary: Span::new(PATH, source, range),
+            related: None,
+            message: format!("Missing repo-review waiver for `{code}`"),
+            help: format!("Add `{setting}` to `[tool.repo-review.ignore]`"),
+            replacement,
+        }]
+    }
+
+    fn waiver(&self, code: &str) -> Option<(Range<usize>, &toml_edit::Item)> {
         let waivers = self
-            .doc
-            .get("tool")?
-            .get("repo-review")?
-            .get("ignore")?
+            .get(&["tool", "repo-review", "ignore"])?
             .as_table_like()?;
         Some((waivers.key(code)?.span()?, waivers.get(code)?))
     }

@@ -56,24 +56,26 @@ fn inline_destination(source: &str, span: Range<usize>, url: &str) -> Option<Ran
 pub const WAIVER: Rule = rule!(
     "DOC101",
     "rst-review-waiver",
-    Fix::None,
-    Check::RstPolicy(waiver),
+    Fix::Migration,
+    Check::MarkdownProject(|project| {
+        project.missing_waiver(&WAIVER, "PC170", "Documentation uses MyST Markdown")
+    }),
 );
 
-fn waiver(project: &Project, example: &str) -> Vec<Finding> {
-    let Some((range, _)) = project.waiver("PC170") else {
-        return vec![];
-    };
-    vec![Finding {
-        code: WAIVER.code,
+pub const RST: Rule = rule!(
+    "DOC108",
+    "restructuredtext-page",
+    Fix::None,
+    Check::Rst(|path, source| vec![Finding {
+        code: RST.code,
         severity: Default::default(),
-        primary: Span::new("pyproject.toml", project.doc.raw(), range),
+        primary: Source::new(path, source).span(0..0),
         related: None,
-        message: "PC170 is waived but the project has reStructuredText documentation".into(),
-        help: format!("Review coverage for `{example}` before keeping or removing the waiver"),
+        message: "Documentation page uses reStructuredText".into(),
+        help: "Convert the page to MyST Markdown, rename it to `.md` and update its links".into(),
         replacement: None,
-    }]
-}
+    }]),
+);
 
 pub const RULE: Rule = rule!(
     "DOC102",

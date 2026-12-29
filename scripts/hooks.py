@@ -98,6 +98,7 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         paths = [
             "CHANGELOG.md",
             "docs/index.rst",
+            "docs/nested/page.RST",
             "doc/manual.rst",
             *(f"src/example.{ext}" for ext in ("c", "h", "cc", "hh", "cpp", "hpp", "cxx", "hxx", "cu", "cuh", "inc")),
             "python/mqt/checks.pyi",

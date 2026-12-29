@@ -112,7 +112,13 @@ fn rule_pages_match_the_executable() {
         assert_eq!(found.len(), 1, "{code}: {result}");
         assert_eq!(found[0]["code"], code);
         // A manual correction can change the related declaration in another file.
-        if rule.fix == Fix::None && found[0]["primary"]["path"] != path {
+        if code == "DOC108" {
+            let from = dir
+                .path()
+                .join(found[0]["primary"]["path"].as_str().unwrap());
+            assert_eq!(from.with_extension("md"), dir.path().join(path));
+            fs::rename(from, dir.path().join(path)).unwrap();
+        } else if rule.fix == Fix::None && found[0]["primary"]["path"] != path {
             assert_eq!(found[0]["related"]["path"], path, "{code}");
         } else {
             assert_eq!(found[0]["primary"]["path"], path, "{code}");

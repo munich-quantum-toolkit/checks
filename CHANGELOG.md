@@ -12,12 +12,17 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[DOC108]** · `restructuredtext-page` · Diagnostic only\
+  Flag every reStructuredText page in `docs/` and `doc/` so it can be converted
+  to MyST Markdown. ([#128]) ([**@burgholzer**])
 - **[CMAKE105]** · `standard-cmake-presets` · Diagnostic only\
   Require shared debug, release, coverage and lint presets for CMake projects.
   ([#127]) ([**@burgholzer**])
 
 ### Changed
 
+- [DOC101] checks for the `PC170` waiver after the last reStructuredText page is
+  gone and can add it on request. ([#128]) ([**@burgholzer**])
 - Extend [CPP106] to Qt-style `/*!` documentation. Preserve the separation
   between summaries and details under the Doxygen settings used by MQT projects.
   ([#126]) ([**@burgholzer**])
@@ -496,6 +501,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#128]: https://github.com/munich-quantum-toolkit/checks/pull/128
 [#127]: https://github.com/munich-quantum-toolkit/checks/pull/127
 [#126]: https://github.com/munich-quantum-toolkit/checks/pull/126
 [#125]: https://github.com/munich-quantum-toolkit/checks/pull/125
@@ -647,6 +653,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP104]: docs/rules/CPP104.md
 [CPP105]: docs/rules/CPP105.md
 [CPP106]: docs/rules/CPP106.md
+[DOC108]: docs/rules/DOC108.md
 [LINT101]: docs/rules/LINT101.md
 [LINT102]: docs/rules/LINT102.md
 [MLIR101]: docs/rules/MLIR101.md

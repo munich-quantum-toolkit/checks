@@ -121,6 +121,7 @@ pub const RULES: &[Rule] = &[
     docs::minimum::PYTHON,
     docs::BADGE,
     docs::readme::RULE,
+    docs::RST,
     lint::RUFF,
     lint::TY,
     mlir::VERIFY,
@@ -302,7 +303,8 @@ pub enum Check {
         metadata: &'static str,
         run: fn(&str, &str, &Analysis) -> Result<Vec<Finding>>,
     },
-    RstPolicy(fn(&Project, &str) -> Vec<Finding>),
+    Rst(fn(&str, &str) -> Vec<Finding>),
+    MarkdownProject(fn(&Project) -> Vec<Finding>),
     Tool {
         configs: &'static [&'static str],
         run: fn(&str, &Project) -> Option<Finding>,

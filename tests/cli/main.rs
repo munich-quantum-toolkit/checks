@@ -196,7 +196,7 @@ DOC102="warning"
         0,
     );
     assert_eq!(all, explicit);
-    let report = parse_json(&all);
+    let mut report = parse_json(&all);
     assert_eq!(report["inputs"], serde_json::json!(["note.md"]));
     assert_eq!(report["diagnostics"][0]["severity"], "warning");
     fs::write(
@@ -210,7 +210,8 @@ DOC102="warning"
     check(root, &[], 2);
     fs::remove_file(root.join("mqt-checks.toml")).unwrap();
     let pyproject = check(root, &["--json"], 0);
-    assert_eq!(all, pyproject);
+    report["inputs"] = serde_json::json!(["note.md", "pyproject.toml"]);
+    assert_eq!(report, parse_json(&pyproject));
 }
 
 #[test]
