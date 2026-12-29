@@ -74,6 +74,10 @@ Rebuild tests after `--fix --allow-migration CPP109`. GoogleTest comparison
 macros bind operands to const references, which can affect overload selection
 and require definitions for static constants. ([#150]) ([**@burgholzer**])
 
+Use `--fix --allow-migration CI117` to fail a build at the upload step when a
+required artifact is missing. Review intentionally optional uploads first.
+([#151]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -200,6 +204,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#151]: https://github.com/munich-quantum-toolkit/checks/pull/151
 [#150]: https://github.com/munich-quantum-toolkit/checks/pull/150
 [#149]: https://github.com/munich-quantum-toolkit/checks/pull/149
 [#147]: https://github.com/munich-quantum-toolkit/checks/pull/147
