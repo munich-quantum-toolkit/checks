@@ -138,9 +138,9 @@ default MLIR parser's work in C++ tests. Use `--select MLIR101 --diff` to review
 the proposed removals before opting into the migration.
 [MLIR102](rules/MLIR102.md) checks explicit `const` qualification of MLIR
 handles and views. [MLIR103](rules/MLIR103.md) recommends `moduleOp` for
-`ModuleOp` variables named `module` and can rename simple parameters on request.
-[MLIR104](rules/MLIR104.md) compares the MLIR and bindings clang-tidy files when
-they explicitly declare a mirror.
+`ModuleOp` variables named `module` or `mod` and can rename simple parameters on
+request. [MLIR104](rules/MLIR104.md) compares the MLIR and bindings clang-tidy
+files when they explicitly declare a mirror.
 
 ### NOX · MQT Nox sessions
 
