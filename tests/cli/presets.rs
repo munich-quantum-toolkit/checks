@@ -218,13 +218,15 @@ fn ctest_retries_and_empty_selections_converge_in_both_orders() {
   {"name":"base","hidden":true,"execution":{"repeat":{"mode":"until-pass","count":3},"timeout":60}},
   {"name":"debug","inherits":"base"},
   {"name":"local","execution":{ "repeat": { "mode": "until-pass", "count": 2 } }},
+  {"name":"tight","execution":{  "repeat":{"mode":"until-pass","count":2}}},
+  {"name":"last","execution":{"jobs":2 , "repeat":{"mode":"until-pass","count":2}}},
   {"name":"stress","execution":{"repeat":{"mode":"until-fail","count":4}}},
   {"name":"timeout","execution":{"repeat":{"mode":"after-timeout","count":2}}},
   {"name":"once","execution":{"repeat":{"mode":"until-pass","count":1}}}
 ]}"#;
     fs::write(&file, source).unwrap();
     let report = check_json(root, &["--select", "CMAKE107", "--fix"], 1);
-    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&file).unwrap(), source);
     let fixed = super::migrate_in_both_orders(&file, source, "CMAKE106", "CMAKE107");
     assert_eq!(fixed.matches("until-pass").count(), 1);
@@ -245,4 +247,10 @@ fn ctest_retries_and_empty_selections_converge_in_both_orders() {
     );
     assert!(result["diagnostics"][0]["replacement"].is_null());
     assert_eq!(fs::read_to_string(&file).unwrap(), documented);
+    fs::write(
+        &file,
+        r#"{"testPresets":[{"name":"tests","execution":false}]}"#,
+    )
+    .unwrap();
+    super::check_error(root, &["--select", "CMAKE106"], PRESETS);
 }
