@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{assert_contains, check, check_json};
+use super::{assert_contains, check, check_json, migration_args};
 use std::fs;
 
 const PATH: &str = "cmake/ExternalDependencies.cmake";
@@ -152,14 +152,7 @@ FetchContent_Declare(mqt-core GIT_TAG "${MQT_CORE_REV}" SYSTEM
         assert_eq!(report["diagnostics"][0]["related"]["line"], 2);
     }
     assert_eq!(fs::read_to_string(&deps).unwrap(), source);
-    let migrate = [
-        "--select",
-        "CORE103",
-        "--fix",
-        "--allow-migration",
-        "CORE103",
-        "pyproject.toml",
-    ];
+    let migrate = migration_args("CORE103", &["pyproject.toml"]);
     for spec in ["==3.9.3", "~=3.11.0", "==3.10.*", "~=3.10.1", "~=4.1.0"] {
         requires(spec);
         check(root, &migrate, 1);
@@ -305,14 +298,7 @@ FetchContent_Declare(setup_mlir URL "{url}{new}.tar.gz")
     fs::write(&docker, &recipe).unwrap();
     check(root, &["--select", "CORE106", "--fix", setup], 1);
     assert_eq!(fs::read_to_string(&docker).unwrap(), recipe);
-    let args = [
-        "--select",
-        "CORE106",
-        "--fix",
-        "--allow-migration",
-        "CORE106",
-        setup,
-    ];
+    let args = migration_args("CORE106", &[setup]);
     check(root, &args, 0);
     assert_eq!(
         fs::read_to_string(&docker).unwrap(),
@@ -350,20 +336,7 @@ set(OTHER_TAG main)
 "#
     .replace('\n', "\r\n");
     fs::write(&file, &input).unwrap();
-    let run = |arg, status| {
-        check_json(
-            root,
-            &[
-                "--select",
-                "REN101",
-                "--fix",
-                "--allow-migration",
-                "REN101",
-                arg,
-            ],
-            status,
-        )
-    };
+    let run = |arg, status| check_json(root, &migration_args("REN101", &[arg]), status);
     run(".", 0);
     fs::write(root.join("renovate.json5"), r#"{extends: ["config:recommended", "github>munich-quantum-toolkit/templates//renovate/cmake"]}"#).unwrap();
     let report = run("renovate.json5", 1);

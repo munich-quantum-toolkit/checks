@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{assert_contains, check, check_json};
+use super::{assert_contains, check, check_json, migration_args};
 use std::fs;
 
 #[test]
@@ -98,15 +98,7 @@ repos = [{repo = "https://github.com/astral-sh/ruff-pre-commit", hooks = [
     let run = |file: &str, status| {
         check_json(
             root,
-            &[
-                "--select",
-                "PREK103",
-                "--strict",
-                "--fix",
-                "--allow-migration",
-                "PREK103",
-                file,
-            ],
+            &migration_args("PREK103", &["--strict", file]),
             status,
         )
     };
@@ -144,15 +136,7 @@ fn ty_migrations_respect_hook_arguments_and_the_selected_project() {
     let root = dir.path();
     let repo = "https://github.com/astral-sh/ty-pre-commit";
     let project = "[project]\nname = 'probe'\n[project.optional-dependencies]\ndocs = []\n";
-    let args = [
-        "--select",
-        "PREK105,PREK106",
-        "--strict",
-        "--fix",
-        "--allow-migration",
-        "PREK105,PREK106",
-        "pyproject.toml",
-    ];
+    let args = migration_args("PREK105,PREK106", &["--strict", "pyproject.toml"]);
     for config in ["prek.toml", "pyproject.toml", ".pre-commit-config.yaml"] {
         let path = root.join(config);
         fs::write(root.join("pyproject.toml"), project).unwrap();
@@ -193,19 +177,13 @@ fn ty_selectors_point_to_their_declarations_and_preserve_flag_separators() {
           - --extra=Use.QPU
 ";
     fs::write(&config, source).unwrap();
-    let args = [
-        "--select",
-        "PREK105",
-        "--fix",
-        "--allow-migration",
-        "PREK105",
-    ];
-    let result = check_json(root, &args[..2], 1);
+    let codes = "PREK105";
+    let result = check_json(root, &["--select", codes], 1);
     let diagnostics = result["diagnostics"].as_array().unwrap();
     assert_eq!(diagnostics.len(), 3);
     assert_eq!(diagnostics[0]["related"]["line"], 6);
     assert_eq!(diagnostics[2]["related"]["line"], 4);
-    check(root, &args, 0);
+    check(root, &migration_args(codes, &[]), 0);
     assert_eq!(
         fs::read_to_string(config).unwrap(),
         source
@@ -239,18 +217,7 @@ fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
       - {id: ty, pass_filenames: true}
 ";
     fs::write(&path, source).unwrap();
-    let r = check_json(
-        root,
-        &[
-            "--select",
-            "PREK105,PREK106",
-            "--strict",
-            "--fix",
-            "--allow-migration",
-            "PREK105,PREK106",
-        ],
-        1,
-    );
+    let r = check_json(root, &migration_args("PREK105,PREK106", &["--strict"]), 1);
     assert_eq!(r["diagnostics"].as_array().unwrap().len(), 3);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
 }
@@ -316,13 +283,7 @@ fn validate_pyproject_must_receive_the_root_file_at_commit_time() {
 fn rumdl_needs_a_markdown_hook_and_shortcut_checks() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    let args = [
-        "--select",
-        "PREK107",
-        "--fix",
-        "--allow-migration",
-        "PREK107",
-    ];
+    let args = migration_args("PREK107", &[]);
     fs::write(root.join("CHANGELOG.md"), "## [1.0.0]\n\nSee [#42].").unwrap();
     check(root, &args, 1);
     let config = root.join(".rumdl.toml");
@@ -385,17 +346,12 @@ fn rumdl_needs_a_markdown_hook_and_shortcut_checks() {
 fn enforce_the_prek_minimum_in_the_active_configuration() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    let args = [
-        "--select",
-        "PREK109",
-        "--fix",
-        "--allow-migration",
-        "PREK109",
-    ];
+    let codes = "PREK109";
+    let args = migration_args(codes, &[]);
     let yaml = root.join(".pre-commit-config.yaml");
     let repos = "repos:\r\n  - repo: builtin\r\n    hooks: [{id: check-yaml}]\r\n";
     fs::write(&yaml, format!("# π\r\n{repos}")).unwrap();
-    check(root, &args[..3], 1);
+    check(root, &["--select", codes, "--fix"], 1);
     check(root, &args, 0);
     assert_eq!(
         fs::read_to_string(&yaml).unwrap(),
@@ -403,7 +359,7 @@ fn enforce_the_prek_minimum_in_the_active_configuration() {
     );
     for version in ["0.6.0", "0.7.0", "1.0.0-rc.1"] {
         fs::write(&yaml, format!("minimum_prek_version: {version}\r\n{repos}")).unwrap();
-        check(root, &args[..2], 0);
+        check(root, &["--select", codes], 0);
     }
     fs::write(
         &yaml,
@@ -433,13 +389,8 @@ fn enforce_the_prek_minimum_in_the_active_configuration() {
 fn check_conflict_markers_even_without_a_merge_in_progress() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(".pre-commit-config.yaml");
-    let args = [
-        "--select",
-        "PREK110",
-        "--fix",
-        "--allow-migration",
-        "PREK110",
-    ];
+    let codes = "PREK110";
+    let args = migration_args(codes, &[]);
     let config = "repos:\r\n  - repo: https://github.com/pre-commit/pre-commit-hooks\r\n    rev: v6.0.0\r\n    hooks:\r\n      - id: ";
     let tail = "end-of-file-fixer\r\n        priority: 1\r\n";
     let name = "check-merge-conflict";
@@ -451,7 +402,7 @@ fn check_conflict_markers_even_without_a_merge_in_progress() {
         expected.replace(&format!("        {setting}\r\n"), ""),
     ] {
         fs::write(&path, &before).unwrap();
-        check(dir.path(), &args[..3], 1);
+        check(dir.path(), &["--select", codes, "--fix"], 1);
         assert_eq!(fs::read_to_string(&path).unwrap(), before);
         check(dir.path(), &args, 0);
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
@@ -553,9 +504,10 @@ fn ruff_defaults_and_priority_repairs_do_not_overlap() {
     let clean = source
         .replace("        require_serial: true\r\n", "")
         .replace("        types_or: [markdown, python, pyi, jupyter]\r\n", "");
+    let codes = "PREK103,PREK112";
     let args = [
         "--select",
-        "PREK103,PREK112",
+        codes,
         "--strict",
         "--fix",
         "--allow-migration",
@@ -564,7 +516,7 @@ fn ruff_defaults_and_priority_repairs_do_not_overlap() {
     for in_steps in [true, false] {
         fs::write(&path, &source).unwrap();
         if in_steps {
-            check(dir.path(), &args[..4], 1);
+            check(dir.path(), &["--select", codes, "--strict", "--fix"], 1);
             assert_eq!(fs::read_to_string(&path).unwrap(), clean);
         }
         check(dir.path(), &args, 0);

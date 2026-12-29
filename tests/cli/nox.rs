@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{assert_contains, check, check_json, migrate_in_both_orders};
+use super::{assert_contains, check, check_json, migrate_in_both_orders, migration_args};
 use std::fs;
 
 #[test]
@@ -249,14 +249,7 @@ fn nox104_migrates_only_an_older_dev_constraint_and_keeps_source_locations() {
     );
     assert_eq!(d["primary"]["bytes"]["start"], source.find("~=").unwrap());
     assert_eq!(fs::read_to_string(&project).unwrap(), source);
-    let migrate = [
-        "--select",
-        "NOX104",
-        "--fix",
-        "--allow-migration",
-        "NOX104",
-        "pyproject.toml",
-    ];
+    let migrate = migration_args("NOX104", &["pyproject.toml"]);
     check(root, &migrate, 0);
     assert_eq!(
         fs::read_to_string(&project).unwrap(),
@@ -289,7 +282,7 @@ fn nox_versions_require_a_modern_api_even_without_a_custom_groups_call() {
     let script = "# /// script\r\n# dependencies = [\r\n#   'MQT.Nox~=1.0.2', # π\r\n# ]\r\n# ///\r\nimport mqt.nox\r\n";
     let dev = "[dependency-groups]\nDev = ['mqt-nox~=1.0.2']\n";
     let codes = "NOX102,NOX104";
-    let args = ["--select", codes, "--fix", "--allow-migration", codes];
+    let args = migration_args(codes, &[]);
     fs::write(&file, script).unwrap();
     fs::write(&project, dev).unwrap();
     let before = check_json(root, &["--select", codes, "--fix"], 1);
@@ -343,8 +336,7 @@ mqt.nox.docs(s, groups='unrelated', install_args=['--frozen'])
 other.tests(s, pytest_args='--quiet')
 "#;
     fs::write(&path, source).unwrap();
-    let args = ["--select", "NOX106", "--fix", "--allow-migration", "NOX106"];
-    let report = check_json(dir.path(), &args, 1);
+    let report = check_json(dir.path(), &migration_args("NOX106", &[]), 1);
     let remaining = report["diagnostics"].as_array().unwrap();
     assert_eq!(remaining.len(), 3);
     assert!(remaining.iter().all(|d| d["replacement"].is_null()));
@@ -419,11 +411,7 @@ fn sync_group_checks_do_not_require_static_extras() {
         )
         .unwrap();
         fs::write(&script, source).unwrap();
-        let report = check_json(
-            dir.path(),
-            &["--select", "NOX107", "--fix", "--allow-migration", "NOX107"],
-            1,
-        );
+        let report = check_json(dir.path(), &migration_args("NOX107", &[]), 1);
         assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
         assert_eq!(
             fs::read_to_string(&script).unwrap(),
@@ -456,18 +444,7 @@ mqt.nox.minimums(s, install_args=['--extra=dev'])
     let diagnostics = check_json(dir.path(), &args, 1);
     assert_eq!(diagnostics["diagnostics"].as_array().unwrap().len(), 7);
     assert_eq!(fs::read_to_string(&script).unwrap(), source);
-    check(
-        dir.path(),
-        &[
-            "--select",
-            "NOX107",
-            "--fix",
-            "--allow-migration",
-            "NOX107",
-            "noxfile.py",
-        ],
-        1,
-    );
+    check(dir.path(), &migration_args("NOX107", &["noxfile.py"]), 1);
     assert_eq!(
         fs::read_to_string(&script).unwrap(),
         source
@@ -504,14 +481,7 @@ test-base = ["pytest>=9"]
 fast = ["pytest"]
 plugins = ["Pytest.Cov>=7.1"]
 "#;
-    let args = [
-        "--select",
-        "NOX108",
-        "--strict",
-        "--fix",
-        "--allow-migration",
-        "NOX108",
-    ];
+    let args = migration_args("NOX108", &["--strict"]);
     fs::write(&path, project).unwrap();
     let issue = check_json(root, &["--select", "NOX108", "--fix"], 1);
     let issue = &issue["diagnostics"][0];
@@ -564,11 +534,7 @@ fn shared_coverage_fix_prefers_an_unconditional_pytest_group() {
         "mqt.nox.tests(s, groups=['a','b'])\nmqt.nox.tests(s, groups=['b'])\n",
     )
     .unwrap();
-    check(
-        root,
-        &["--select", "NOX108", "--fix", "--allow-migration", "NOX108"],
-        0,
-    );
+    check(root, &migration_args("NOX108", &[]), 0);
     assert_eq!(
         fs::read_to_string(file).unwrap(),
         source.replace("[\"pytest\"]", "[\"pytest\", \"pytest-cov>=7.1\"]")
@@ -618,14 +584,7 @@ def tests(s):
 def minimums(s):
     mqt.nox.minimums(s)
 ";
-    let args = [
-        "--select",
-        "NOX109",
-        "--strict",
-        "--fix",
-        "--allow-migration",
-        "NOX109",
-    ];
+    let args = migration_args("NOX109", &["--strict"]);
     fs::write(&path, script).unwrap();
     check_json(root, &args, 0);
     assert_eq!(
