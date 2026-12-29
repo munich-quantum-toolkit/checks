@@ -67,7 +67,6 @@ unsafe-fixes = false
 show-fixes = true
 
 [tool.ruff.format]
-preview = true
 docstring-code-format = true
 
 [tool.ruff.lint.per-file-ignores]

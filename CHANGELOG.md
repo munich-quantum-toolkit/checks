@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[LINT104]** · `redundant-ruff-preview` · Opt-in migration\
+  Let Ruff's global preview setting apply to the formatter and linter. ([#157])
+  ([**@burgholzer**])
 - **[PREK112]** · `redundant-ruff-hook-option` · Safe fix\
   Remove file type and serialization overrides that repeat the pinned Ruff hook
   manifest. ([#156]) ([**@burgholzer**])
@@ -606,6 +609,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#157]: https://github.com/munich-quantum-toolkit/checks/pull/157
 [#156]: https://github.com/munich-quantum-toolkit/checks/pull/156
 [#155]: https://github.com/munich-quantum-toolkit/checks/pull/155
 [#154]: https://github.com/munich-quantum-toolkit/checks/pull/154
@@ -806,6 +810,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [LINT101]: docs/rules/LINT101.md
 [LINT102]: docs/rules/LINT102.md
 [LINT103]: docs/rules/LINT103.md
+[LINT104]: docs/rules/LINT104.md
 [MLIR101]: docs/rules/MLIR101.md
 [MLIR102]: docs/rules/MLIR102.md
 [MLIR103]: docs/rules/MLIR103.md

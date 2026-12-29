@@ -135,6 +135,7 @@ pub const RULES: &[Rule] = &[
     lint::RUFF,
     lint::TY,
     lint::DOCSTRINGS,
+    lint::PREVIEW,
     mlir::VERIFY,
     handles::CONST,
     handles::MODULE,
@@ -328,7 +329,7 @@ pub enum Check {
     MarkdownProject(fn(&Project) -> Vec<Finding>),
     Tool {
         configs: &'static [&'static str],
-        run: fn(&str, &Project) -> Option<Finding>,
+        run: fn(&str, &Project) -> Vec<Finding>,
     },
     Project(fn(&Project) -> Vec<Finding>),
     PatternPaths(fn(&NoxFile, &BTreeSet<String>, &crate::config::Settings) -> Vec<Finding>),

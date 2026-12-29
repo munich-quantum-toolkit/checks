@@ -140,7 +140,8 @@ and pip commands.
 settings on projects declaring Python metadata or dependency groups. Review the
 new diagnostics before enabling automatic fixes in the downstream tools.
 [LINT103](rules/LINT103.md) enables Ruff formatting of code examples in
-docstrings.
+docstrings. [LINT104](rules/LINT104.md) removes preview flags that repeat the
+global Ruff setting.
 
 ### MLIR · Compiler development
 
