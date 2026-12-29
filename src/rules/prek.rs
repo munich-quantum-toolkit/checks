@@ -79,7 +79,24 @@ struct Hook {
     always_run: bool,
 }
 
+fn hook_item(root: Option<&Item>, repo: usize, hook: usize) -> Option<&Item> {
+    root?.get("repos")?.get(repo)?.get("hooks")?.get(hook)
+}
+
 impl Hooks {
+    // Match each deserialized hook to the original TOML item in declaration order.
+    fn entries<'a>(
+        &'a self,
+        root: Option<&'a Item>,
+    ) -> impl Iterator<Item = (&'a Repo, &'a Hook, Option<&'a Item>)> {
+        self.repos.iter().enumerate().flat_map(move |(i, repo)| {
+            repo.hooks
+                .iter()
+                .enumerate()
+                .map(move |(j, hook)| (repo, hook, hook_item(root, i, j)))
+        })
+    }
+
     fn parse(path: &str, source: &str) -> Result<Self> {
         Ok(match path {
             "prek.toml" => toml::from_str(source)?,
@@ -97,8 +114,8 @@ impl Hooks {
 }
 
 #[derive(Default)]
-pub(super) struct Selection<'a> {
-    pub(super) first: Option<&'a Spanned<String>>,
+pub(super) struct Selection {
+    pub(super) first: Option<Span>,
     pub(super) runnable: bool,
 }
 
@@ -116,37 +133,41 @@ impl Analysis<'_> {
         })
     }
 
-    fn toml_repos(&self, path: &'static str) -> Result<Option<&Item>> {
+    fn toml_hooks(&self, path: &'static str) -> Result<Option<&Item>> {
         if !path.ends_with(".toml") {
             return Ok(None);
         }
-        let doc = self.toml(path)?;
-        Ok(doc.tool_config("prek").and_then(|root| root.get("repos")))
+        Ok(self.toml(path)?.tool_config("prek"))
     }
 
-    pub(super) fn select_hook(&self, selector: &str, kind: Option<&str>) -> Result<Selection<'_>> {
-        let config = self.hooks()?;
+    pub(super) fn select_hook(&self, selector: &str, kind: Option<&str>) -> Result<Selection> {
         let mut selection = Selection::default();
-        for repo in &config.repos {
-            for hook in &repo.hooks {
-                if hook.id.value != selector && hook.alias.as_deref() != Some(selector) {
-                    continue;
-                }
-                selection.first.get_or_insert(&hook.id);
-                // Other remote manifests can supply stages that override the root defaults.
-                let stages = if hook.stages.is_empty()
-                    && (repo.repo.as_deref() == Some("local") || repo.is_ty())
-                {
-                    &config.default_stages
-                } else {
-                    &hook.stages
-                };
-                if (runs_at(stages, "pre-commit") || runs_at(stages, "manual"))
-                    && kind.is_none_or(|tag| hook.accepts(tag))
-                {
-                    selection.runnable = true;
-                    return Ok(selection);
-                }
+        let Some(path) = self.hook_config() else {
+            return Ok(selection);
+        };
+        let source = &self.files[path];
+        let config = self.hooks()?;
+        for (repo, hook, item) in config.entries(self.toml_hooks(path)?) {
+            if hook.id.value != selector && hook.alias.as_deref() != Some(selector) {
+                continue;
+            }
+            if selection.first.is_none() {
+                let range = field_range(item, "id", &hook.id, source)?;
+                selection.first = Some(super::ci::string_span(path, source, range, &hook.id.value));
+            }
+            // Other remote manifests can supply stages that override the root defaults.
+            let stages = if hook.stages.is_empty()
+                && (repo.repo.as_deref() == Some("local") || repo.is_ty())
+            {
+                &config.default_stages
+            } else {
+                &hook.stages
+            };
+            if (runs_at(stages, "pre-commit") || runs_at(stages, "manual"))
+                && kind.is_none_or(|tag| hook.accepts(tag))
+            {
+                selection.runnable = true;
+                return Ok(selection);
             }
         }
         Ok(selection)
@@ -252,13 +273,12 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
                 "Review its stages and file types for `.pyi` files",
             )
         };
-        let hook = match (first, selector) {
+        let related = match (first, selector) {
             (None, "ruff-format") => inputs.select_hook("ruff-check", None)?.first,
             (None, "ruff-check") => inputs.select_hook("ruff-format", None)?.first,
-            _ => first,
+            (first, _) => first,
         };
         let path = inputs.hook_config().unwrap_or(".pre-commit-config.yaml");
-        let related = hook.and_then(|h| super::ci::location(path, &inputs.files[path], h).ok());
         findings.push(Violation {
             primary: Span::new(
                 "noxfile.py",

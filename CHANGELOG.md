@@ -159,6 +159,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Show the related hook declaration in `prek.toml` and `pyproject.toml` for
+  `CI101`, `PREK101` and `PREK102`. ([#175]) ([**@burgholzer**])
 - Use the normalized `build` group in `CORE101` and `CORE102`. Skip wheel
   repairs when group names or direct Core requirements are ambiguous. ([#174])
   ([**@burgholzer**])
@@ -648,6 +650,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#175]: https://github.com/munich-quantum-toolkit/checks/pull/175
 [#174]: https://github.com/munich-quantum-toolkit/checks/pull/174
 [#173]: https://github.com/munich-quantum-toolkit/checks/pull/173
 [#170]: https://github.com/munich-quantum-toolkit/checks/pull/170

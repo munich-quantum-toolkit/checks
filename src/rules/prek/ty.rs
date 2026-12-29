@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation, field_range};
 use crate::rules::{ci::yaml_range, package::PATH, selectors, unquote};
 use anyhow::Result;
 
@@ -60,69 +60,58 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
         return Ok(vec![]);
     }
     let hooks = inputs.hooks()?;
-    let repos = inputs.toml_repos(path)?;
     let mut findings = Vec::new();
-    for (i, repo) in hooks.repos.iter().enumerate() {
-        if !repo.is_ty() {
+    for (repo, hook, item) in hooks.entries(inputs.toml_hooks(path)?) {
+        if !repo.is_ty()
+            || hook.id.value != "ty"
+            || hook.entry.is_some()
+            || !matches!(hook.language.as_deref(), None | Some("python"))
+        {
             continue;
         }
-        for (j, hook) in repo.hooks.iter().enumerate() {
-            if hook.id.value != "ty"
-                || hook.entry.is_some()
-                || !matches!(hook.language.as_deref(), None | Some("python"))
-            {
+        if rule.code == FILENAMES.code {
+            let Some(flag) = hook.pass_filenames.as_ref().filter(|v| v.value) else {
+                continue;
+            };
+            let bytes = field_range(item, "pass_filenames", flag, source)?;
+            if bytes.is_empty() {
                 continue;
             }
-            let item = repos.and_then(|r| r.get(i)?.get("hooks")?.get(j));
-            if rule.code == FILENAMES.code {
-                let Some(flag) = hook.pass_filenames.as_ref().filter(|v| v.value) else {
-                    continue;
-                };
-                let bytes = if let Some(item) = item {
-                    let Some(range) = item.get("pass_filenames").and_then(|v| v.span()) else {
-                        continue;
-                    };
-                    range
+            findings.push(Violation {
+                primary: Span::new(path, source, bytes.clone()),
+                related: None,
+                message: "The ty hook passes filenames to `uv check`, which accepts no paths"
+                    .into(),
+                help: "Set `pass_filenames` to false to check the whole project".into(),
+                replacement: (!hooks.has_anchors && source[bytes].eq_ignore_ascii_case("true"))
+                    .then(|| "false".into()),
+            });
+            continue;
+        }
+        if hook.args.is_empty() {
+            continue;
+        }
+        let args = hook
+            .args
+            .iter()
+            .enumerate()
+            .map(|(index, arg)| {
+                let range = if let Some(item) = item {
+                    item.get("args")?.get(index)?.span()?
                 } else {
-                    yaml_range(flag, source)?
+                    yaml_range(arg, source).ok()?
                 };
-                findings.push(Violation {
-                    primary: Span::new(path, source, bytes.clone()),
-                    related: None,
-                    message: "The ty hook passes filenames to `uv check`, which accepts no paths"
-                        .into(),
-                    help: "Set `pass_filenames` to false to check the whole project".into(),
-                    replacement: (!hooks.has_anchors && source[bytes].eq_ignore_ascii_case("true"))
-                        .then(|| "false".into()),
-                });
-                continue;
-            }
-            if hook.args.is_empty() {
-                continue;
-            }
-            let args = hook
-                .args
-                .iter()
-                .enumerate()
-                .map(|(index, arg)| {
-                    let range = if let Some(item) = item {
-                        item.get("args")?.get(index)?.span()?
-                    } else {
-                        yaml_range(arg, source).ok()?
-                    };
-                    unquote(&source[range]).filter(|text| *text == arg.value)
-                })
-                .collect::<Option<Vec<_>>>();
-            if let Some(args) = args {
-                let mut found =
-                    selectors::check(path, source, "uv check", &args, inputs.project()?);
-                if hooks.has_anchors {
-                    for finding in &mut found {
-                        finding.replacement = None;
-                    }
+                unquote(&source[range]).filter(|text| *text == arg.value)
+            })
+            .collect::<Option<Vec<_>>>();
+        if let Some(args) = args {
+            let mut found = selectors::check(path, source, "uv check", &args, inputs.project()?);
+            if hooks.has_anchors {
+                for finding in &mut found {
+                    finding.replacement = None;
                 }
-                findings.extend(found);
             }
+            findings.extend(found);
         }
     }
     Ok(findings)

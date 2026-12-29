@@ -49,23 +49,12 @@ pub const WHITESPACE: Rule = rule!(
 
 fn standard<'a>(
     hooks: &'a Hooks,
-    repos: Option<&'a Item>,
+    root: Option<&'a Item>,
 ) -> impl Iterator<Item = (&'a Hook, Option<&'a Item>)> {
-    hooks
-        .repos
-        .iter()
-        .enumerate()
-        .filter(|(_, repo)| {
-            let url = repo.repo.as_deref().unwrap_or_default();
-            url == "builtin" || url.trim_end_matches(".git") == STANDARD
-        })
-        .flat_map(move |(i, repo)| {
-            let items = repos.and_then(|r| r.get(i)?.get("hooks"));
-            repo.hooks
-                .iter()
-                .enumerate()
-                .map(move |(j, hook)| (hook, items.and_then(|a| a.get(j))))
-        })
+    hooks.entries(root).filter_map(|(repo, hook, item)| {
+        let url = repo.repo.as_deref().unwrap_or_default();
+        (url == "builtin" || url.trim_end_matches(".git") == STANDARD).then_some((hook, item))
+    })
 }
 
 fn active(hook: &Hook, hooks: &Hooks) -> bool {
@@ -81,7 +70,7 @@ fn whitespace(inputs: &Analysis) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let hooks = inputs.hooks()?;
     let mut findings = Vec::new();
-    for (hook, item) in standard(hooks, inputs.toml_repos(path)?) {
+    for (hook, item) in standard(hooks, inputs.toml_hooks(path)?) {
         let name = &hook.id.value;
         if !matches!(name.as_str(), "end-of-file-fixer" | "trailing-whitespace")
             || !active(hook, hooks)
@@ -123,10 +112,9 @@ fn conflict(inputs: &Analysis) -> Result<Vec<Violation>> {
     };
     let source = &inputs.files[path];
     let hooks = inputs.hooks()?;
-    let repos = inputs.toml_repos(path)?;
     let mut candidate = None;
     let can_add = super::runs_at(&hooks.default_stages, "pre-commit");
-    for (hook, item) in standard(hooks, repos) {
+    for (hook, item) in standard(hooks, inputs.toml_hooks(path)?) {
         if hook.id.value != ID {
             candidate.get_or_insert((hook, item, can_add));
             continue;

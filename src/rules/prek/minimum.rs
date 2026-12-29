@@ -15,8 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation};
-use crate::rules::{ci::yaml_range, newline, tools::PREK, unquote, version_triplet};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation, field_range};
+use crate::rules::{newline, tools::PREK, unquote, version_triplet};
 use anyhow::Result;
 
 pub const RULE: Rule = rule!(
@@ -51,15 +51,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         if parsed.is_some_and(|v| v > floor || (v == floor && pre.is_empty())) {
             return Ok(vec![]);
         }
-        let range = if toml {
-            inputs
-                .toml(path)?
-                .tool_config("prek")
-                .and_then(|root| root.get(KEY)?.span())
-                .unwrap_or_default()
-        } else {
-            yaml_range(setting, source)?
-        };
+        let range = field_range(inputs.toml_hooks(path)?, KEY, setting, source)?;
         let edit = (!hooks.has_anchors
             && parsed.is_some()
             && unquote(&source[range.clone()]) == Some(version))

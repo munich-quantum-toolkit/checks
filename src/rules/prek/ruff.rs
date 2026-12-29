@@ -114,9 +114,9 @@ fn order(inputs: &Analysis) -> Result<Vec<Violation>> {
         {
             continue;
         }
-        let repos = inputs.toml_repos(path)?;
+        let root = inputs.toml_hooks(path)?;
         let range = |hook: &Hook, index| -> Option<Range<usize>> {
-            let item = repos.and_then(|r| r.get(i)?.get("hooks")?.get(index));
+            let item = super::hook_item(root, i, index);
             field_range(item, "priority", hook.priority.as_ref()?, source).ok()
         };
         let (Some(first), Some(last)) = (range(check, ci), range(format, fi)) else {
@@ -176,9 +176,8 @@ fn defaults(inputs: &Analysis) -> Result<Vec<Violation>> {
         return Ok(vec![]);
     }
     let hooks = inputs.hooks()?;
-    let repos = inputs.toml_repos(path)?;
     let mut findings = Vec::new();
-    for (i, repo) in hooks.repos.iter().enumerate() {
+    for (repo, h, item) in hooks.entries(inputs.toml_hooks(path)?) {
         // Only remove settings for tags with a verified hook manifest.
         if !repo.is_ruff()
             || !repo
@@ -189,46 +188,43 @@ fn defaults(inputs: &Analysis) -> Result<Vec<Violation>> {
         {
             continue;
         }
-        for (j, h) in repo.hooks.iter().enumerate() {
-            let id = &h.id.value;
-            let types: &[&str] = match id.as_str() {
-                "ruff-check" | "ruff" => &["python", "pyi", "jupyter"],
-                "ruff-format" => &["python", "pyi", "jupyter", "markdown"],
-                _ => continue,
-            };
-            let item = repos.and_then(|r| r.get(i)?.get("hooks")?.get(j));
-            let mut report = |key: &str, span: Range<usize>| {
-                let line = setting_line(source, &span, key).filter(|_| !hooks.has_anchors);
-                findings.push(Violation {
-                    message: format!("`{id}` already uses this `{key}` setting"),
-                    replacement: line.as_ref().map(|_| String::new()),
-                    primary: Span::new(path, source, line.unwrap_or(span)),
-                    related: None,
-                    help: format!("Remove `{key}` to inherit the hook default"),
-                });
-            };
-            if let Some(flag) = &h.require_serial
-                && flag.value
+        let id = &h.id.value;
+        let types: &[&str] = match id.as_str() {
+            "ruff-check" | "ruff" => &["python", "pyi", "jupyter"],
+            "ruff-format" => &["python", "pyi", "jupyter", "markdown"],
+            _ => continue,
+        };
+        let mut report = |key: &str, span: Range<usize>| {
+            let line = setting_line(source, &span, key).filter(|_| !hooks.has_anchors);
+            findings.push(Violation {
+                message: format!("`{id}` already uses this `{key}` setting"),
+                replacement: line.as_ref().map(|_| String::new()),
+                primary: Span::new(path, source, line.unwrap_or(span)),
+                related: None,
+                help: format!("Remove `{key}` to inherit the hook default"),
+            });
+        };
+        if let Some(flag) = &h.require_serial
+            && flag.value
+        {
+            report(
+                "require_serial",
+                field_range(item, "require_serial", flag, source)?,
+            );
+        }
+        if let Some(list) = &h.types_or
+            && list.value.len() == types.len()
+            && types.iter().all(|t| list.value.iter().any(|v| v == t))
+        {
+            let mut span = field_range(item, "types_or", list, source)?;
+            // YAML reports only the opening bracket of a flow sequence.
+            if &source[span.clone()] == "["
+                && let Some((items, _)) = source[span.end..].split_once(']')
+                && !items.contains(['\n', '#'])
             {
-                report(
-                    "require_serial",
-                    field_range(item, "require_serial", flag, source)?,
-                );
+                span.end += items.len() + 1;
             }
-            if let Some(list) = &h.types_or
-                && list.value.len() == types.len()
-                && types.iter().all(|t| list.value.iter().any(|v| v == t))
-            {
-                let mut span = field_range(item, "types_or", list, source)?;
-                // YAML reports only the opening bracket of a flow sequence.
-                if &source[span.clone()] == "["
-                    && let Some((items, _)) = source[span.end..].split_once(']')
-                    && !items.contains(['\n', '#'])
-                {
-                    span.end += items.len() + 1;
-                }
-                report("types_or", span);
-            }
+            report("types_or", span);
         }
     }
     Ok(findings)

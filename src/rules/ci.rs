@@ -352,8 +352,7 @@ fn check_ty(
     inputs: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Violation>> {
-    let files = inputs.files;
-    let source = &files[path];
+    let source = &inputs.files[path];
     let calls = workflow.lint_jobs(path, &TY_HOOK, skipped);
     if calls.is_empty() {
         return Ok(vec![]);
@@ -378,9 +377,7 @@ fn check_ty(
     for (job, uses) in calls {
         findings.push(Violation {
             primary: location(path, source, uses)?,
-            related: selection
-                .first
-                .and_then(|id| location(name, &files[name], id).ok()),
+            related: selection.first.clone(),
             message: format!("Job `{job}` requests `ty` but {reason}"),
             help: format!("{action} in {name} or set `enable-ty: false` for this job"),
             replacement: None,
@@ -443,7 +440,7 @@ fn literal(raw: &str, value: &str) -> bool {
     raw == value || raw == format!("'{value}'") || raw == format!("\"{value}\"")
 }
 
-pub(super) fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
+fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
     Ok(string_span(
         path,
         source,
@@ -452,7 +449,7 @@ pub(super) fn location(path: &str, source: &str, uses: &Spanned<String>) -> Resu
     ))
 }
 
-fn string_span(path: &str, source: &str, range: Range<usize>, text: &str) -> Span {
+pub(super) fn string_span(path: &str, source: &str, range: Range<usize>, text: &str) -> Span {
     let start = range.start;
     let range = source[range.clone()]
         .find(text)

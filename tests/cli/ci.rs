@@ -166,6 +166,17 @@ jobs:
     )
     .unwrap();
     check(root, &["--select", "CI101", "--strict"], 0);
+    let filtered =
+        "[[repos]]\nrepo='local'\n[[repos.hooks]]\nid='types'\nalias='ty'\nstages=['pre-push']";
+    fs::write(root.join("prek.toml"), filtered).unwrap();
+    let report = check_json(root, &["--select", "CI101", "prek.toml"], 1);
+    let diagnostics = report["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 2);
+    for issue in diagnostics {
+        assert_eq!(issue["related"]["path"], "prek.toml");
+        assert_eq!(issue["related"]["line"], 4);
+        assert_eq!(issue["related"]["column"], 5);
+    }
     fs::write(root.join("prek.toml"), "repos = []").unwrap();
     check(root, &["--select", "CI101", "prek.toml"], 1);
     fs::remove_file(root.join("prek.toml")).unwrap();

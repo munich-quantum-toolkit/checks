@@ -15,8 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Span, Value, Violation};
-use crate::rules::{ci::yaml_range, package::PATH};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Span, Value, Violation, field_range};
+use crate::rules::package::PATH;
 use anyhow::Result;
 use globset::Glob;
 use regex::Regex;
@@ -82,31 +82,22 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
     let path = inputs.hook_config().unwrap();
     let source = &inputs.files[path];
     let hooks = inputs.hooks()?;
-    let repos = inputs.toml_repos(path)?;
     let global = includes(hooks.files.as_ref(), hooks.exclude.as_ref());
     let mut range = None;
-    for (i, repo) in hooks.repos.iter().enumerate() {
-        for (j, hook) in repo.hooks.iter().enumerate() {
-            if hook.id.value != "validate-pyproject" {
-                continue;
-            }
-            if global
-                && repo
-                    .repo
-                    .as_deref()
-                    .is_some_and(|url| url.trim_end_matches(".git") == STORE)
-                && validates(hook, &hooks.default_stages)
-            {
-                return Ok(vec![]);
-            }
-            range = if let Some(repos) = repos {
-                repos
-                    .get(i)
-                    .and_then(|r| r.get("hooks")?.get(j)?.get("id")?.span())
-            } else {
-                Some(yaml_range(&hook.id, source)?)
-            };
+    for (repo, hook, item) in hooks.entries(inputs.toml_hooks(path)?) {
+        if hook.id.value != "validate-pyproject" {
+            continue;
         }
+        if global
+            && repo
+                .repo
+                .as_deref()
+                .is_some_and(|url| url.trim_end_matches(".git") == STORE)
+            && validates(hook, &hooks.default_stages)
+        {
+            return Ok(vec![]);
+        }
+        range = Some(field_range(item, "id", &hook.id, source)?);
     }
     Ok(vec![Violation {
         primary: Span::new(path, source, range.unwrap_or_default()),
