@@ -22,7 +22,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     sync::LazyLock,
 };
-use toml_edit::{Document, Item, Key, TableLike, Value};
+use toml_edit::{Document, Item, Key, Value};
 
 pub const MISSING: Rule = rule!(
     "PKG101",
@@ -78,40 +78,6 @@ pub const LICENSE: Rule = rule!(
     "license-classifier",
     Fix::Migration,
     Check::Project(|project| project.license_classifiers()),
-);
-
-pub const WHEEL_PROJECT: Rule = rule!(
-    "PKG118",
-    "implicit-wheel-build-project",
-    Fix::Migration,
-    Check::Project(|project| {
-        let mut findings = Vec::new();
-        project.wheel_values("before-build", |value| {
-            let (Some(command), Some(span)) = (project.literal(value), value.span()) else {
-                return;
-            };
-            let Some((_, None)) = install_groups(command) else {
-                return;
-            };
-            let Some((prefix, flags)) = command.split_once("--") else {
-                return;
-            };
-            // A TOML literal keeps shell quotes visible to the other group checks.
-            let replacement = (!command.contains('\''))
-                .then(|| format!("'{prefix}--project \"{{package}}\" --{flags}'"));
-            findings.push(Finding {
-                code: WHEEL_PROJECT.code,
-                severity: Default::default(),
-                primary: Span::new(PATH, project.doc.raw(), span),
-                related: project.group_table(),
-                message: "`before-build` resolves uv groups from the working directory".into(),
-                help: "Use `--project \"{package}\"` to read groups from the package being built"
-                    .into(),
-                replacement,
-            });
-        });
-        findings
-    }),
 );
 
 pub(super) const PATH: &str = "pyproject.toml";
@@ -257,32 +223,6 @@ pub(super) fn pin<'a>(values: &'a toml_edit::Array, package: &str) -> Option<Pin
         spec,
         range: value.span()?,
     })
-}
-
-/// Restrict edits to complete, direct uv commands that use this checkout.
-fn install_groups(raw: &str) -> Option<(Vec<&str>, Option<&str>)> {
-    let mut args = raw.split_ascii_whitespace();
-    if !args.by_ref().take(3).eq(["uv", "pip", "install"]) {
-        return None;
-    }
-    let mut groups = Vec::new();
-    let mut project = None;
-    while let Some(arg) = args.next() {
-        let (flag, value) = match arg.split_once('=') {
-            Some(pair) => pair,
-            None => (arg, args.next()?),
-        };
-        let value = super::unquote(value)?;
-        match flag {
-            "--group" if valid_name(value) => groups.push(value),
-            "--project" if matches!(value, "{package}" | "{project}" | ".") => {
-                project = Some(value)
-            }
-            "--only-binary" if valid_name(value) || value == ":all:" => (),
-            _ => return None,
-        }
-    }
-    (!groups.is_empty()).then_some((groups, project))
 }
 
 pub(super) type Names = BTreeMap<String, Vec<Key>>;
@@ -654,50 +594,8 @@ impl<'a> Project<'a> {
         findings
     }
 
-    pub(super) fn wheel_values(&self, field: &str, mut consume: impl FnMut(&Value)) {
-        let Some(wheel) = self.get(&["tool", "cibuildwheel"]) else {
-            return;
-        };
-        let mut visit = |table: &dyn TableLike| {
-            if let Some(value) = table.get(field).and_then(Item::as_value) {
-                if let Some(array) = value.as_array() {
-                    // Earlier shell commands can change the working directory.
-                    if matches!(field, "before-build" | "before-test") && array.len() > 1 {
-                        return;
-                    }
-                    for item in array {
-                        consume(item);
-                    }
-                } else {
-                    consume(value);
-                }
-            }
-        };
-        if let Some(table) = wheel.as_table_like() {
-            visit(table);
-        }
-        for platform in ["linux", "macos", "windows", "pyodide", "ios", "android"] {
-            if let Some(table) = wheel.get(platform).and_then(Item::as_table_like) {
-                visit(table);
-            }
-        }
-        if let Some(overrides) = wheel.get("overrides") {
-            for table in overrides.as_array_of_tables().into_iter().flatten() {
-                visit(table);
-            }
-            for table in overrides
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_inline_table)
-            {
-                visit(table);
-            }
-        }
-    }
-
     // Escapes and multiline strings do not have a one-to-one byte mapping.
-    fn literal(&self, value: &Value) -> Option<&str> {
+    pub(super) fn literal(&self, value: &Value) -> Option<&str> {
         let raw = value.as_str()?;
         let span = value.span()?;
         let text = self.doc.raw().get(span.start + 1..span.end - 1)?;
@@ -788,8 +686,8 @@ impl<'a> Project<'a> {
         match field {
             "test-groups" => raw.split_whitespace().for_each(visit),
             "before-build" | "before-test" => {
-                if let Some((groups, _)) = install_groups(raw) {
-                    groups.into_iter().for_each(visit);
+                if let Some(install) = super::wheel::install_groups(raw) {
+                    install.groups.into_iter().for_each(visit);
                 }
             }
             _ => visit(raw),

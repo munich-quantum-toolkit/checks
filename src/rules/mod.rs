@@ -68,6 +68,7 @@ mod review;
 mod selectors;
 mod tools;
 pub(crate) mod vendor;
+mod wheel;
 
 use crate::diagnostic::Finding;
 use anyhow::{Context, Result};
@@ -166,7 +167,8 @@ pub const RULES: &[Rule] = &[
     docs::urls::DOCUMENTATION,
     docs::urls::CHANGELOG,
     cache::DIRECTORY,
-    package::WHEEL_PROJECT,
+    wheel::WHEEL_PROJECT,
+    wheel::TEST_GROUPS,
     prek::MISSING,
     prek::FILTERED,
     prek::ruff::ORDER,

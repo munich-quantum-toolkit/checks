@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PKG119]** · `wheel-test-group-install` · Opt-in migration\
+  Declare wheel test dependencies with cibuildwheel's `test-groups`. ([#160])
+  ([**@burgholzer**])
 - **[PKG118]** · `implicit-wheel-build-project` · Opt-in migration\
   Resolve uv build groups in the package that cibuildwheel is building. ([#159])
   ([**@burgholzer**])
@@ -617,6 +620,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#160]: https://github.com/munich-quantum-toolkit/checks/pull/160
 [#159]: https://github.com/munich-quantum-toolkit/checks/pull/159
 [#158]: https://github.com/munich-quantum-toolkit/checks/pull/158
 [#157]: https://github.com/munich-quantum-toolkit/checks/pull/157
@@ -853,6 +857,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG116]: docs/rules/PKG116.md
 [PKG117]: docs/rules/PKG117.md
 [PKG118]: docs/rules/PKG118.md
+[PKG119]: docs/rules/PKG119.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md

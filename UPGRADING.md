@@ -90,6 +90,10 @@ If you pass `--config preview=false` to Ruff, review the formatting diff before
 applying `LINT104`. The global override will now reach the formatter even where
 a matching local setting used to take precedence. ([#157]) ([**@burgholzer**])
 
+Rerun the wheel tests after applying `PKG119`. With `test-groups`, cibuildwheel
+installs the wheel before the test dependencies. Review platform overrides and
+custom installer flags together. ([#160]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -216,6 +220,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#160]: https://github.com/munich-quantum-toolkit/checks/pull/160
 [#157]: https://github.com/munich-quantum-toolkit/checks/pull/157
 [#153]: https://github.com/munich-quantum-toolkit/checks/pull/153
 [#152]: https://github.com/munich-quantum-toolkit/checks/pull/152
