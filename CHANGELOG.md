@@ -27,6 +27,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- [NOX102] and [NOX104] require `mqt-nox` 1.1.0 or newer in inline metadata and
+  the development group. Both can now raise old requirements. ([#134])
+  ([**@burgholzer**])
 - [PKG108] uses the higher of the shared and project uv minimums for the dev
   container. ([#133]) ([**@burgholzer**])
 - [REL105] requires bold contributor credits and updates the matching GitHub
@@ -62,6 +65,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Removed
 
+- [NOX105] is redundant once every supported `mqt-nox` accepts test groups.
+  ([#134]) ([**@burgholzer**])
 - [PREK104] no longer checks the uv lock hook revision. Keep the hook current
   with Renovate. ([#133]) ([**@burgholzer**])
 - Retire [REL104] and [REL107]. Use rumdl for unresolved Markdown references and
@@ -524,6 +529,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#134]: https://github.com/munich-quantum-toolkit/checks/pull/134
 [#133]: https://github.com/munich-quantum-toolkit/checks/pull/133
 [#132]: https://github.com/munich-quantum-toolkit/checks/pull/132
 [#131]: https://github.com/munich-quantum-toolkit/checks/pull/131
@@ -692,7 +698,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [NOX102]: docs/rules/NOX102.md
 [NOX103]: docs/rules/NOX103.md
 [NOX104]: docs/rules/NOX104.md
-[NOX105]: docs/rules/NOX105.md
+[NOX105]: https://github.com/munich-quantum-toolkit/checks/blob/v0.0.3/docs/rules/NOX105.md
 [NOX106]: docs/rules/NOX106.md
 [NOX107]: docs/rules/NOX107.md
 [NOX108]: docs/rules/NOX108.md

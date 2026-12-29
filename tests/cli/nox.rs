@@ -243,32 +243,51 @@ fn nox104_migrates_only_an_older_dev_constraint_and_keeps_source_locations() {
 }
 
 #[test]
-fn nox105_checks_explicit_groups_only_on_tests_with_a_narrow_script_pin() {
+fn nox_versions_require_a_modern_api_even_without_a_custom_groups_call() {
     let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("noxfile.py");
-    let script = r#"# /// script
-# dependencies = ["MQT.Nox==1.0.*"]
-# ///
-import mqt.nox
-mqt.nox.tests(session, groups=custom)
-mqt.nox.tests(session, **options)
-mqt.nox.utils.install(session, groups=["test"])
-other.tests(session, groups=["test"])
-"#;
-    let args = ["--select", "NOX105"];
+    let root = dir.path();
+    let file = root.join("noxfile.py");
+    let project = root.join("pyproject.toml");
+    let script = "# /// script\r\n# dependencies = [\r\n#   'MQT.Nox~=1.0.2', # π\r\n# ]\r\n# ///\r\nimport mqt.nox\r\n";
+    let dev = "[dependency-groups]\nDev = ['mqt-nox~=1.0.2']\n";
+    let codes = "NOX102,NOX104";
+    let args = ["--select", codes, "--fix", "--allow-migration", codes];
     fs::write(&file, script).unwrap();
-    let report = check_json(dir.path(), &args, 1);
-    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
-    assert_eq!(report["diagnostics"][0]["primary"]["line"], 5);
-    assert_eq!(report["diagnostics"][0]["related"]["line"], 2);
-    for spec in [
-        "~=1.0",
-        "~=1.1.0",
-        "==1.0.2; sys_platform == 'darwin'",
-        "~=1.0.1\", \"mqt-nox~=1.1.0",
+    fs::write(&project, dev).unwrap();
+    let before = check_json(root, &["--select", codes, "--fix"], 1);
+    assert_eq!(before["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(before["diagnostics"][0]["primary"]["line"], 3);
+    assert_eq!(before["changed"], serde_json::json!([]));
+    check(root, &args, 0);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        script.replace("1.0.2", "1.1.0")
+    );
+    assert_eq!(
+        fs::read_to_string(&project).unwrap(),
+        dev.replace("1.0.2", "1.1.0")
+    );
+    fs::remove_file(&file).unwrap();
+    fs::write(&project, dev.replace("~=1.0.2", ">=1")).unwrap();
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&project).unwrap(),
+        dev.replace("~=1.0.2", ">=1.1.0")
+    );
+    fs::remove_file(&project).unwrap();
+    for (spec, status) in [
+        ("~=1.11.0", 0),
+        (">=1.2,<2", 0),
+        ("==1.0.*", 1),
+        ("~=0.9.4", 1),
+        (">=1.0,<1.1", 1),
+        ("~=1.0.2; python_version < \"3.13\"", 1),
     ] {
-        fs::write(&file, script.replace("==1.0.*", spec)).unwrap();
-        check_json(dir.path(), &args, 0);
+        let text = script.replace("~=1.0.2", spec);
+        fs::write(&file, &text).unwrap();
+        check(root, &args, status);
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
     }
 }
 

@@ -132,7 +132,6 @@ pub const RULES: &[Rule] = &[
     nox::script::DEPENDENCY,
     nox::SPELLING,
     nox::script::VERSIONS,
-    nox::script::GROUPS,
     nox::SEQUENCE,
     nox::SELECTOR,
     nox::PYTEST_COV,

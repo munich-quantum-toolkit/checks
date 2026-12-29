@@ -149,13 +149,13 @@ files when they explicitly declare a mirror.
 
 [NOX101](rules/NOX101.md) checks MQT Nox dependency groups. Passing either
 `noxfile.py` or `pyproject.toml` checks both files. [NOX102](rules/NOX102.md)
-checks inline dependencies in `noxfile.py`. [NOX103](rules/NOX103.md) fixes the
-spelling of explicit group references. [NOX104](rules/NOX104.md) compares
-`mqt-nox` versions in the script and the development group.
-[NOX105](rules/NOX105.md) checks support for custom test groups.
-[NOX106](rules/NOX106.md) catches single strings expanded into individual
-characters. [NOX107](rules/NOX107.md) checks the groups and extras passed to
-`uv sync` through `install_args`. Python is parsed without executing it.
+requires a current `mqt-nox` dependency in inline script metadata.
+[NOX103](rules/NOX103.md) fixes the spelling of explicit group references.
+[NOX104](rules/NOX104.md) applies the same minimum in the development group and
+compares its release line with the script. [NOX106](rules/NOX106.md) catches
+single strings expanded into individual characters. [NOX107](rules/NOX107.md)
+checks the groups and extras passed to `uv sync` through `install_args`. Python
+is parsed without executing it.
 
 [NOX108](rules/NOX108.md) checks that the test groups supply pytest-cov for MQT
 Nox's coverage options. Review the dependency and run `uv lock` after applying
