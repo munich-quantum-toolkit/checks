@@ -15,12 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, yaml_range};
+use super::{Analysis, Check, Finding, Fix, Rule, Span, Step, Workflow, yaml_range};
 use anyhow::Result;
 use regex::Regex;
-use serde::Deserialize;
-use serde_json::Value;
-use serde_saphyr::Spanned;
 use std::{collections::BTreeSet, ops::Range, sync::LazyLock};
 
 pub const CONDITION: Rule = rule!(
@@ -45,34 +42,12 @@ pub const EXCEPTIONS: Rule = rule!(
 
 pub(super) const ACTION: &str = "re-actors/alls-green@";
 
-#[derive(Deserialize)]
-pub(super) struct Step {
-    pub(super) uses: Option<Spanned<String>>,
-    pub(super) run: Option<Spanned<String>>,
-    #[serde(rename = "working-directory")]
-    pub(super) working_directory: Option<Value>,
-    #[serde(default)]
-    with: Options,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-struct Options {
-    jobs: Option<Value>,
-    allowed_skips: Option<Spanned<Value>>,
-    allowed_failures: Option<Spanned<Value>>,
-}
-
 impl Step {
     fn gate(&self) -> bool {
-        self.uses
-            .as_ref()
-            .is_some_and(|s| s.value.starts_with(ACTION))
+        self.uses(ACTION)
             && self
-                .with
-                .jobs
-                .as_ref()
-                .and_then(Value::as_str)
+                .input("jobs")
+                .and_then(|input| input.value.as_str())
                 .is_some_and(|s| {
                     s.split_ascii_whitespace()
                         .collect::<String>()
@@ -170,11 +145,10 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                 continue;
             }
             let dependencies = &needs.value;
-            for (field, input) in [
-                ("allowed-skips", &step.with.allowed_skips),
-                ("allowed-failures", &step.with.allowed_failures),
-            ] {
-                let Some(input) = input else { continue };
+            for field in ["allowed-skips", "allowed-failures"] {
+                let Some(input) = step.input(field) else {
+                    continue;
+                };
                 let Some(raw) = input.value.as_str() else {
                     continue;
                 };

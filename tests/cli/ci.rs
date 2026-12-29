@@ -498,3 +498,47 @@ fn ci115_keeps_commented_inline_and_aliased_inputs_for_review() {
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
     }
 }
+
+#[test]
+fn required_artifact_uploads_fail_when_the_path_matches_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let workflows = root.join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    let path = workflows.join("uploads.yml");
+    let source = r#"jobs:
+  build:
+    steps:
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with: {path: website, IF-NO-FILES-FOUND: 'warn'} # preview
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          path: logs/
+      - uses: actions/download-artifact@v8
+        with:
+          path: wheelhouse/
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = ["--select", "CI117", "--fix", "--allow-migration", "CI117"];
+    let result = check_json(root, &args[..3], 1);
+    assert_eq!(result["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source
+            .replacen("path:", "if-no-files-found: error\r\n          path:", 1)
+            .replace("'warn'", "'error'")
+    );
+    fs::write(&path, source.replace("name: wheel", "name: &label wheel")).unwrap();
+    let report = check_json(root, &args, 1);
+    assert!(report["changed"].as_array().unwrap().is_empty());
+}

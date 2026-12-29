@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[CI117]** · `missing-artifact-error` · Opt-in migration\
+  Fail unconditional GitHub Actions uploads if no files match. ([#151])
+  ([**@burgholzer**])
 - **[CPP109]** · `gtest-comparison` · Opt-in migration\
   Show both operands when a GoogleTest comparison fails. ([#150])
   ([**@burgholzer**])
@@ -579,6 +582,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#151]: https://github.com/munich-quantum-toolkit/checks/pull/151
 [#150]: https://github.com/munich-quantum-toolkit/checks/pull/150
 [#149]: https://github.com/munich-quantum-toolkit/checks/pull/149
 [#148]: https://github.com/munich-quantum-toolkit/checks/pull/148
@@ -737,6 +741,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI114]: docs/rules/CI114.md
 [CI115]: docs/rules/CI115.md
 [CI116]: docs/rules/CI116.md
+[CI117]: docs/rules/CI117.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
 [CMAKE103]: docs/rules/CMAKE103.md

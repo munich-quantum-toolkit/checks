@@ -15,6 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod artifacts;
 pub(super) mod defaults;
 pub(super) mod docs;
 pub(super) mod filters;
@@ -89,12 +90,39 @@ pub struct Workflow {
 }
 
 #[derive(Deserialize)]
+struct Step {
+    uses: Option<Spanned<String>>,
+    run: Option<Spanned<String>>,
+    #[serde(rename = "if")]
+    condition: Option<Value>,
+    #[serde(rename = "working-directory")]
+    working_directory: Option<Value>,
+    #[serde(default)]
+    with: BTreeMap<String, Spanned<Value>>,
+}
+
+impl Step {
+    fn input(&self, name: &str) -> Option<&Spanned<Value>> {
+        self.with
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value)
+    }
+
+    fn uses(&self, action: &str) -> bool {
+        self.uses
+            .as_ref()
+            .is_some_and(|s| s.value.starts_with(action))
+    }
+}
+
+#[derive(Deserialize)]
 struct Job {
     uses: Option<Spanned<String>>,
     strategy: Option<Value>,
     needs: Option<Spanned<Value>>,
     #[serde(default)]
-    steps: Vec<gates::Step>,
+    steps: Vec<Step>,
     defaults: Option<Value>,
     #[serde(rename = "if", default, deserialize_with = "present")]
     condition: Option<Spanned<Value>>,
@@ -196,7 +224,7 @@ pub(super) fn parse_yaml<T: serde::de::DeserializeOwned>(source: &str) -> Result
 
 impl Workflow {
     pub fn parse(source: &str) -> Result<Self> {
-        if ![WORKFLOWS, ACTIONS, gates::ACTION]
+        if ![WORKFLOWS, ACTIONS, gates::ACTION, artifacts::ACTION]
             .iter()
             .any(|prefix| source.contains(prefix))
             && !selectors::candidate(source)
@@ -385,8 +413,13 @@ fn insert_before(
 ) -> (Range<usize>, Option<String>) {
     let Some(prefix) = source[..value.start]
         .trim_end()
-        .strip_suffix(':')
-        .and_then(|name| name.strip_suffix(key))
+        // Block scalar spans start after the header.
+        .rsplit_once(':')
+        .filter(|(_, style)| {
+            style.is_empty()
+                || (!style.contains('\n') && style.trim_start().starts_with(['|', '>']))
+        })
+        .and_then(|(name, _)| name.strip_suffix(key))
     else {
         return (value, None);
     };

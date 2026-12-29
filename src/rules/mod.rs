@@ -101,6 +101,7 @@ pub const RULES: &[Rule] = &[
     ci::docs::BUILD,
     ci::defaults::REDUNDANT,
     ci::SELECTOR,
+    ci::artifacts::RULE,
     cmake::MINIMUM,
     cmake::VERSION,
     presets::DOCUMENTED,

@@ -74,7 +74,8 @@ releases. [CI113](rules/CI113.md) checks the builder paths used for
 documentation publication. [CI114](rules/CI114.md) checks the builder's Nox
 session. [CI115](rules/CI115.md) removes explicit C++ inputs that match the MQT
 Workflows defaults. [CI116](rules/CI116.md) checks group and extra names in
-workflow commands against the root Python project.
+workflow commands against the root Python project. [CI117](rules/CI117.md) makes
+unconditional artifact uploads fail when their paths match no files.
 
 ### CMAKE · Native dependencies
 
