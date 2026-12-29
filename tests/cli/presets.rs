@@ -24,6 +24,19 @@ const PRESETS: &str = "CMakePresets.json";
 const CPP: &str = "munich-quantum-toolkit/workflows/.github/workflows/reusable-cpp-";
 
 #[test]
+fn project_markers_only_need_parsing_for_a_scheduled_guide() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("CMakeLists.txt"), "project(\n").unwrap();
+    let args = ["--select", "CMAKE104,CMAKE105,REV101", "--strict"];
+    check(root, &args, 1);
+    fs::write(root.join("README.md"), "Use CMake >=3.28.").unwrap();
+    check(root, &["--select", "CMAKE105,REV101", "--strict"], 1);
+    let report = check_json(root, &args, 2);
+    assert_eq!(report["skipped"], json!(["Cannot parse CMakeLists.txt"]));
+}
+
+#[test]
 fn projects_need_shared_presets_even_without_workflows() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

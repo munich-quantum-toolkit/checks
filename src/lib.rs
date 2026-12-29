@@ -375,6 +375,15 @@ impl Plan {
             .transpose()?;
         inputs.cmake_minimum = files
             .get(rules::CMAKE_ROOT)
+            // Other checks only use CMakeLists.txt to identify a native project.
+            .filter(|_| {
+                self.tasks.values().flatten().any(|r| {
+                    matches!(
+                        r.check,
+                        Check::ProjectDocs { metadata, .. } if metadata == rules::CMAKE_ROOT
+                    )
+                })
+            })
             .map(|s| rules::cmake_minimum(s, &mut report.skipped))
             .transpose()?
             .flatten();
