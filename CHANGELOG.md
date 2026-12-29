@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Make the [CMAKE106] and [CMAKE107] edits produce identical files in either
+  approval order, including presets with extra space before a comma. ([#188])
+  ([**@burgholzer**])
 - Recognize a single optional `.git` suffix consistently across hook checks.
   This keeps `ty` and whitespace migrations off unrelated repositories and stops
   lookalikes from satisfying [PREK108]. ([#187]) ([**@burgholzer**])
@@ -669,6 +672,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#188]: https://github.com/munich-quantum-toolkit/checks/pull/188
 [#187]: https://github.com/munich-quantum-toolkit/checks/pull/187
 [#184]: https://github.com/munich-quantum-toolkit/checks/pull/184
 [#183]: https://github.com/munich-quantum-toolkit/checks/pull/183

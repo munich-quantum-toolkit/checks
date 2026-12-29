@@ -16,6 +16,7 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Fix, Names, PATH, Result, Rule, Source, Violation};
+use anyhow::Context;
 use serde_json::{Value, value::RawValue};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,6 +42,11 @@ pub const RETRY: Rule = rule!(
     },
 );
 
+fn retry(preset: &super::Preset) -> Option<&serde_json::Map<String, Value>> {
+    let repeat = preset.execution.as_ref()?.get("repeat")?.as_object()?;
+    (repeat.get("mode")? == "until-pass" && repeat.get("count")?.as_u64()? > 1).then_some(repeat)
+}
+
 fn retries(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let presets = inputs.presets()?;
     if presets.includes_files() {
@@ -51,23 +57,18 @@ fn retries(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
         .0
         .iter()
         .enumerate()
-        .filter(|(_, preset)| {
-            let repeat = preset.execution.as_ref().and_then(|e| e.get("repeat"));
-            repeat.is_some_and(|r| {
-                r["mode"] == "until-pass" && r["count"].as_u64().is_some_and(|n| n > 1)
-            })
-        })
+        .filter_map(|(i, preset)| Some((i, preset, retry(preset)?)))
         .peekable();
     if affected.peek().is_none() {
         return Ok(vec![]);
     }
     let raw = raw_tests(file.text)?;
     affected
-        .map(|(i, preset)| {
+        .map(|(i, preset, options)| {
             let execution = fields(raw[i])?["execution"];
             let repeat = fields(execution)?["repeat"];
             // Version 10 permits a $comment inside the repeat object.
-            let token = if fields(repeat)?.len() == 2 {
+            let token = if options.len() == 2 {
                 remove_repeat(execution.get(), repeat.get())
             } else {
                 None
@@ -95,7 +96,7 @@ fn remove_repeat<'a>(object: &'a str, value: &str) -> Option<&'a str> {
         .trim_end()
         .strip_suffix("\"repeat\"")?;
     if let Some(prefix) = before.trim_end().strip_suffix(',') {
-        return Some(&object[prefix.len()..span.end]);
+        return Some(&object[prefix.trim_end().len()..span.end]);
     }
     let end = object[span.end..]
         .trim_start()
@@ -105,12 +106,16 @@ fn remove_repeat<'a>(object: &'a str, value: &str) -> Option<&'a str> {
 }
 
 fn fields(raw: &RawValue) -> Result<BTreeMap<String, &RawValue>> {
-    Ok(serde_json::from_str(raw.get())?)
+    serde_json::from_str(raw.get()).context(PATH)
 }
 
 fn raw_tests(source: &str) -> Result<Vec<&RawValue>> {
-    let doc: BTreeMap<String, &RawValue> = serde_json::from_str(source)?;
-    Ok(serde_json::from_str(doc["testPresets"].get())?)
+    #[derive(serde::Deserialize)]
+    struct Tests<'a> {
+        #[serde(borrow, rename = "testPresets")]
+        presets: Vec<&'a RawValue>,
+    }
+    Ok(serde_json::from_str::<Tests>(source)?.presets)
 }
 
 impl Names {
@@ -166,7 +171,8 @@ fn check(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     groups
         .into_iter()
         .map(|(i, names)| {
-            let (token, text) = edit(raw[i])?;
+            let removable = retry(&tests.0[i]).is_some_and(|options| options.len() == 2);
+            let (token, text) = edit(raw[i], removable)?;
             Ok(Violation {
                 primary: file.span_of(token),
                 related: None,
@@ -184,7 +190,7 @@ fn check(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
         .collect()
 }
 
-fn edit(preset: &RawValue) -> Result<(&str, String)> {
+fn edit(preset: &RawValue, removable: bool) -> Result<(&str, String)> {
     let (obj, setting, only_repeat) = if let Some(execution) = fields(preset)?.get("execution") {
         let options = fields(execution)?;
         if let Some(action) = options.get("noTestsAction") {
@@ -193,7 +199,7 @@ fn edit(preset: &RawValue) -> Result<(&str, String)> {
         (
             execution.get(),
             r#""noTestsAction": "error""#,
-            options.len() == 1 && options.contains_key("repeat"),
+            removable && options.len() == 1,
         )
     } else {
         (
@@ -205,20 +211,21 @@ fn edit(preset: &RawValue) -> Result<(&str, String)> {
     let inner = &obj[1..obj.len() - 1];
     let end = inner.trim_end().len();
     if end == 0 {
-        // Reuse the gap on each side when deleting a retry emptied the object.
-        let at = inner
-            .rfind("\r\n")
-            .or_else(|| inner.rfind('\n'))
-            .unwrap_or(inner.len() / 2);
+        let at = gap_index(inner);
         return Ok((&inner[at..at], setting.to_string()));
     }
-    let gap = &inner[..inner.len() - inner.trim_start().len()];
-    let insertion = format!(",{gap}{setting}");
+    let indent = &inner[..inner.len() - inner.trim_start().len()];
     if only_repeat {
-        // Let the edit engine apply a nested retry removal before adding the first remaining key.
-        let mut updated = obj.to_owned();
-        updated.insert_str(end + 1, &insertion);
-        return Ok((obj, updated));
+        // A nested removal joins both gaps. Use the same split in either approval order.
+        let gap = format!("{indent}{}", &inner[end..]);
+        let (left, right) = gap.split_at(gap_index(&gap));
+        let repeat = inner.trim();
+        return Ok((obj, format!("{{{left}{repeat},{left}{setting}{right}}}")));
     }
-    Ok((&inner[end..end], insertion))
+    Ok((&inner[end..end], format!(",{indent}{setting}")))
+}
+
+fn gap_index(gap: &str) -> usize {
+    gap.rfind('\n')
+        .map_or(gap.len() / 2, |i| gap[..i].trim_end_matches('\r').len())
 }
