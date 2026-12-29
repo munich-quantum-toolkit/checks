@@ -224,3 +224,45 @@ fn release_headings_link_to_a_definition() {
         }
     }
 }
+
+#[test]
+fn documented_rule_selections_work_on_the_cli() {
+    let dir = tempfile::tempdir().unwrap();
+    let current = include_str!("../UPGRADING.md")
+        .split("\n## [")
+        .nth(1)
+        .unwrap();
+    let pages = RULES.iter().map(|rule| rule.explanation).chain([
+        include_str!("../README.md"),
+        include_str!("../docs/usage.md"),
+        include_str!("../docs/development.md"),
+        current,
+    ]);
+    let mut invalid = Vec::new();
+    for doc in pages {
+        for event in pulldown_cmark::Parser::new(doc) {
+            let pulldown_cmark::Event::Code(code) = event else {
+                continue;
+            };
+            let args = code.strip_prefix("mqt-checks check ").unwrap_or(&code);
+            if !args.starts_with("--")
+                || !(args.contains("--allow-migration ") || args.contains("--select "))
+            {
+                continue;
+            }
+            let output = Command::new(env!("CARGO_BIN_EXE_mqt-checks"))
+                .current_dir(dir.path())
+                .arg("check")
+                .args(args.split_ascii_whitespace())
+                .output()
+                .unwrap();
+            if !output.status.success() {
+                invalid.push(format!(
+                    "{code}\n{}",
+                    String::from_utf8_lossy(&output.stderr)
+                ));
+            }
+        }
+    }
+    assert!(invalid.is_empty(), "{}", invalid.join("\n"));
+}
