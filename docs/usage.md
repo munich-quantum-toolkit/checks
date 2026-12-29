@@ -210,13 +210,13 @@ dispatch, [QISKIT103](rules/QISKIT103.md) flags repeated minor versions and
 ### REL · Release notes
 
 [REL102](rules/REL102.md) sorts PR definitions by descending number and
-[REL103](rules/REL103.md) sorts contributor definitions by login. The visible
-credits stay in place. If [REL101](rules/REL101.md) finds a PR number mismatch,
-the command reports it for review even after fixing other issues in that file.
-[REL105](rules/REL105.md) reports unresolved contributor links and repairs
-emphasis when one existing GitHub profile identifies the same login.
-[REL106](rules/REL106.md) corrects `/pulls/NUMBER` in GitHub PR links. If a
-correction enables sorting, the same `--fix` or `--diff` includes both edits
+[REL103](rules/REL103.md) labels contributor blocks and sorts definitions by
+login. The visible credits stay in place. If [REL101](rules/REL101.md) finds a
+PR number mismatch, the command reports it for review even after fixing other
+issues in that file. [REL105](rules/REL105.md) reports unresolved contributor
+links and repairs emphasis when one existing GitHub profile identifies the same
+login. [REL106](rules/REL106.md) corrects `/pulls/NUMBER` in GitHub PR links. If
+a correction enables sorting, the same `--fix` or `--diff` includes both edits
 when both rules are selected. [REL108](rules/REL108.md) can switch a single-tag
 comparison to the matching GitHub release.
 

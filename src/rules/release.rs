@@ -130,7 +130,7 @@ fn pull_requests(file: &Release) -> Vec<Finding> {
     });
     sorted_section(
         file,
-        (&HEADER, &["[#"]),
+        (HEADER.find_iter(file.source.text).map(|m| m.end()), &["[#"]),
         &PULL_REQUESTS,
         "Order PR link definitions by descending PR number",
         |line| {
@@ -152,23 +152,74 @@ fn pull_requests(file: &Release) -> Vec<Finding> {
 
 fn contributors(file: &Release) -> Vec<Finding> {
     static HEADER: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?im)^<!--[ \t]*contributors?(?: links)?[ \t]*-->(?:[ \t]*\r?\n)+").unwrap()
+        Regex::new(r"(?i)^<!--\s*contributors?(?: links)?(?: \(sorted alphabetically\))?\s*-->$")
+            .unwrap()
     });
-    sorted_section(
+    let mut starts = Vec::new();
+    let mut findings = Vec::new();
+    const TITLE: &str = "<!-- Contributor links (sorted alphabetically) -->";
+    let text = file.source.text;
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    for (_, def) in file.parser.reference_definitions().iter() {
+        if profile(&text[def.span.clone()]).is_none() {
+            continue;
+        }
+        let before = &text[..def.span.start];
+        if !before.is_empty() && !before.ends_with('\n') {
+            continue;
+        }
+        let end = before.trim_end();
+        let line = end.rsplit('\n').next().unwrap();
+        let separated = before
+            .lines()
+            .next_back()
+            .is_none_or(|s| s.trim().is_empty());
+        if !separated && (line.starts_with("[**@") || line.starts_with("[@")) {
+            continue;
+        }
+        if line.ends_with("-->") && !HEADER.is_match(line) {
+            continue;
+        }
+        starts.push(def.span.start);
+        if line == TITLE {
+            continue;
+        }
+        let start = end.len() - line.len();
+        let (range, replacement) = if line.ends_with("-->") {
+            (start..end.len(), TITLE.to_owned())
+        } else {
+            let gap = if separated { "" } else { newline };
+            (
+                before.len()..before.len(),
+                format!("{gap}{TITLE}{newline}{newline}"),
+            )
+        };
+        findings.push(Finding {
+            code: CONTRIBUTORS.code,
+            severity: Default::default(),
+            primary: file.source.span(range),
+            related: None,
+            message: "Mark contributor links as sorted alphabetically".into(),
+            help: "State the sorting convention above the contributor definitions".into(),
+            replacement: Some(replacement),
+        });
+    }
+    findings.extend(sorted_section(
         file,
-        (&HEADER, &["[**@", "[@"]),
+        (starts, &["[**@", "[@"]),
         &CONTRIBUTORS,
         "Order contributor link definitions alphabetically by GitHub login",
         |line| {
             let (style, login) = profile(line)?;
             Some((style, login.to_ascii_lowercase()))
         },
-    )
+    ));
+    findings
 }
 
 fn sorted_section<'a, K: Ord>(
     file: &Release<'a>,
-    (header, prefixes): (&Regex, &[&str]),
+    (starts, prefixes): (impl IntoIterator<Item = usize>, &[&str]),
     rule: &Rule,
     message: &str,
     key: impl Fn(&'a str) -> Option<(&'a str, K)>,
@@ -176,13 +227,13 @@ fn sorted_section<'a, K: Ord>(
     let mut findings = Vec::new();
     let source = file.source.text;
     let defs = file.parser.reference_definitions();
-    'section: for marker in header.find_iter(source) {
-        let start = marker.end();
-        let newline = if marker.as_str().ends_with("\r\n") {
-            "\r\n"
-        } else {
-            "\n"
-        };
+    'section: for start in starts {
+        let newline =
+            if source[..start].ends_with("\r\n") || (start == 0 && source.contains("\r\n")) {
+                "\r\n"
+            } else {
+                "\n"
+            };
         let mut group = None;
         let mut rows = Vec::new();
         let mut offset = start;

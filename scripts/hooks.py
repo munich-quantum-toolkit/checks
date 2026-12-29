@@ -82,7 +82,14 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         note.write_text(staged + "unrelated edit\n", encoding="utf-8")
         output = run(runner, "run", "mqt-checks", status=1)
         assert run("git", "show", f":{note.name}") == staged
-        expected = header.replace("/pdf/", "/abs/") + first + last + tail
+        expected = (
+            header.replace("/pdf/", "/abs/").replace(
+                "<!-- Contributor -->", "<!-- Contributor links (sorted alphabetically) -->"
+            )
+            + first
+            + last
+            + tail
+        )
         assert note.read_text(encoding="utf-8") == expected + "unrelated edit\n", output
         run("git", "add", "--", note.name)
         run(runner, "run", "mqt-checks")

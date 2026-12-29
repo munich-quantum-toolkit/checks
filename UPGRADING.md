@@ -176,7 +176,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 [#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
 [#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
 
-<!-- Contributor -->
+<!-- Contributor links (sorted alphabetically) -->
 
 [**@burgholzer**]: https://github.com/burgholzer
 
