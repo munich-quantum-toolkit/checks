@@ -162,6 +162,10 @@ fn ty_migrations_respect_hook_arguments_and_the_selected_project() {
         } else {
             format!("repos:\n  - repo: {repo}\n    hooks:\n      - id: ty\n        pass_filenames: true\n        args: ['--group', 'docs'] # π\n")
         }.replace('\n',"\r\n");
+        let custom = data.replace(repo, &format!("{repo}.git.git"));
+        fs::write(&path, &custom).unwrap();
+        check(root, &args, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), custom);
         fs::write(&path, &data).unwrap();
         check(root, &args, 0);
         assert_eq!(
@@ -268,6 +272,8 @@ fn validate_pyproject_must_receive_the_root_file_at_commit_time() {
     fs::write(&config, "repos: []").unwrap();
     run(0);
     fs::write(&project, "[project]\nname = 'demo'").unwrap();
+    run(1);
+    fs::write(&config, hooks.replace("store\n", "store.git.git\n")).unwrap();
     run(1);
     fs::write(&config, format!("exclude: ^vendor/\n{hooks}")).unwrap();
     run(0);
@@ -474,8 +480,16 @@ fn check_conflict_markers_even_without_a_merge_in_progress() {
         fs::read_to_string(&toml).unwrap(),
         before.replace("conflict'", r#"conflict', args = ["--assume-in-merge"]"#)
     );
-    fs::write(toml, before.replace("builtin", "local")).unwrap();
-    check(dir.path(), &args, 0);
+    for repo in [
+        "local",
+        "builtin.git",
+        "https://github.com/pre-commit/pre-commit-hooks.git.git",
+    ] {
+        let custom = before.replace("builtin", repo);
+        fs::write(&toml, &custom).unwrap();
+        check(dir.path(), &args, 0);
+        assert_eq!(fs::read_to_string(&toml).unwrap(), custom);
+    }
 }
 
 #[test]

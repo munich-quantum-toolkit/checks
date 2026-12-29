@@ -19,15 +19,7 @@ use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Source, Violation, field_r
 use crate::rules::{ci::yaml_range, package::PATH, selectors, unquote};
 use anyhow::Result;
 
-const REPO: &str = "https://github.com/astral-sh/ty-pre-commit";
-
-impl super::Repo {
-    pub(super) fn is_ty(&self) -> bool {
-        self.repo
-            .as_deref()
-            .is_some_and(|url| url.trim_end_matches(".git") == REPO)
-    }
-}
+pub(super) const REPO: &str = "https://github.com/astral-sh/ty-pre-commit";
 
 pub const SELECTOR: Rule = rule!(
     "PREK105",
@@ -59,7 +51,7 @@ fn check(file: &Source, inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>
     let hooks = inputs.hooks()?;
     let mut findings = Vec::new();
     for (repo, hook, item) in hooks.entries(inputs.toml_hooks(file.path)?) {
-        if !repo.is_ty()
+        if !repo.is_remote(REPO)
             || hook.id.value != "ty"
             || hook.entry.is_some()
             || !matches!(hook.language.as_deref(), None | Some("python"))
