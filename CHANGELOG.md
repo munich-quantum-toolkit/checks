@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[CMAKE107]** · `ctest-retry-until-pass` · Opt-in migration\
+  Remove automatic retries that let failed tests pass on a later attempt.
+  ([#163]) ([**@burgholzer**])
 - **[CMAKE106]** · `empty-ctest-suite` · Opt-in migration\
   Require CTest to fail when a test preset selects no tests. ([#162])
   ([**@burgholzer**])
@@ -626,6 +629,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#163]: https://github.com/munich-quantum-toolkit/checks/pull/163
 [#162]: https://github.com/munich-quantum-toolkit/checks/pull/162
 [#161]: https://github.com/munich-quantum-toolkit/checks/pull/161
 [#160]: https://github.com/munich-quantum-toolkit/checks/pull/160
@@ -806,6 +810,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CMAKE104]: docs/rules/CMAKE104.md
 [CMAKE105]: docs/rules/CMAKE105.md
 [CMAKE106]: docs/rules/CMAKE106.md
+[CMAKE107]: docs/rules/CMAKE107.md
 [CORE101]: docs/rules/CORE101.md
 [CORE102]: docs/rules/CORE102.md
 [CORE103]: docs/rules/CORE103.md

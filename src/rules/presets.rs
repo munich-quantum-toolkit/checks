@@ -20,7 +20,7 @@ use crate::diagnostic::{Finding, Source};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
-pub(super) mod empty;
+pub(super) mod execution;
 
 pub const PATH: &str = "CMakePresets.json";
 
