@@ -420,3 +420,58 @@ fn enforce_the_prek_minimum_in_the_active_configuration() {
         fs::remove_file(path).unwrap();
     }
 }
+
+#[test]
+fn check_conflict_markers_even_without_a_merge_in_progress() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(".pre-commit-config.yaml");
+    let args = [
+        "--select",
+        "PREK110",
+        "--fix",
+        "--allow-migration",
+        "PREK110",
+    ];
+    let config = "repos:\r\n  - repo: https://github.com/pre-commit/pre-commit-hooks\r\n    rev: v6.0.0\r\n    hooks:\r\n      - id: ";
+    let tail = "end-of-file-fixer\r\n        priority: 1\r\n";
+    let name = "check-merge-conflict";
+    let setting = "args: [--assume-in-merge]";
+    let expected =
+        format!("{config}{name}\r\n        {setting}\r\n        priority: 0\r\n      - id: {tail}");
+    for before in [
+        format!("{config}{tail}"),
+        expected.replace(&format!("        {setting}\r\n"), ""),
+    ] {
+        fs::write(&path, &before).unwrap();
+        check(dir.path(), &args[..3], 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
+        check(dir.path(), &args, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    }
+    for manual in [
+        "args: []",
+        "entry: custom",
+        "stages: [pre-push]",
+        "pass_filenames: false",
+        "args: [--, --assume-in-merge]",
+    ] {
+        let before = expected.replace(setting, manual);
+        fs::write(&path, &before).unwrap();
+        check(dir.path(), &args, 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
+    }
+    let disabled = format!("default_stages: [pre-push]\r\n{config}{tail}");
+    fs::write(&path, &disabled).unwrap();
+    check(dir.path(), &args, 1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), disabled);
+    let toml = dir.path().join("prek.toml");
+    let before = r#"repos = [{repo='builtin', hooks=[{id='check-merge-conflict'}]}]"#;
+    fs::write(&toml, before).unwrap();
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(&toml).unwrap(),
+        before.replace("conflict'", r#"conflict', args = ["--assume-in-merge"]"#)
+    );
+    fs::write(toml, before.replace("builtin", "local")).unwrap();
+    check(dir.path(), &args, 0);
+}

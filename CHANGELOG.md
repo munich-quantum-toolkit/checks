@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PREK110]** · `merge-conflict-markers` · Opt-in migration\
+  Run the standard conflict marker hook on ordinary commits, including changes
+  introduced by a patch. ([#144]) ([**@burgholzer**])
 - **[PREK109]** · `minimum-prek-version` · Opt-in migration\
   Require prek 0.6.0 or newer in the active hook configuration as well as in
   development dependencies. ([#143]) ([**@burgholzer**])
@@ -560,6 +563,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#144]: https://github.com/munich-quantum-toolkit/checks/pull/144
 [#143]: https://github.com/munich-quantum-toolkit/checks/pull/143
 [#142]: https://github.com/munich-quantum-toolkit/checks/pull/142
 [#141]: https://github.com/munich-quantum-toolkit/checks/pull/141
@@ -775,6 +779,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PREK107]: docs/rules/PREK107.md
 [PREK108]: docs/rules/PREK108.md
 [PREK109]: docs/rules/PREK109.md
+[PREK110]: docs/rules/PREK110.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md
