@@ -179,9 +179,7 @@ pub(super) fn distribution(requirement: &str) -> &str {
 }
 
 pub(super) fn requires(value: &Value, package: &str) -> bool {
-    value
-        .as_str()
-        .is_some_and(|s| canonical(distribution(s)) == package)
+    value.as_str().and_then(|s| specifier(s, package)).is_some()
 }
 
 pub(super) fn specifier<'a>(requirement: &'a str, package: &str) -> Option<&'a str> {
