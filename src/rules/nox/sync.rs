@@ -16,7 +16,8 @@
 // limitations under the License.
 
 use super::{
-    Check, Fix, NoxFile, Project, Rule, Violation, keyword, literal, requested, sequence_arguments,
+    Check, Fix, NoxFile, Project, Rule, Violation, keyword, literal, requested, sequence,
+    sequence_arguments,
 };
 use crate::{
     diagnostic::Span,
@@ -33,12 +34,8 @@ pub const SELECTOR: Rule = rule!(
 );
 
 fn arguments<'a>(value: tree_sitter::Node, source: &'a str) -> Option<Vec<&'a str>> {
-    if !matches!(value.kind(), "tuple" | "list") {
-        return None;
-    }
-    value
-        .named_children(&mut value.walk())
-        .filter(|n| n.kind() != "comment")
+    sequence(value, source, "install_args")?
+        .into_iter()
         .map(|n| literal(n, source))
         .collect()
 }

@@ -19,7 +19,7 @@ pub(super) mod patterns;
 
 use super::{
     Check, Fix, NoxFile, Project, Rule,
-    nox::{keyword, literal},
+    nox::{keyword, literal, sequence},
     package::{module_name, requires, valid_name},
 };
 use crate::diagnostic::{Span, Violation};
@@ -113,18 +113,26 @@ struct StubCall<'a> {
     splat: bool,
 }
 
+fn flags<'a, 't>(
+    items: &[Node<'t>],
+    source: &'a str,
+) -> impl Iterator<Item = (Node<'t>, Option<&'a str>)> {
+    items
+        .iter()
+        .map(move |&node| (node, literal(node, source)))
+        .take_while(|(_, arg)| *arg != Some("--"))
+}
+
 impl StubCall<'_> {
     fn custom_output(&self, source: &str) -> bool {
         self.splat
             || self.output_dir.is_some_and(|n| n.kind() != "none")
             || self.stubgen.is_some_and(|args| {
-                !matches!(args.kind(), "list" | "tuple")
-                    || args.named_children(&mut args.walk()).any(|n| {
-                        n.kind() != "comment"
-                            && literal(n, source).is_none_or(|s| {
-                                s.starts_with("-O") || s.starts_with("-o") || s.starts_with("--out")
-                            })
-                    })
+                let Some(items) = sequence(args, source, "stubgen_args") else {
+                    return true;
+                };
+                flags(&items, source)
+                    .any(|(_, flag)| flag.is_none_or(|s| output_flag(s) || s.starts_with("--out")))
             })
     }
 }
@@ -191,20 +199,14 @@ fn modules(file: &NoxFile) -> Vec<Violation> {
     findings
 }
 
-// BIND102 can wrap a single literal during the same check. Keep its meaning stable.
-fn names<'a>(node: Node<'a>, source: &'a str) -> Vec<(&'a str, Node<'a>)> {
-    let extract = |n| {
-        let name = literal(n, source)?;
-        module_name(name).then_some((name, n))
-    };
-    match node.kind() {
-        "string" => extract(node).into_iter().collect(),
-        "list" | "tuple" => node
-            .named_children(&mut node.walk())
-            .filter_map(extract)
-            .collect(),
-        _ => Vec::new(),
-    }
+fn names<'a>(node: Node<'a>, source: &'a str) -> impl Iterator<Item = (&'a str, Node<'a>)> {
+    sequence(node, source, "modules")
+        .into_iter()
+        .flatten()
+        .filter_map(move |n| {
+            let name = literal(n, source)?;
+            module_name(name).then_some((name, n))
+        })
 }
 
 fn collisions(file: &NoxFile) -> Vec<Violation> {
@@ -246,6 +248,10 @@ fn option<'a>(arg: &'a str, short: &str, long: &str) -> Option<&'a str> {
     }
 }
 
+pub(super) fn output_flag(arg: &str) -> bool {
+    option(arg, "-O", "--output-dir").is_some() || option(arg, "-o", "--output-file").is_some()
+}
+
 fn output(file: &NoxFile) -> Vec<Violation> {
     let source = file.source;
     let span = |n: Node| Span::new("noxfile.py", source, n.byte_range());
@@ -260,25 +266,22 @@ fn output(file: &NoxFile) -> Vec<Violation> {
         else {
             continue;
         };
-        if !matches!(args.kind(), "list" | "tuple") {
+        let Some(items) = sequence(args, source, "stubgen_args") else {
             continue;
-        }
-        for node in args.named_children(&mut args.walk()) {
-            let Some(flag) = literal(node, source) else {
+        };
+        for (node, flag) in flags(&items, source) {
+            let Some(flag) = flag.filter(|s| output_flag(s)) else {
                 continue;
             };
             let dir = option(flag, "-O", "--output-dir");
-            if dir.is_none() && option(flag, "-o", "--output-file").is_none() {
-                continue;
-            }
             let keyword = args.parent().unwrap();
             let replacement = dir
                 .filter(|_| {
                     !splat && output_dir.is_none() && !source[keyword.byte_range()].contains('#')
                 })
-                .and_then(|attached| match (flag, args.named_child_count()) {
-                    ("-O" | "--output-dir", 2) => literal(args.named_child(1)?, source),
-                    (_, 1) => Some(attached),
+                .and_then(|attached| match (flag, items.as_slice()) {
+                    ("-O" | "--output-dir", [_, path]) => literal(*path, source),
+                    (_, [_]) => Some(attached),
                     _ => None,
                 })
                 .filter(|s| {

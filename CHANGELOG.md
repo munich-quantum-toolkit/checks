@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Check single MQT Nox arguments before wrapping them in lists so explicit
+  migrations and previews agree. `BIND106` handles stub output flags directly.
+  ([#176]) ([**@burgholzer**])
 - Show the related hook declaration in `prek.toml` and `pyproject.toml` for
   `CI101`, `PREK101` and `PREK102`. ([#175]) ([**@burgholzer**])
 - Use the normalized `build` group in `CORE101` and `CORE102`. Skip wheel
@@ -650,6 +653,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#176]: https://github.com/munich-quantum-toolkit/checks/pull/176
 [#175]: https://github.com/munich-quantum-toolkit/checks/pull/175
 [#174]: https://github.com/munich-quantum-toolkit/checks/pull/174
 [#173]: https://github.com/munich-quantum-toolkit/checks/pull/173

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, parse_json};
+use super::{check, check_json, migrate_in_both_orders, parse_json};
 use std::fs;
 
 #[test]
@@ -298,6 +298,7 @@ fn string_arguments_require_a_known_helper_and_an_unambiguous_token_for_edits() 
     let source = r#"mqt.nox.tests(s, groups='test', extra_deps='qiskit~=2.5')
 mqt.nox.utils.run_sphinx(s, sphinx_args="-b html")
 mqt.nox.stubs(s, modules='demo', stubgen_args="--quiet")
+mqt.nox.stubs(s, stubgen_args='-p=bindings/a.txt -p=bindings/b.txt')
 mqt.nox.utils.install(s, install_args='\n')
 mqt.nox.qiskit(s, pytest_args=options)
 mqt.nox.docs(s, groups='unrelated', install_args=['--frozen'])
@@ -307,7 +308,7 @@ other.tests(s, pytest_args='--quiet')
     let args = ["--select", "NOX106", "--fix", "--allow-migration", "NOX106"];
     let report = check_json(dir.path(), &args, 1);
     let remaining = report["diagnostics"].as_array().unwrap();
-    assert_eq!(remaining.len(), 2);
+    assert_eq!(remaining.len(), 3);
     assert!(remaining.iter().all(|d| d["replacement"].is_null()));
     assert_eq!(
         fs::read_to_string(path).unwrap(),
@@ -315,6 +316,41 @@ other.tests(s, pytest_args='--quiet')
             .replace("groups='test'", "groups=['test']")
             .replace("extra_deps='qiskit~=2.5'", "extra_deps=['qiskit~=2.5']")
             .replace("stubgen_args=\"--quiet\"", "stubgen_args=[\"--quiet\"]")
+    );
+}
+
+#[test]
+fn check_literal_session_arguments_before_wrapping_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let script = root.join("noxfile.py");
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nname='mqt-demo'\n[project.optional-dependencies]\ngpu=[]\n[dependency-groups]\nTest-Base=['pytest']\n",
+    )
+    .unwrap();
+    let source = "mqt.nox.tests(s, groups='test_base', install_args='--frozen')\n";
+    fs::write(&script, source).unwrap();
+    let fix = [
+        "--select",
+        "NOX",
+        "--strict",
+        "--fix",
+        "--allow-migration",
+        "NOX106",
+    ];
+    let report = check_json(root, &fix, 1);
+    let diagnostics = report["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0]["code"], "NOX108");
+    assert_eq!(
+        fs::read_to_string(&script).unwrap(),
+        "mqt.nox.tests(s, groups=['Test-Base'], install_args=['--frozen'])\n"
+    );
+    let source = "mqt.nox.tests(s, install_args='--group=gpu')\r\n";
+    assert_eq!(
+        migrate_in_both_orders(&script, source, "NOX106", "NOX107"),
+        source.replace("'--group=gpu'", "['--extra=gpu']")
     );
 }
 
