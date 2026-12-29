@@ -475,3 +475,44 @@ fn check_conflict_markers_even_without_a_merge_in_progress() {
     fs::write(toml, before.replace("builtin", "local")).unwrap();
     check(dir.path(), &args, 0);
 }
+
+#[test]
+fn opt_in_to_whitespace_staging_without_activating_custom_hooks() {
+    let dir = tempfile::tempdir().unwrap();
+    let yaml = dir.path().join(".pre-commit-config.yaml");
+    let source = r#"repos:
+  - repo: builtin
+    hooks:
+      - id: end-of-file-fixer
+        priority: 1
+      - id: trailing-whitespace
+        stage_fixed: false # whitespace
+      - id: check-yaml
+      - id: trailing-whitespace
+        entry: another-command
+      - id: end-of-file-fixer
+        stages: [manual]
+  - repo: local
+    hooks: [{id: trailing-whitespace}]
+"#
+    .replace('\n', "\r\n");
+    let only = ["--select", "PREK110,PREK111", "--fix"];
+    let mut args = Vec::from(only);
+    args.extend(["--allow-migration", "PREK110,PREK111"]);
+    fs::write(&yaml, &source).unwrap();
+    let report = check_json(dir.path(), &only, 1);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 3);
+    assert_eq!(fs::read_to_string(&yaml).unwrap(), source);
+    check(dir.path(), &args, 0);
+    let fixed = fs::read_to_string(&yaml).unwrap();
+    let expected = source
+        .replace("        priority: 1", "        stage_fixed: true\r\n        priority: 1")
+        .replace("false #", "true #")
+        .replacen(
+            "      - id: end",
+            "      - id: check-merge-conflict\r\n        args: [--assume-in-merge]\r\n        priority: 0\r\n      - id: end",
+            1,
+        );
+    assert_eq!(fixed, expected);
+    check(dir.path(), &only, 0);
+}

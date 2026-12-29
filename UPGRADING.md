@@ -53,6 +53,11 @@ After applying `--fix --allow-migration PREK110`, run
 same check there too. Its Python implementation can flag reStructuredText
 headings with exactly seven equals signs. ([#144]) ([**@burgholzer**])
 
+`PREK111` changes what goes into a commit when using installed prek hooks.
+Review the two whitespace hooks before opting in with
+`--fix --allow-migration PREK111`. Other hooks still require manual staging.
+([#145]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -179,6 +184,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#145]: https://github.com/munich-quantum-toolkit/checks/pull/145
 [#144]: https://github.com/munich-quantum-toolkit/checks/pull/144
 [#143]: https://github.com/munich-quantum-toolkit/checks/pull/143
 [#136]: https://github.com/munich-quantum-toolkit/checks/pull/136
