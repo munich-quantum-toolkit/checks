@@ -315,7 +315,7 @@ impl<'a> Project<'a> {
             .flatten()
     }
 
-    fn classifier_edit(&self, item: &Value, can_remove: bool) -> (Span, Option<String>) {
+    pub(super) fn array_line_edit(&self, item: &Value, can_remove: bool) -> (Span, Option<String>) {
         let source = self.doc.raw();
         let mut range = item.span().unwrap();
         let start = source[..range.start].rfind('\n').map_or(0, |p| p + 1);
@@ -343,7 +343,7 @@ impl<'a> Project<'a> {
                 if !text.starts_with("License ::") {
                     return None;
                 }
-                let (primary, replacement) = self.classifier_edit(item, can_remove);
+                let (primary, replacement) = self.array_line_edit(item, can_remove);
                 Some(Finding {
                     code: LICENSE.code,
                     severity: Default::default(),
@@ -381,7 +381,7 @@ impl<'a> Project<'a> {
         let source = self.doc.raw();
         let mut findings = Vec::new();
         for (minor, item) in versions().filter(|(minor, _)| *minor < minimum) {
-            let (primary, replacement) = self.classifier_edit(item, can_remove);
+            let (primary, replacement) = self.array_line_edit(item, can_remove);
             findings.push(Finding {
                 code: CLASSIFIER.code,
                 severity: Default::default(),

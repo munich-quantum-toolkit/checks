@@ -58,6 +58,11 @@ Review the two whitespace hooks before opting in with
 `--fix --allow-migration PREK111`. Other hooks still require manual staging.
 ([#145]) ([**@burgholzer**])
 
+Review your coverage report after `--fix --allow-migration PKG113`. The built-in
+Coverage.py exclusions keep stubs and type-checking guards out of the report.
+Functions with `tuple[int, ...]` annotations count again. ([#146])
+([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -184,6 +189,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#146]: https://github.com/munich-quantum-toolkit/checks/pull/146
 [#145]: https://github.com/munich-quantum-toolkit/checks/pull/145
 [#144]: https://github.com/munich-quantum-toolkit/checks/pull/144
 [#143]: https://github.com/munich-quantum-toolkit/checks/pull/143

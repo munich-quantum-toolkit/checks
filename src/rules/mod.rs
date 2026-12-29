@@ -153,6 +153,7 @@ pub const RULES: &[Rule] = &[
     package::UV,
     tools::DEPENDENCIES,
     package::LICENSE,
+    coverage::EXCLUSIONS,
     prek::MISSING,
     prek::FILTERED,
     prek::order::RUFF,

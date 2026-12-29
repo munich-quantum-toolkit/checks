@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PKG113]** · `broad-coverage-exclusion` · Opt-in migration\
+  Remove broad exclusions that can hide real code from Coverage.py. ([#146])
+  ([**@burgholzer**])
 - **[PREK111]** · `stage-whitespace-fixes` · Opt-in migration\
   Allow installed prek hooks to stage end-of-file and trailing-whitespace fixes
   automatically. ([#145]) ([**@burgholzer**])
@@ -566,6 +569,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#146]: https://github.com/munich-quantum-toolkit/checks/pull/146
 [#145]: https://github.com/munich-quantum-toolkit/checks/pull/145
 [#144]: https://github.com/munich-quantum-toolkit/checks/pull/144
 [#143]: https://github.com/munich-quantum-toolkit/checks/pull/143
@@ -774,6 +778,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG110]: docs/rules/PKG110.md
 [PKG111]: docs/rules/PKG111.md
 [PKG112]: docs/rules/PKG112.md
+[PKG113]: docs/rules/PKG113.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md
