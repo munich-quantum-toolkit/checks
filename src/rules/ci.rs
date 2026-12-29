@@ -23,7 +23,7 @@ pub(super) mod notes;
 pub(super) mod presets;
 pub(super) mod sessions;
 
-use super::{Analysis, Check, Fix, Rule};
+use super::{Analysis, Check, Fix, Rule, package::PATH, selectors};
 use crate::{
     HOOK_CONFIGS,
     diagnostic::{Finding, Span},
@@ -85,6 +85,7 @@ pub struct Workflow {
     on: Value,
     #[serde(default)]
     jobs: BTreeMap<String, Job>,
+    defaults: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -94,6 +95,7 @@ struct Job {
     needs: Option<Spanned<Value>>,
     #[serde(default)]
     steps: Vec<gates::Step>,
+    defaults: Option<Value>,
     #[serde(rename = "if", default, deserialize_with = "present")]
     condition: Option<Spanned<Value>>,
     #[serde(default)]
@@ -197,6 +199,7 @@ impl Workflow {
         if ![WORKFLOWS, ACTIONS, gates::ACTION]
             .iter()
             .any(|prefix| source.contains(prefix))
+            && !selectors::candidate(source)
         {
             return Ok(Self::default());
         }
@@ -240,6 +243,80 @@ impl Workflow {
         }
         calls
     }
+}
+
+pub const SELECTOR: Rule = rule!(
+    "CI116",
+    "workflow-dependency-selector",
+    Fix::Migration,
+    Check::Workflow {
+        configs: &[PATH],
+        run: |wf, path, inputs, _| shell(wf, path, inputs),
+    },
+);
+
+fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
+    let source = &inputs.files[path];
+    let redirected = |defaults: &Option<Value>| {
+        defaults
+            .as_ref()
+            .and_then(|d| d.get("run")?.get("working-directory"))
+            .is_some()
+    };
+    if !inputs.files.contains_key(PATH)
+        || !selectors::candidate(source)
+        || redirected(&workflow.defaults)
+    {
+        return Ok(vec![]);
+    }
+    let project = inputs.project()?;
+    let mut findings = Vec::new();
+    for job in workflow.jobs.values().filter(|j| !redirected(&j.defaults)) {
+        for step in &job.steps {
+            let Some(run) = &step.run else { continue };
+            if step.working_directory.is_some() || !selectors::candidate(&run.value) {
+                continue;
+            }
+            let raw = source[yaml_range(run, source)?].trim();
+            let Some(script) = super::unquote(raw) else {
+                continue;
+            };
+            let decoded = run.value.trim();
+            let mut visit =
+                |line| findings.extend(selectors::shell(&SELECTOR, path, source, line, project));
+            // YAML folds some newlines into spaces. Keep byte positions in the original scalar.
+            if !decoded.contains('\n')
+                && script
+                    .split_ascii_whitespace()
+                    .eq(decoded.split_ascii_whitespace())
+            {
+                visit(script);
+            } else if script
+                .lines()
+                .map(str::trim)
+                .eq(decoded.lines().map(str::trim))
+            {
+                for line in script.lines() {
+                    let line = line.trim();
+                    if matches!(
+                        line.split_whitespace().next(),
+                        Some("cd" | "pushd" | "popd")
+                    ) || line.contains("<<")
+                        || line.ends_with('\\')
+                    {
+                        break;
+                    }
+                    visit(line);
+                }
+            }
+        }
+    }
+    if workflow.has_anchors {
+        for finding in &mut findings {
+            finding.replacement = None;
+        }
+    }
+    Ok(findings)
 }
 
 fn check_ty(

@@ -16,16 +16,101 @@
 // limitations under the License.
 
 use super::{
-    Project, Rule, nox,
+    Project, Rule,
     package::{PATH, canonical, unique, valid_name},
+    unquote,
 };
 use crate::diagnostic::{Finding, Span};
+
+pub(super) fn candidate(text: &str) -> bool {
+    [
+        "--group",
+        "--only-group",
+        "--no-group",
+        "--extra",
+        "--no-extra",
+    ]
+    .iter()
+    .any(|flag| text.contains(flag))
+}
+
+fn command(line: &str) -> Option<(&str, Vec<&str>)> {
+    let line = line.trim();
+    let line = line.strip_prefix("$ ").unwrap_or(line);
+    let command = [
+        "uv run",
+        "uv sync",
+        "uv export",
+        "uv check",
+        "uv pip install",
+        "pip install",
+        "pip3 install",
+        "python -m pip install",
+        "python3 -m pip install",
+    ]
+    .into_iter()
+    .find(|&cmd| {
+        line.strip_prefix(cmd)
+            .is_some_and(|tail| tail.starts_with(char::is_whitespace))
+    })?;
+    let mut args = Vec::new();
+    let mut value = false;
+    for raw in line[command.len()..].split_ascii_whitespace() {
+        if raw.starts_with('#') || raw == "--" {
+            break;
+        }
+        let word = unquote(raw)?;
+        // Only uv run delegates the rest of the line to another command.
+        if command == "uv run"
+            && !value
+            && (!word.starts_with('-') || matches!(word, "-m" | "--module" | "-"))
+        {
+            break;
+        }
+        value = matches!(
+            word,
+            "--python"
+                | "-p"
+                | "--with"
+                | "-w"
+                | "--with-editable"
+                | "--with-requirements"
+                | "--env-file"
+                | "--group"
+                | "--only-group"
+                | "--no-group"
+                | "--extra"
+                | "--no-extra"
+        );
+        if word.contains(['$', '`', '\\', ';', '|', '&', '<', '>', '\'', '"']) {
+            return None;
+        }
+        args.push(word);
+    }
+    Some((command, args))
+}
+
+pub(super) fn shell(
+    rule: &Rule,
+    path: &str,
+    source: &str,
+    line: &str,
+    project: &Project,
+) -> Vec<Finding> {
+    if candidate(line)
+        && let Some((command, args)) = command(line)
+    {
+        return check(rule, path, source, command, &args, project);
+    }
+    vec![]
+}
 
 /// Keep source slices so a flag and its value can share one edit without reformatting.
 pub(super) fn check(
     rule: &Rule,
     path: &str,
     source: &str,
+    command: &str,
     args: &[&str],
     project: &Project,
 ) -> Vec<Finding> {
@@ -33,11 +118,7 @@ pub(super) fn check(
     if project.get(&["tool", "uv", "workspace"]).is_some() {
         return vec![];
     }
-    let command = if rule.code == nox::SELECTOR.code {
-        "uv sync"
-    } else {
-        "uv check"
-    };
+    let pip = command.ends_with("install");
     let mut findings = Vec::new();
     let mut flags = args
         .iter()
@@ -51,6 +132,7 @@ pub(super) fn check(
                 | "--project"
                 | "--directory"
                 | "--script"
+                | "-s"
                 | "--"
         )
     }) {
@@ -71,7 +153,7 @@ pub(super) fn check(
         let (flag, name) = arg
             .split_once('=')
             .unwrap_or((arg, args.get(i + 1).copied().unwrap_or_default()));
-        if !valid_name(name) {
+        if !valid_name(name) || (pip && flag != "--group") {
             continue;
         }
         let key = canonical(name);
@@ -102,7 +184,7 @@ pub(super) fn check(
             "--extra" if !(dev && args.contains(&"--no-dev")) && project.group(name).is_some() => {
                 Some("--group")
             }
-            "--group" => Some("--extra"),
+            "--group" if !pip => Some("--extra"),
             _ => None,
         };
         let mut bytes = range(name);
@@ -125,8 +207,11 @@ pub(super) fn check(
                 .and_then(|key| key.span())
                 .map(|r| Span::new(PATH, project.doc.raw(), r)),
             message: format!("`{command}` has no {kind} named `{name}` for `{flag}`"),
-            help: "Use `--group` for dependency groups and `--extra` for optional dependencies"
-                .into(),
+            help: if pip {
+                "Choose a group declared in `dependency-groups`".into()
+            } else {
+                "Use `--group` for dependency groups and `--extra` for optional dependencies".into()
+            },
             replacement,
         });
     }

@@ -12,6 +12,12 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[CI116]** · `workflow-dependency-selector` · Opt-in migration\
+  Check dependency groups and extras in workflow commands against the root
+  Python project. ([#140]) ([**@burgholzer**])
+- **[DOC109]** · `documented-dependency-selector` · Opt-in migration\
+  Check the same selectors in documented uv and pip commands. ([#140])
+  ([**@burgholzer**])
 - **[PREK108]** · `validate-pyproject-hook` · Diagnostic only\
   Require the schema-store validator to check `pyproject.toml` at pre-commit,
   including Trove classifiers. ([#138]) ([**@burgholzer**])
@@ -545,6 +551,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#140]: https://github.com/munich-quantum-toolkit/checks/pull/140
 [#139]: https://github.com/munich-quantum-toolkit/checks/pull/139
 [#138]: https://github.com/munich-quantum-toolkit/checks/pull/138
 [#137]: https://github.com/munich-quantum-toolkit/checks/pull/137
@@ -691,6 +698,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CI113]: docs/rules/CI113.md
 [CI114]: docs/rules/CI114.md
 [CI115]: docs/rules/CI115.md
+[CI116]: docs/rules/CI116.md
 [CMAKE101]: docs/rules/CMAKE101.md
 [CMAKE102]: docs/rules/CMAKE102.md
 [CMAKE103]: docs/rules/CMAKE103.md
@@ -709,6 +717,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP105]: docs/rules/CPP105.md
 [CPP106]: docs/rules/CPP106.md
 [DOC108]: docs/rules/DOC108.md
+[DOC109]: docs/rules/DOC109.md
 [LINT101]: docs/rules/LINT101.md
 [LINT102]: docs/rules/LINT102.md
 [MLIR101]: docs/rules/MLIR101.md

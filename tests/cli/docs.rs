@@ -186,6 +186,60 @@ pip install mqt-demo[example]
 }
 
 #[test]
+fn documented_selectors_stop_at_the_child_command() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let page = root.join("AGENTS.md");
+    let source = r#"Install with `uv sync --extra=Test_Base`.
+
+```console
+$ python -m pip install -e . --group TEST_base
+uv pip install --group sim
+uv run --python 3.14 --no-dev --group sim pytest --group other
+uv export --only-group "Test_Base"
+uv check --only-group unknown
+uv run python -m demo --group child
+uv run --module my_pkg --group child
+uv run -- tool --extra child
+uv run --project ../demo --extra foreign tool
+uv run --extra foreign -s other.py
+uv sync --group wrong --directory=../other
+uv sync --group "$variable"
+uv add --group new-group tool
+echo "uv sync --group unrelated"
+```
+
+![Skip `uv sync --group alt`](image.png)
+"#
+    .replace('\n', "\r\n");
+    fs::write(&page, &source).unwrap();
+    fs::write(root.join("pyproject.toml"),"[project]\nname='demo'\n[project.optional-dependencies]\nsim=[]\n[dependency-groups]\ntest-base=[]\n").unwrap();
+    let args = [
+        "--select",
+        "DOC109",
+        "--strict",
+        "--fix",
+        "--allow-migration",
+        "DOC109",
+    ];
+    let result = check_json(root, &[&args[..3], &["pyproject.toml"]].concat(), 1);
+    let diagnostics = result["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 6);
+    let report = check_json(root, &[&args[..], &["AGENTS.md"]].concat(), 1);
+    let remaining = report["diagnostics"].as_array().unwrap();
+    assert_eq!(remaining.len(), 2);
+    assert!(remaining.iter().all(|d| d["replacement"].is_null()));
+    assert_eq!(
+        fs::read_to_string(&page).unwrap(),
+        source
+            .replace("--extra=Test_Base", "--group=test-base")
+            .replace("TEST_base", "test-base")
+            .replace("Test_Base", "test-base")
+            .replace("--group sim pytest", "--extra sim pytest")
+    );
+}
+
+#[test]
 fn documented_commands_follow_only_their_own_metadata_and_stage() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
