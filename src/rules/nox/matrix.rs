@@ -127,7 +127,7 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
     };
     let source = file.source;
     let mut findings = Vec::new();
-    let values = test_calls(file).filter_map(|(call, _)| interpreter(call, source));
+    let values = test_calls(file, |_| false).filter_map(|(call, _)| interpreter(call, source));
     let mut seen = BTreeSet::new();
     for expr in resolve(file, values).into_values() {
         if !seen.insert(expr.start_byte()) {

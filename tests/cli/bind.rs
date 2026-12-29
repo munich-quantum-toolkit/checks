@@ -37,6 +37,10 @@ fn copies_the_build_requirement_only_on_request_and_rechecks_both_files() {
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0]["code"], "BIND101");
     assert_eq!(findings[0]["related"]["path"], "noxfile.py");
+    assert_eq!(
+        findings[0]["primary"]["bytes"]["start"],
+        findings[0]["primary"]["bytes"]["end"]
+    );
     assert_eq!(fs::read_to_string(&project).unwrap(), source);
     assert_eq!(
         fs::read_to_string(&script).unwrap(),

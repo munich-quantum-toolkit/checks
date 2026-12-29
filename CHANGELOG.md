@@ -27,6 +27,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- [NOX108] inserts `pytest-cov>=7.1` beside pytest, following included groups
+  and literal installation flags. Both [NOX108] and [BIND101] now edit only the
+  insertion point. ([#135]) ([**@burgholzer**])
 - [NOX102] and [NOX104] require `mqt-nox` 1.1.0 or newer in inline metadata and
   the development group. Both can now raise old requirements. ([#134])
   ([**@burgholzer**])
@@ -529,6 +532,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#135]: https://github.com/munich-quantum-toolkit/checks/pull/135
 [#134]: https://github.com/munich-quantum-toolkit/checks/pull/134
 [#133]: https://github.com/munich-quantum-toolkit/checks/pull/133
 [#132]: https://github.com/munich-quantum-toolkit/checks/pull/132

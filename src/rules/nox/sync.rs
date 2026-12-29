@@ -31,6 +31,17 @@ pub const SELECTOR: Rule = rule!(
     Check::Nox(|file, project, _| check(file, project)),
 );
 
+fn arguments<'a>(value: tree_sitter::Node, source: &'a str) -> Option<Vec<&'a str>> {
+    if !matches!(value.kind(), "tuple" | "list") {
+        return None;
+    }
+    value
+        .named_children(&mut value.walk())
+        .filter(|n| n.kind() != "comment")
+        .map(|n| literal(n, source))
+        .collect()
+}
+
 fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
     let source = file.source;
     if !source.contains("install_args") {
@@ -38,15 +49,10 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
     }
     let mut findings = Vec::new();
     for (helper, key, value) in sequence_arguments(file) {
-        if key != "install_args" || !matches!(value.kind(), "tuple" | "list") {
+        if key != "install_args" {
             continue;
         }
-        let Some(mut args) = value
-            .named_children(&mut value.walk())
-            .filter(|node| node.kind() != "comment")
-            .map(|node| literal(node, source))
-            .collect::<Option<Vec<_>>>()
-        else {
+        let Some(mut args) = arguments(value, source) else {
             continue;
         };
         // All helpers except minimums go through mqt.nox.utils.install.
@@ -73,6 +79,7 @@ pub const PYTEST_COV: Rule = rule!(
 
 pub(super) fn test_calls<'a>(
     file: &'a NoxFile,
+    known: impl Fn(tree_sitter::Node<'a>) -> bool,
 ) -> impl Iterator<Item = (tree_sitter::Node<'a>, tree_sitter::Node<'a>)> {
     let source = file.source;
     super::nodes(&file.tree)
@@ -88,59 +95,89 @@ pub(super) fn test_calls<'a>(
             let args = call.child_by_field_name("arguments")?;
             let custom = args.named_children(&mut args.walk()).any(|arg| {
                 arg.kind() == "dictionary_splat"
-                    || matches!(
-                        keyword(arg, source),
-                        Some(("install_args" | "extra_deps", _))
-                    )
+                    || match keyword(arg, source) {
+                        Some(("install_args", value)) => !known(value),
+                        Some(("extra_deps", _)) => true,
+                        _ => false,
+                    }
             });
             (!custom).then_some((call, function))
         })
+}
+
+fn has_plugin(deps: &toml_edit::Array) -> bool {
+    deps.iter().any(|v| requires(v, "pytest-cov"))
+}
+
+fn extras_without_plugin(project: &Project) -> bool {
+    if project.extras().is_none() {
+        return false;
+    }
+    let Some(extras) = project.get(&["project", "optional-dependencies"]) else {
+        return true;
+    };
+    let Some(table) = extras.as_table_like() else {
+        return false;
+    };
+    !table
+        .iter()
+        .any(|(_, value)| value.as_array().is_none_or(has_plugin))
 }
 
 fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
     if project
         .get(&["project", "dependencies"])
         .and_then(|v| v.as_array())
-        .is_some_and(|deps| deps.iter().any(|v| requires(v, "pytest-cov")))
+        .is_some_and(has_plugin)
     {
         return vec![];
     }
     let source = file.source;
     let mut seen = BTreeSet::new();
     let mut findings = Vec::new();
-    for (call, function) in test_calls(file) {
+    let known = |value| {
+        arguments(value, source).is_some_and(|args| {
+            args.iter().all(|arg| match *arg {
+                "--no-editable" | "--frozen" | "--locked" | "--inexact" => true,
+                "--all-extras" => extras_without_plugin(project),
+                _ => false,
+            })
+        })
+    };
+    for (call, function) in test_calls(file, known) {
         let Some(groups) = requested(call, source) else {
             continue;
         };
-        if !groups
-            .iter()
-            .all(|(name, _)| project.group_contains(name, "pytest-cov") == Some(false))
-        {
-            continue;
-        }
-        let Some((name, group)) = groups
-            .iter()
-            .find(|(name, _)| {
-                !name.eq_ignore_ascii_case("build")
-                    && project.group_contains(name, "pytest") == Some(true)
-            })
-            .and_then(|(name, _)| project.group(name))
-        else {
+        let Some(selected) = project.expanded_groups(groups.iter().map(|(name, _)| *name)) else {
             continue;
         };
-        let range = group.span().unwrap();
-        if !seen.insert(range.start) {
+        if selected.values().any(|group| has_plugin(group)) {
             continue;
         }
-        let replacement = if group.iter().any(|item| {
-            item.as_str()
-                .and_then(|s| specifier(s, "pytest"))
-                .is_some_and(|s| s.contains([';', '@']))
-        }) {
-            None
-        } else {
-            project.add_requirement(group, "pytest-cov", r#""pytest-cov""#)
+        let candidates = selected.into_iter().filter_map(|(name, group)| {
+            if name.eq_ignore_ascii_case("build") {
+                return None;
+            }
+            let mut pytest = group
+                .iter()
+                .filter_map(|item| specifier(item.as_str()?, "pytest"));
+            let spec = pytest.next()?;
+            let edit = if spec.contains([';', '@']) || pytest.next().is_some() {
+                None
+            } else {
+                project.add_requirement(group, "pytest-cov", r#""pytest-cov>=7.1""#)
+            };
+            Some((name, group, edit))
+        });
+        // A shared editable group can cover several calls, including a conditional one.
+        let Some((name, group, edit)) = candidates.max_by_key(|(_, _, edit)| edit.is_some()) else {
+            continue;
         };
+        if !seen.insert(name) {
+            continue;
+        }
+        let (at, replacement) = edit.unzip();
+        let range = at.unwrap_or_else(|| group.span().unwrap());
         findings.push(Finding {
             code: PYTEST_COV.code,
             severity: Default::default(),
@@ -149,7 +186,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
             message: format!(
                 "MQT Nox selects pytest from `{name}` without pytest-cov in its groups"
             ),
-            help: "Include pytest-cov for --cov-config and refresh the uv lockfile".into(),
+            help: "Include pytest-cov>=7.1 for --cov-config and refresh the uv lockfile".into(),
             replacement,
         });
     }
