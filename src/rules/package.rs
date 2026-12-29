@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Rule, lint, numeric_version};
-use crate::diagnostic::{Span, Violation};
+use crate::diagnostic::{Source, Span, Violation};
 use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -91,7 +91,7 @@ pub const UV: Rule = rule!(
     Fix::Migration,
     Check::Tool {
         configs: UV_CONFIGS,
-        run: |path, project| uv(path, project).into_iter().collect(),
+        run: |project| uv(project).into_iter().collect(),
     },
 );
 
@@ -112,15 +112,15 @@ pub(super) fn meets_minimum(spec: &str, minimum: &str) -> bool {
 }
 
 impl Project<'_> {
-    pub(super) fn uv_requirement(&self, path: &str) -> Option<&Item> {
-        self.tool_config(path, "uv")?.get("required-version")
+    pub(super) fn uv_requirement(&self) -> Option<&Item> {
+        self.tool_config("uv")?.get("required-version")
     }
 }
 
-fn uv(path: &str, project: &Project) -> Option<Violation> {
-    let source = project.doc.raw();
+fn uv(project: &Project) -> Option<Violation> {
+    let source = project.source.text;
     let setting = format!("required-version = \">={UV_MINIMUM}\"");
-    let (range, replacement) = if let Some(value) = project.uv_requirement(path) {
+    let (range, replacement) = if let Some(value) = project.uv_requirement() {
         let range = value.span()?;
         let spec = value.as_str().unwrap_or_default();
         if meets_minimum(spec, UV_MINIMUM) {
@@ -136,11 +136,11 @@ fn uv(path: &str, project: &Project) -> Option<Violation> {
             .map(|v| source[range.clone()].replace(v, UV_MINIMUM));
         (range, replacement)
     } else {
-        lint::missing(path, project, "uv", None, &setting)?
+        lint::missing(project, "uv", None, &setting)?
     };
     Some(Violation {
         message: format!("Require uv {UV_MINIMUM} or newer"),
-        primary: Span::new(path, source, range),
+        primary: project.source.span(range),
         related: None,
         help: format!("Set `{setting}` or a higher minimum"),
         replacement,
@@ -245,13 +245,14 @@ pub(super) fn unique<'a>(declarations: &'a Names, name: &str) -> Option<&'a Key>
 }
 
 pub struct Project<'a> {
+    pub(super) source: Source<'a>,
     pub(super) doc: Document<&'a str>,
     pub(super) groups: Names,
     extras: Names,
 }
 
 impl<'a> Project<'a> {
-    pub fn parse(source: &'a str) -> Result<Self, toml_edit::TomlError> {
+    pub(super) fn parse(path: &'a str, source: &'a str) -> Result<Self, toml_edit::TomlError> {
         let doc = Document::parse(source)?;
         let groups = names(doc.get("dependency-groups"));
         let extras = names(
@@ -259,6 +260,7 @@ impl<'a> Project<'a> {
                 .and_then(|p| p.get("optional-dependencies")),
         );
         Ok(Self {
+            source: Source::new(path, source),
             doc,
             groups,
             extras,
@@ -270,8 +272,8 @@ impl<'a> Project<'a> {
             .try_fold(self.doc.as_item(), |item, &part| item.get(part))
     }
 
-    pub(super) fn tool_config(&self, path: &str, name: &str) -> Option<&Item> {
-        if path == PATH {
+    pub(super) fn tool_config(&self, name: &str) -> Option<&Item> {
+        if self.source.path == PATH {
             self.get(&["tool", name])
         } else {
             Some(self.doc.as_item())
@@ -291,7 +293,7 @@ impl<'a> Project<'a> {
     }
 
     pub(super) fn array_line_edit(&self, item: &Value, can_remove: bool) -> (Span, Option<String>) {
-        let source = self.doc.raw();
+        let source = self.source.text;
         let mut range = item.span().unwrap();
         let start = source[..range.start].rfind('\n').map_or(0, |p| p + 1);
         let mut replacement = None;
@@ -304,7 +306,7 @@ impl<'a> Project<'a> {
             range = start..range.end + tail.len() + 1;
             replacement = Some(String::new());
         }
-        (Span::new(PATH, source, range), replacement)
+        (self.source.span(range), replacement)
     }
 
     fn license_classifiers(&self) -> Vec<Violation> {
@@ -323,7 +325,7 @@ impl<'a> Project<'a> {
                     primary,
                     related: license
                         .and_then(Item::span)
-                        .map(|range| Span::new(PATH, self.doc.raw(), range)),
+                        .map(|range| self.source.span(range)),
                     message: format!("PEP 639 deprecates the `{text}` classifier"),
                     help:
                         "Declare the SPDX expression in `project.license` and remove the classifier"
@@ -351,13 +353,12 @@ impl<'a> Project<'a> {
         };
         // Nox needs at least one version classifier to build its default matrix.
         let can_remove = versions().any(|(minor, _)| minor >= minimum);
-        let source = self.doc.raw();
         let mut findings = Vec::new();
         for (minor, item) in versions().filter(|(minor, _)| *minor < minimum) {
             let (primary, replacement) = self.array_line_edit(item, can_remove);
             findings.push(Violation {
                 primary,
-                related: Some(Span::new(PATH, source, requirement.clone())),
+                related: Some(self.source.span(requirement.clone())),
                 message: format!("Python 3.{minor} is below the required minimum of {floor}"),
                 help: "Remove the outdated classifier or revise the Python requirement".into(),
                 replacement,
@@ -431,7 +432,7 @@ impl<'a> Project<'a> {
         before: Option<&Value>,
         items: &[String],
     ) -> Option<(std::ops::Range<usize>, String)> {
-        let source = self.doc.raw();
+        let source = self.source.text;
         let span = array.span()?;
         if source[span.clone()].contains('#') {
             return None;
@@ -457,12 +458,12 @@ impl<'a> Project<'a> {
 
     pub(super) fn group_table(&self) -> Option<Span> {
         let key = self.doc.as_table().key("dependency-groups")?;
-        Some(Span::new(PATH, self.doc.raw(), key.span()?))
+        Some(self.source.span(key.span()?))
     }
 
     fn declarations(&self, rule: &Rule) -> Vec<Violation> {
         let mut findings = Vec::new();
-        let span = |key: &Key| key.span().map(|r| Span::new(PATH, self.doc.raw(), r));
+        let span = |key: &Key| key.span().map(|r| self.source.span(r));
         for keys in self.groups.values() {
             for (i, key) in keys.iter().enumerate() {
                 let name = key.get();
@@ -536,10 +537,9 @@ impl<'a> Project<'a> {
                 } else if active.contains(name)
                     && let Some(range) = link.span()
                 {
-                    let source = self.doc.raw();
                     findings.push(Violation {
-                        primary: Span::new(PATH, source, range),
-                        related: key.span().map(|r| Span::new(PATH, source, r)),
+                        primary: self.source.span(range),
+                        related: key.span().map(|r| self.source.span(r)),
                         message: format!(
                             "Including `{name}` from `{group}` creates a dependency group cycle"
                         ),
@@ -588,7 +588,7 @@ impl<'a> Project<'a> {
     pub(super) fn literal(&self, value: &Value) -> Option<&str> {
         let raw = value.as_str()?;
         let span = value.span()?;
-        let text = self.doc.raw().get(span.start + 1..span.end - 1)?;
+        let text = self.source.text.get(span.start + 1..span.end - 1)?;
         (text == raw).then_some(text)
     }
 
@@ -597,15 +597,14 @@ impl<'a> Project<'a> {
             return vec![];
         };
         let package = canonical(name);
-        let source = self.doc.raw();
+        let source = self.source.text;
         let mut findings = Vec::new();
         let mut visit = |extras: &str| {
             for extra in extras.split(',').map(str::trim) {
                 if !valid_name(extra) {
                     continue;
                 }
-                let primary =
-                    || Span::new(PATH, source, source.substr_range(extra).unwrap().into());
+                let primary = || self.source.span(source.substr_range(extra).unwrap().into());
                 if rule.code == SPELLING.code {
                     findings.extend(self.spelling(known, extra, primary));
                 } else if !known.contains_key(&canonical(extra)) {
@@ -650,12 +649,12 @@ impl<'a> Project<'a> {
         let Some(raw) = self.literal(value) else {
             return;
         };
-        let source = self.doc.raw();
+        let source = self.source.text;
         let mut visit = |name: &str| {
             if !valid_name(name) {
                 return;
             }
-            let primary = || Span::new(PATH, source, source.substr_range(name).unwrap().into());
+            let primary = || self.source.span(source.substr_range(name).unwrap().into());
             if rule.code == SPELLING.code {
                 findings.extend(self.spelling(&self.groups, name, primary));
             } else if !self.has_group(name) {
@@ -692,9 +691,7 @@ impl<'a> Project<'a> {
         }
         Some(Violation {
             primary: primary(),
-            related: key
-                .span()
-                .map(|range| Span::new(PATH, self.doc.raw(), range)),
+            related: key.span().map(|range| self.source.span(range)),
             message: format!(
                 "Use `{}` to match the declared spelling of `{name}`",
                 key.get()

@@ -62,7 +62,7 @@ impl Span {
 
 /// Index byte blocks so long lines also have bounded Unicode column lookups.
 pub(crate) struct Source<'a> {
-    path: &'a str,
+    pub path: &'a str,
     pub text: &'a str,
     positions: OnceCell<Vec<(usize, usize)>>,
 }

@@ -15,11 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{
-    Check, Fix, Project, Rule,
-    package::{PATH, valid_name},
-};
-use crate::diagnostic::{Span, Violation};
+use super::{Check, Fix, Project, Rule, package::valid_name};
+use crate::diagnostic::Violation;
 use toml_edit::{Item, TableLike, Value};
 
 pub const WHEEL_PROJECT: Rule = rule!(
@@ -42,7 +39,7 @@ pub const WHEEL_PROJECT: Rule = rule!(
             let replacement = (!command.contains('\''))
                 .then(|| format!("'{prefix}--project \"{{package}}\" --{flags}'"));
             findings.push(Violation {
-                primary: Span::new(PATH, project.doc.raw(), span),
+                primary: project.source.span(span),
                 related: project.group_table(),
                 message: "`before-build` resolves uv groups from the working directory".into(),
                 help: "Use `--project \"{package}\"` to read groups from the package being built"
@@ -62,7 +59,7 @@ pub const TEST_GROUPS: Rule = rule!(
 );
 
 fn test_groups(project: &Project) -> Vec<Violation> {
-    let source = project.doc.raw();
+    let source = project.source.text;
     let mut findings = Vec::new();
     let mut manual = false;
     project.wheel_tables(|table| {
@@ -99,7 +96,7 @@ fn test_groups(project: &Project) -> Vec<Violation> {
             || source[span.clone()].contains('#')
             || groups.iter().any(|name| project.group(name).is_none());
         findings.push(Violation {
-            primary: Span::new(PATH, source, key.start..span.end),
+            primary: project.source.span(key.start..span.end),
             related: project.group_table(),
             message: "`before-test` installs dependency groups through the shell".into(),
             help: "Use `test-groups` and review any platform-specific installer options".into(),

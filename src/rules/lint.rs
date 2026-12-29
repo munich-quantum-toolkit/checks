@@ -29,7 +29,7 @@ pub const RUFF: Rule = rule!(
     Fix::Migration,
     Check::Tool {
         configs: RUFF_CONFIGS,
-        run: |path, project| ruff(path, project).into_iter().collect(),
+        run: |project| ruff(project).into_iter().collect(),
     },
 );
 
@@ -39,7 +39,7 @@ pub const TY: Rule = rule!(
     Fix::Migration,
     Check::Tool {
         configs: &["ty.toml", PATH],
-        run: |path, project| ty(path, project).into_iter().collect(),
+        run: |project| ty(project).into_iter().collect(),
     },
 );
 
@@ -49,7 +49,7 @@ pub const DOCSTRINGS: Rule = rule!(
     Fix::Migration,
     Check::Tool {
         configs: RUFF_CONFIGS,
-        run: |path, project| docstrings(path, project).into_iter().collect(),
+        run: |project| docstrings(project).into_iter().collect(),
     },
 );
 
@@ -63,8 +63,8 @@ pub const PREVIEW: Rule = rule!(
     },
 );
 
-fn preview(path: &str, project: &Project) -> Vec<Violation> {
-    let Some(root) = project.tool_config(path, "ruff") else {
+fn preview(project: &Project) -> Vec<Violation> {
+    let Some(root) = project.tool_config("ruff") else {
         return vec![];
     };
     // A parent can set an independent formatter or linter mode.
@@ -74,7 +74,7 @@ fn preview(path: &str, project: &Project) -> Vec<Violation> {
     let Some(global) = root.get("preview").filter(|item| item.is_bool()) else {
         return vec![];
     };
-    let source = project.doc.raw();
+    let source = project.source.text;
     ["format", "lint"]
         .into_iter()
         .filter_map(|section| {
@@ -101,17 +101,17 @@ fn preview(path: &str, project: &Project) -> Vec<Violation> {
             Some(Violation {
                 message: format!("`{section}.preview` repeats the global Ruff preview setting"),
                 help: "Inherit `preview` so a global override affects both tools".into(),
-                related: Some(Span::new(path, source, global.span()?)),
+                related: Some(project.source.span(global.span()?)),
                 replacement: line.as_ref().map(|_| String::new()),
-                primary: Span::new(path, source, line.unwrap_or(span)),
+                primary: project.source.span(line.unwrap_or(span)),
             })
         })
         .collect()
 }
 
-fn docstrings(path: &str, project: &Project) -> Option<Violation> {
+fn docstrings(project: &Project) -> Option<Violation> {
     let value = project
-        .tool_config(path, "ruff")
+        .tool_config("ruff")
         .and_then(|root| root.get("format")?.get("docstring-code-format"));
     let (range, replacement) = if let Some(value) = value {
         if value.as_bool() == Some(true) {
@@ -120,7 +120,6 @@ fn docstrings(path: &str, project: &Project) -> Option<Violation> {
         (value.span()?, value.is_bool().then(|| "true".into()))
     } else {
         missing(
-            path,
             project,
             "ruff",
             Some("format"),
@@ -129,22 +128,22 @@ fn docstrings(path: &str, project: &Project) -> Option<Violation> {
     };
     Some(Violation {
         message: "Ruff does not explicitly format docstring examples".into(),
-        primary: Span::new(path, project.doc.raw(), range),
-        related: project_header(path, project, "ruff"),
+        primary: project.source.span(range),
+        related: project_header(project, "ruff"),
         help: "Enable `format.docstring-code-format` and review `ruff format --diff`".into(),
         replacement,
     })
 }
 
-fn ruff(path: &str, project: &Project) -> Option<Violation> {
-    let root = project.tool_config(path, "ruff");
+fn ruff(project: &Project) -> Option<Violation> {
+    let root = project.tool_config("ruff");
     let lint = root.and_then(|r| r.get("lint"));
     let value = |name| {
         lint.and_then(|table| table.get(name))
             .or_else(|| root?.get(name))
     };
     let selectors = |name| value(name)?.as_array();
-    let source = project.doc.raw();
+    let source = project.source.text;
     let ignores = || {
         ["ignore", "extend-ignore"]
             .into_iter()
@@ -154,7 +153,7 @@ fn ruff(path: &str, project: &Project) -> Option<Violation> {
     if let Some(ignore) = ignores().find(|s| s.as_str() == Some("ALL")) {
         return Some(Violation {
             message: "Ruff ignores `ALL`, so only more specific selectors take effect".into(),
-            primary: Span::new(path, source, ignore.span()?),
+            primary: project.source.span(ignore.span()?),
             help: "Review the blanket ignore before selecting `ALL`".into(),
             related: None,
             replacement: None,
@@ -203,12 +202,12 @@ fn ruff(path: &str, project: &Project) -> Option<Violation> {
         } else {
             "select = [ \"ALL\" ]"
         };
-        missing(path, project, "ruff", Some("lint"), setting)?
+        missing(project, "ruff", Some("lint"), setting)?
     };
     Some(Violation {
         message: "Ruff does not explicitly select `ALL`".into(),
-        primary: Span::new(path, source, range),
-        related: project_header(path, project, "ruff"),
+        primary: project.source.span(range),
+        related: project_header(project, "ruff"),
         help: "Include `ALL` and ignore individual rules or files as needed".into(),
         replacement,
     })
@@ -222,21 +221,20 @@ pub(super) fn newline(source: &str) -> &str {
     }
 }
 
-fn ty(path: &str, project: &Project) -> Option<Violation> {
-    let source = project.doc.raw();
-    let rules = project.tool_config(path, "ty").and_then(|r| r.get("rules"));
+fn ty(project: &Project) -> Option<Violation> {
+    let rules = project.tool_config("ty").and_then(|r| r.get("rules"));
     let (range, replacement) = if let Some(all) = rules.and_then(|r| r.get("all")) {
         if all.as_str() == Some("error") {
             return None;
         }
         (all.span()?, all.as_str().map(|_| "\"error\"".into()))
     } else {
-        missing(path, project, "ty", Some("rules"), "all = \"error\"")?
+        missing(project, "ty", Some("rules"), "all = \"error\"")?
     };
     Some(Violation {
         message: "ty does not enable all rules as errors".into(),
-        primary: Span::new(path, source, range),
-        related: project_header(path, project, "ty"),
+        primary: project.source.span(range),
+        related: project_header(project, "ty"),
         help: "Set `rules.all` to `\"error\"` and configure specific exceptions separately".into(),
         replacement,
     })
@@ -278,17 +276,17 @@ fn after_line(source: &str, start: usize, setting: &str) -> (Range<usize>, Optio
 }
 
 pub(super) fn missing(
-    path: &str,
     project: &Project,
     tool: &str,
     section: Option<&str>,
     setting: &str,
 ) -> Option<(Range<usize>, Option<String>)> {
-    let root = project.tool_config(path, tool);
+    let path = project.source.path;
+    let root = project.tool_config(tool);
     if root.is_none() {
-        project_header(path, project, tool)?;
+        project_header(project, tool)?;
     }
-    let source = project.doc.raw();
+    let source = project.source.text;
     let nl = newline(source);
     let target = match section {
         Some(name) => root.and_then(|r| r.get(name)),
@@ -369,12 +367,12 @@ pub(super) fn missing(
     Some((at..at, Some(text)))
 }
 
-fn project_header(path: &str, project: &Project, tool: &str) -> Option<Span> {
-    if project.tool_config(path, tool).is_some() {
+fn project_header(project: &Project, tool: &str) -> Option<Span> {
+    if project.tool_config(tool).is_some() {
         return None;
     }
     let table = project
         .get(&["project"])
         .or_else(|| project.get(&["dependency-groups"]))?;
-    Some(Span::new(path, project.doc.raw(), table.span()?))
+    Some(project.source.span(table.span()?))
 }

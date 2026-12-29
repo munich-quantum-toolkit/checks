@@ -21,7 +21,7 @@ pub(super) mod readme;
 pub(super) mod urls;
 
 use super::{Check, Fix, Project, Rule, package};
-use crate::diagnostic::{Source, Span, Violation};
+use crate::diagnostic::{Source, Violation};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::{ops::Range, sync::LazyLock};

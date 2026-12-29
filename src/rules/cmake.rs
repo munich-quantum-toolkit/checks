@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Project, Rule, nodes, package};
+use super::{Check, Fix, Project, Rule, nodes};
 use crate::diagnostic::{Span, Violation};
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
@@ -286,7 +286,7 @@ impl<'a> Dependencies<'a> {
         .then(|| revision.text.to_owned());
         Some(Violation {
             primary: Span::new(PATH, self.source, minimum.range.clone()),
-            related: Some(Span::new(package::PATH, project.doc.raw(), build.range)),
+            related: Some(project.source.span(build.range)),
             message: format!(
                 "CMake requests MQT Core {} but the build requires mqt-core{}",
                 minimum.text, build.spec

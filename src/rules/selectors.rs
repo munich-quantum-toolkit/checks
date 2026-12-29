@@ -17,7 +17,7 @@
 
 use super::{
     Project,
-    package::{PATH, canonical, unique, valid_name},
+    package::{canonical, unique, valid_name},
     unquote,
 };
 use crate::diagnostic::{Span, Violation};
@@ -196,7 +196,7 @@ pub(super) fn check(
             primary: Span::new(path, source, bytes.into()),
             related: alternate
                 .and_then(|key| key.span())
-                .map(|r| Span::new(PATH, project.doc.raw(), r)),
+                .map(|r| project.source.span(r)),
             message: format!("`{command}` has no {kind} named `{name}` for `{flag}`"),
             help: if pip {
                 "Choose a group declared in `dependency-groups`".into()

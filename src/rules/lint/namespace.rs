@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, PATH, Project, RUFF_CONFIGS, Rule, Span, Violation, missing};
+use super::{Check, Fix, PATH, Project, RUFF_CONFIGS, Rule, Violation, missing};
 use crate::rules::{
     Analysis,
     package::{module_name, valid_name},
@@ -34,12 +34,10 @@ pub const RULE: Rule = rule!(
 );
 
 fn run(inputs: &Analysis) -> Result<Vec<Violation>> {
-    let Some(&path) = RUFF_CONFIGS.iter().find(|p| inputs.files.contains_key(**p)) else {
+    let Some(config) = inputs.first_toml(RUFF_CONFIGS)? else {
         return Ok(vec![]);
     };
-    Ok(check(path, inputs.toml(path)?, inputs.project()?)
-        .into_iter()
-        .collect())
+    Ok(check(config, inputs.project()?).into_iter().collect())
 }
 
 fn relative(dir: &str) -> &str {
@@ -93,7 +91,7 @@ fn directory(project: &Project, name: &str) -> Option<String> {
         .then_some(target)
 }
 
-fn check(path: &str, config: &Project, project: &Project) -> Option<Violation> {
+fn check(config: &Project, project: &Project) -> Option<Violation> {
     let namespaces = project.get(&["project", "import-namespaces"])?.as_array()?;
     // Ruff includes descendants, so one top-level directory covers nested namespaces.
     let mut roots = namespaces
@@ -105,8 +103,7 @@ fn check(path: &str, config: &Project, project: &Project) -> Option<Violation> {
         return None;
     }
     let target = directory(project, name)?;
-    let source = config.doc.raw();
-    let ruff = config.tool_config(path, "ruff");
+    let ruff = config.tool_config("ruff");
     let (range, replacement) = if let Some(setting) = ruff.and_then(|r| r.get("namespace-packages"))
     {
         let list = setting.as_array()?;
@@ -140,7 +137,6 @@ fn check(path: &str, config: &Project, project: &Project) -> Option<Violation> {
             return None;
         }
         missing(
-            path,
             config,
             "ruff",
             None,
@@ -149,8 +145,8 @@ fn check(path: &str, config: &Project, project: &Project) -> Option<Violation> {
     };
     Some(Violation {
         message: format!("Ruff does not recognize the `{name}` namespace in `{target}`"),
-        primary: Span::new(path, source, range),
-        related: Some(Span::new(PATH, project.doc.raw(), namespace.span()?)),
+        primary: config.source.span(range),
+        related: Some(project.source.span(namespace.span()?)),
         help: format!("Add `{target}` to `namespace-packages` and review `ruff check --no-fix`"),
         replacement,
     })

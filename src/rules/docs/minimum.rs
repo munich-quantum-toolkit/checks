@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule, Source, Span, Violation};
+use super::{Check, Fix, Rule, Source, Violation};
 use crate::rules::{CMAKE_ROOT, numeric_version, package};
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use regex::Regex;
@@ -40,11 +40,11 @@ pub const CMAKE: Rule = rule!(
         applies: guide,
         metadata: CMAKE_ROOT,
         run: |path, source, inputs| {
-            let metadata = &inputs.files[CMAKE_ROOT];
+            let metadata = Source::new(CMAKE_ROOT, &inputs.files[CMAKE_ROOT]);
             let minimum = inputs
                 .cmake_minimum
-                .and_then(|v| Some((v, metadata.substr_range(v)?.into())));
-            Ok(check(path, source, &CMAKE, metadata, minimum))
+                .and_then(|v| Some((v, metadata.text.substr_range(v)?.into())));
+            Ok(check(path, source, "CMake", &metadata, minimum))
         },
     },
 );
@@ -61,8 +61,8 @@ pub const PYTHON: Rule = rule!(
             Ok(check(
                 path,
                 source,
-                &PYTHON,
-                project.doc.raw(),
+                "Python",
+                &project.source,
                 project.python_minimum(),
             ))
         },
@@ -72,8 +72,8 @@ pub const PYTHON: Rule = rule!(
 fn check(
     path: &str,
     source: &str,
-    rule: &Rule,
-    metadata: &str,
+    tool: &str,
+    metadata: &Source,
     floor: Option<(&str, Range<usize>)>,
 ) -> Vec<Violation> {
     static CLAIM: LazyLock<Regex> = LazyLock::new(|| {
@@ -89,11 +89,7 @@ fn check(
             r"|(?:a )?(?:source|native) builds?|(?:this|the) (?:base )?(?:project|package|library))\b"
         )).unwrap()
     });
-    let (tool, file) = if rule.code == CMAKE.code {
-        ("CMake", CMAKE_ROOT)
-    } else {
-        ("Python", package::PATH)
-    };
+    let file = metadata.path;
     if !source.contains(tool) {
         return vec![];
     }
@@ -152,7 +148,7 @@ fn check(
         }
         findings.push(Violation {
             primary: document.span(span),
-            related: Some(Span::new(file, metadata, anchor.clone())),
+            related: Some(metadata.span(anchor.clone())),
             message: format!(
                 "Documented {tool} {} is below the project minimum {text}",
                 &claim[3]

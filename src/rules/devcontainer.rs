@@ -79,8 +79,8 @@ fn uv(inputs: &Analysis) -> Result<Vec<Violation>> {
     };
     let mut floor = numeric_version(UV_MINIMUM).unwrap();
     let mut related = None;
-    if let Some(&path) = UV_CONFIGS.iter().find(|p| inputs.files.contains_key(**p))
-        && let Some(item) = inputs.toml(path)?.uv_requirement(path)
+    if let Some(config) = inputs.first_toml(UV_CONFIGS)?
+        && let Some(item) = config.uv_requirement()
     {
         let Some(v) = item
             .as_str()
@@ -91,7 +91,7 @@ fn uv(inputs: &Analysis) -> Result<Vec<Violation>> {
         };
         if v >= floor {
             floor = v;
-            related = item.span().map(|r| Span::new(path, &inputs.files[path], r));
+            related = item.span().map(|r| config.source.span(r));
         }
     }
     let [major, minor, patch, 0] = floor else {

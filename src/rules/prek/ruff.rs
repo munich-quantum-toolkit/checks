@@ -54,10 +54,10 @@ fn fixes(inputs: &Analysis, hook: &Hook) -> Result<bool> {
     {
         return Ok(false);
     }
-    let Some(&path) = RUFF_CONFIGS.iter().find(|p| inputs.files.contains_key(**p)) else {
-        return Ok(false);
-    };
-    let Some(ruff) = inputs.toml(path)?.tool_config(path, "ruff") else {
+    let Some(ruff) = inputs
+        .first_toml(RUFF_CONFIGS)?
+        .and_then(|config| config.tool_config("ruff"))
+    else {
         return Ok(false);
     };
     Ok(["fix", "fix-only"]

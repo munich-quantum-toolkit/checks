@@ -54,7 +54,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         let range = if toml {
             inputs
                 .toml(path)?
-                .tool_config(path, "prek")
+                .tool_config("prek")
                 .and_then(|root| root.get(KEY)?.span())
                 .unwrap_or_default()
         } else {
@@ -67,7 +67,6 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         (range, edit)
     } else if toml {
         lint::missing(
-            path,
             inputs.toml(path)?,
             "prek",
             None,

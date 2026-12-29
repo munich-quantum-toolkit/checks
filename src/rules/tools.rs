@@ -17,7 +17,7 @@
 
 use super::{
     Check, Fix, Project, Rule, lint, numeric_version,
-    package::{PATH, canonical, distribution, meets_minimum, release_line, specifier},
+    package::{canonical, distribution, meets_minimum, release_line, specifier},
     unquote,
 };
 use crate::diagnostic::{Source, Violation};
@@ -67,7 +67,6 @@ fn floor(name: &str) -> Option<&'static str> {
 }
 
 fn check(project: &Project) -> Vec<Violation> {
-    let file = Source::new(PATH, project.doc.raw());
     project
         .get(&["dependency-groups"])
         .and_then(|v| v.as_table_like())
@@ -81,13 +80,13 @@ fn check(project: &Project) -> Vec<Violation> {
             let name = canonical(package);
             let minimum = floor(&name)?;
             let spec = text[package.len()..].trim_start();
-            outdated(&file, entry.span()?, &name, spec, minimum)
+            outdated(&project.source, entry.span()?, &name, spec, minimum)
         })
-        .chain(pytest(project, &file))
+        .chain(pytest(project))
         .collect()
 }
 
-fn pytest(project: &Project, file: &Source) -> Option<Violation> {
+fn pytest(project: &Project) -> Option<Violation> {
     let section = project.get(&["tool", "pytest"])?;
     let legacy = section.get("ini_options");
     let (range, replacement) = if let Some(value) = legacy.unwrap_or(section).get("minversion") {
@@ -102,7 +101,6 @@ fn pytest(project: &Project, file: &Source) -> Option<Violation> {
         }
     } else {
         lint::missing(
-            PATH,
             project,
             "pytest",
             legacy.map(|_| "ini_options"),
@@ -111,7 +109,7 @@ fn pytest(project: &Project, file: &Source) -> Option<Violation> {
     };
     Some(Violation {
         message: format!("Direct pytest runs do not require pytest {PYTEST} or newer"),
-        primary: file.span(range),
+        primary: project.source.span(range),
         related: None,
         help: format!("Set `minversion` to `\"{PYTEST}\"` or newer"),
         replacement,

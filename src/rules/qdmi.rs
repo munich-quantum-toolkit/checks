@@ -15,11 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{
-    Check, Fix, Project, Rule,
-    package::{PATH, module_name},
-};
-use crate::diagnostic::{Span, Violation};
+use super::{Check, Fix, Project, Rule, package::module_name};
+use crate::diagnostic::Violation;
 use std::ops::Range;
 use toml_edit::Item;
 
@@ -66,7 +63,7 @@ fn anchors<'a>(project: &'a Project) -> impl Iterator<Item = (&'a str, &'a str, 
 }
 
 fn invalid_anchors(project: &Project) -> Vec<Violation> {
-    let source = project.doc.raw();
+    let source = project.source.text;
     let entries: Vec<_> = anchors(project).collect();
     let mut findings = Vec::new();
     for (name, anchor, bytes) in &entries {
@@ -83,7 +80,7 @@ fn invalid_anchors(project: &Project) -> Vec<Violation> {
             && (literal == format!("'{anchor}'") || literal == format!("\"{anchor}\"")))
         .then(|| literal.replace('/', "."));
         findings.push(Violation {
-            primary: Span::new(PATH, source, bytes.clone()),
+            primary: project.source.span(bytes.clone()),
             related: None,
             message: format!("QDMI entry point `{name}` needs a dotted Python module name"),
             help: "Point to the package containing the installed .qdmi.json files".into(),
@@ -97,7 +94,6 @@ fn layout(project: &Project) -> Vec<Violation> {
     let Some((path, span)) = install_dir(project) else {
         return vec![];
     };
-    let source = project.doc.raw();
     let mut findings = Vec::new();
     for (_, anchor, bytes) in anchors(project) {
         // CMake may install further subdirectories below the wheel prefix.
@@ -105,8 +101,8 @@ fn layout(project: &Project) -> Vec<Violation> {
             continue;
         }
         findings.push(Violation {
-            primary: Span::new(PATH, source, bytes),
-            related: Some(Span::new(PATH, source, span.clone())),
+            primary: project.source.span(bytes),
+            related: Some(project.source.span(span.clone())),
             message: format!(
                 "QDMI anchor `{anchor}` lies outside the wheel install directory `{path}`"
             ),
@@ -123,7 +119,6 @@ fn overlap(project: &Project) -> Vec<Violation> {
         .filter(|(_, name, _)| module_name(name))
         .collect();
     entries.sort_by_key(|(_, name, _)| *name);
-    let source = project.doc.raw();
     let mut findings = Vec::new();
     let mut parent: Option<(&str, Range<usize>)> = None;
     for (_, anchor, bytes) in entries {
@@ -137,8 +132,8 @@ fn overlap(project: &Project) -> Vec<Violation> {
             continue;
         };
         findings.push(Violation {
-            primary: Span::new(PATH, source, bytes),
-            related: Some(Span::new(PATH, source, span.clone())),
+            primary: project.source.span(bytes),
+            related: Some(project.source.span(span.clone())),
             message: format!(
                 "QDMI anchors `{other}` and `{anchor}` can register the same manifest twice"
             ),
