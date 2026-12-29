@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, docs::commands};
+use super::{Analysis, CMAKE_ROOT, Check, Fix, Rule, docs::commands};
 use crate::diagnostic::{Finding, Source};
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -32,6 +32,59 @@ pub const DOCUMENTED: Rule = rule!(
         run: check,
     },
 );
+
+pub const REQUIRED: Rule = rule!(
+    "CMAKE105",
+    "standard-cmake-presets",
+    Fix::None,
+    Check::Configured {
+        primary: &[PATH, CMAKE_ROOT],
+        configs: &[CMAKE_ROOT],
+        run: required,
+    },
+);
+
+fn required(inputs: &Analysis) -> Result<Vec<Finding>> {
+    let Some(cmake) = inputs.files.get(CMAKE_ROOT) else {
+        return Ok(vec![]);
+    };
+    let (path, text, message) = if let Some(text) = inputs.files.get(PATH) {
+        let presets = inputs.presets()?;
+        if presets.includes_files() {
+            return Ok(vec![]);
+        }
+        let missing: Vec<_> = [("debug", 3), ("release", 3), ("coverage", 3), ("lint", 2)]
+            .into_iter()
+            .filter_map(|(name, count)| {
+                let stages = presets.missing(name, count);
+                (!stages.is_empty()).then(|| format!("`{name}` ({})", stages.join(", ")))
+            })
+            .collect();
+        if missing.is_empty() {
+            return Ok(vec![]);
+        }
+        (
+            PATH,
+            text,
+            format!("Missing visible CMake presets for {}", missing.join(", ")),
+        )
+    } else {
+        (
+            CMAKE_ROOT,
+            cmake,
+            format!("This CMake project has no shared `{PATH}`"),
+        )
+    };
+    Ok(vec![Finding {
+        code: REQUIRED.code,
+        severity: Default::default(),
+        primary: Source::new(path, text).span(0..0),
+        related: None,
+        message,
+        help: format!("Define debug, release, coverage and lint presets in `{PATH}`"),
+        replacement: None,
+    }])
+}
 
 #[derive(Deserialize)]
 struct Preset {
@@ -79,6 +132,14 @@ impl Presets {
             ("build", &self.build_presets),
             ("test", &self.test_presets),
         ]
+    }
+
+    pub(super) fn missing(&self, name: &str, count: usize) -> Vec<&'static str> {
+        self.stages()
+            .into_iter()
+            .take(count)
+            .filter_map(|(stage, entries)| (!entries.has(name)).then_some(stage))
+            .collect()
     }
 
     pub fn spelling(&self, name: &str) -> Option<String> {

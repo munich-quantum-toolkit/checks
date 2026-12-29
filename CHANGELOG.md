@@ -10,6 +10,12 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ## [Unreleased]
 
+### New rules
+
+- **[CMAKE105]** · `standard-cmake-presets` · Diagnostic only\
+  Require shared debug, release, coverage and lint presets for CMake projects.
+  ([#127]) ([**@burgholzer**])
+
 ### Changed
 
 - Extend [CPP106] to Qt-style `/*!` documentation. Preserve the separation
@@ -490,6 +496,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#127]: https://github.com/munich-quantum-toolkit/checks/pull/127
 [#126]: https://github.com/munich-quantum-toolkit/checks/pull/126
 [#125]: https://github.com/munich-quantum-toolkit/checks/pull/125
 [#124]: https://github.com/munich-quantum-toolkit/checks/pull/124
@@ -627,6 +634,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CMAKE102]: docs/rules/CMAKE102.md
 [CMAKE103]: docs/rules/CMAKE103.md
 [CMAKE104]: docs/rules/CMAKE104.md
+[CMAKE105]: docs/rules/CMAKE105.md
 [CORE101]: docs/rules/CORE101.md
 [CORE102]: docs/rules/CORE102.md
 [CORE103]: docs/rules/CORE103.md
