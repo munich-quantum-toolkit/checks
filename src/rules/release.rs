@@ -19,6 +19,7 @@ use super::{Check, Fix, Rule, version_triplet};
 use crate::diagnostic::{Finding, Source};
 use pulldown_cmark::{BrokenLink, CowStr, Event, LinkType, OffsetIter, Options, Parser, Tag};
 use regex::Regex;
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::LazyLock;
 
@@ -27,7 +28,7 @@ type Resolver<'a> = fn(BrokenLink<'a>) -> Option<(CowStr<'a>, CowStr<'a>)>;
 pub struct Release<'a> {
     source: Source<'a>,
     parser: OffsetIter<'a, Resolver<'a>>,
-    missing: Vec<Range<usize>>,
+    credits: Vec<(Range<usize>, &'a str)>,
 }
 
 impl<'a> Release<'a> {
@@ -40,26 +41,34 @@ impl<'a> Release<'a> {
         let mut parser =
             Parser::new_with_broken_link_callback(source, Options::empty(), Some(resolve))
                 .into_offset_iter();
-        let missing = parser
+        static LABEL: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"^\[(?:\*\*)?@([A-Za-z0-9-]+)(?:\*\*)?\]$").unwrap());
+        let credits = parser
             .by_ref()
             .filter(super::docs::outside_alt_text())
             .filter_map(|(event, span)| {
                 let Event::Start(Tag::Link {
-                    link_type: LinkType::ShortcutUnknown,
+                    link_type: LinkType::Shortcut | LinkType::ShortcutUnknown,
                     ..
                 }) = event
                 else {
                     return None;
                 };
-                let relevant =
-                    !source[span.end..].starts_with(':') && !source[..span.start].ends_with('[');
-                relevant.then_some(span)
+                let label = &source[span.clone()];
+                if !label.contains('@')
+                    || label.starts_with("[**@") && label.ends_with("**]")
+                    || source[span.end..].starts_with(':')
+                    || source[..span.start].ends_with('[')
+                {
+                    return None;
+                }
+                Some((span, LABEL.captures(label)?.get(1)?.as_str()))
             })
             .collect();
         Self {
             source: Source::new(path, source),
             parser,
-            missing,
+            credits,
         }
     }
 }
@@ -210,8 +219,11 @@ fn contributors(file: &Release) -> Vec<Finding> {
         &CONTRIBUTORS,
         "Order contributor link definitions alphabetically by GitHub login",
         |line| {
-            let (style, login) = profile(line)?;
-            Some((style, login.to_ascii_lowercase()))
+            // REL105 may be changing labels within this block in the same pass.
+            let ("**", login) = profile(line)? else {
+                return None;
+            };
+            Some(("", login.to_ascii_lowercase()))
         },
     ));
     findings
@@ -309,43 +321,71 @@ fn profile(line: &str) -> Option<(&str, &str)> {
     ))
 }
 
-pub const MISSING_USER: Rule = rule!(
+pub const EMPHASIS: Rule = rule!(
     "REL105",
-    "missing-contributor-reference",
+    "contributor-emphasis",
     Fix::Safe,
-    Check::Release(|file| {
-        file.missing
-            .iter()
-            .filter_map(|span| credit(file, span.clone()))
-            .collect()
-    }),
+    Check::Release(emphasis),
 );
 
-fn credit(file: &Release, span: Range<usize>) -> Option<Finding> {
-    static LABEL: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^\[(?:\*\*)?@([A-Za-z0-9-]+)(?:\*\*)?\]$").unwrap());
-    let label = &file.source.text[span.clone()];
-    let login = LABEL.captures(label)?.get(1)?.as_str();
+fn emphasis(file: &Release) -> Vec<Finding> {
+    let source = file.source.text;
     let defs = file.parser.reference_definitions();
-    let variants = [format!("**@{login}**"), format!("@{login}")];
-    let mut candidates = variants.into_iter().filter_map(|variant| {
-        let span = defs.get(&variant)?.span.clone();
-        profile(&file.source.text[span.clone()])?;
-        Some((format!("[{variant}]"), file.source.span(span)))
+    // Renaming a plain definition must leave no other use of its old label.
+    // Include images, full references, examples and shadowed definitions.
+    static PLAIN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\[\s*(@[^\s\[\]]+)\s*\]").unwrap());
+    let mut shared = BTreeSet::new();
+    if source.contains("[@") {
+        for label in PLAIN.captures_iter(source) {
+            let at = label.get(0).unwrap().start();
+            if let Some(def) = defs.get(&label[1])
+                && at != def.span.start
+                && file
+                    .credits
+                    .binary_search_by_key(&at, |(span, _)| span.start)
+                    .is_err()
+            {
+                shared.insert(def.span.start);
+            }
+        }
+    }
+    let definitions = defs.iter().filter_map(|(id, def)| {
+        if !id.starts_with('@') {
+            return None;
+        }
+        let ("", login) = profile(&source[def.span.clone()])? else {
+            return None;
+        };
+        Some((def.span.start..def.span.start + login.len() + 3, login))
     });
-    let (replacement, related) = candidates
-        .next()
-        .filter(|_| candidates.next().is_none())
-        .unzip();
-    Some(Finding {
-        code: MISSING_USER.code,
-        severity: Default::default(),
-        primary: file.source.span(span),
-        related,
-        message: format!("Unresolved contributor reference {label}"),
-        help: "Check the login and match its contributor link definition".into(),
-        replacement,
-    })
+    let mut findings = Vec::new();
+    for (span, login) in file.credits.iter().cloned().chain(definitions) {
+        let user = format!("@{login}");
+        let plain = defs.get(&user);
+        let bold = format!("**@{login}**");
+        if plain.is_some_and(|def| profile(&source[def.span.clone()]).is_none()) {
+            continue;
+        }
+        let target = match (plain, defs.get(&bold)) {
+            (Some(def), None) if !shared.contains(&def.span.start) => Some(def),
+            (None, Some(def)) if profile(&source[def.span.clone()]).is_some() => Some(def),
+            _ => None,
+        };
+        let related = target
+            .filter(|def| def.span.start != span.start)
+            .map(|def| file.source.span(def.span.clone()));
+        findings.push(Finding {
+            code: EMPHASIS.code,
+            severity: Default::default(),
+            primary: file.source.span(span),
+            related,
+            message: format!("Use bold emphasis for contributor `@{login}`"),
+            help: format!("Use `[{bold}]` for the credit and its GitHub profile definition"),
+            replacement: target.map(|_| format!("[{bold}]")),
+        });
+    }
+    findings
 }
 
 pub const PR_PATH: Rule = rule!(

@@ -91,6 +91,63 @@ fn rel101_leaves_ambiguous_pr_targets_for_review_after_other_edits() {
 }
 
 #[test]
+fn emphasize_plain_credits_and_definitions_together() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("CHANGELOG.md");
+    let source = "- Fix. ([@ada]) ([@Ada]) ([**@Ada**])\r\n\r\n[@Ada]: https://github.com/ADA/\r\n";
+    fs::write(&path, source).unwrap();
+    let args = ["--select", "REL105", "--fix"];
+    let result = check_json(dir.path(), &["--select", "REL105"], 1);
+    assert_eq!(result["diagnostics"].as_array().unwrap().len(), 3);
+    check(dir.path(), &args, 0);
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        source
+            .replace("[@ada]", "[**@ada**]")
+            .replace("[@Ada]", "[**@Ada**]")
+    );
+    fs::write(
+        dir.path().join("UPGRADING.md"),
+        "[**@no-profile**] and [#43]",
+    )
+    .unwrap();
+    check(dir.path(), &args, 0);
+}
+
+#[test]
+fn preserve_shared_or_ambiguous_profile_labels() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("UPGRADING.md");
+    for extra in [
+        "[credit][@Ada]",
+        "[@ada][]",
+        "![pic][@ADA]",
+        "[link][ @Ada ]",
+        "[**@Ada**]: https://github.com/ada",
+        "[@ada]: https://github.com/Ada",
+    ] {
+        let source = format!("([@Ada])\n\n{extra}\n\n[@Ada]: https://github.com/ada\n");
+        fs::write(&path, &source).unwrap();
+        let data = check_json(dir.path(), &["--select", "REL105", "--fix"], 1);
+        assert!(
+            data["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|d| d["replacement"].is_null())
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    }
+    fs::write(
+        &path,
+        "[@hash]\n\n[@hash]: https://github.com/other/project/commit/123\n",
+    )
+    .unwrap();
+    check(dir.path(), &["--select", "REL105"], 0);
+}
+
+#[test]
 fn release_references_use_active_markdown_and_unambiguous_profiles() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("UPGRADING.md");
@@ -118,7 +175,7 @@ fn release_references_use_active_markdown_and_unambiguous_profiles() {
         .iter()
         .map(|d| d["code"].as_str().unwrap())
         .collect();
-    assert_eq!(codes, ["REL105", "REL105", "REL105"]);
+    assert_eq!(codes, ["REL105", "REL105", "REL105", "REL105"]);
     assert_eq!(
         fs::read_to_string(path).unwrap(),
         source.replace("[**@Ada]", "[**@Ada**]")
@@ -231,7 +288,9 @@ fn release_links_support_other_projects_and_plain_logins() {
     check(dir.path(), &["--select", "REL", "--fix"], 0);
     assert_eq!(
         fs::read_to_string(path).unwrap(),
-        format!("{header}{p2}\n{p1}\n\n{PEOPLE}\n\n{ada}\n{zed}")
+        format!(
+            "{header}{p2}\n{p1}\n\n{PEOPLE}\n\n[**@ada**]: https://github.com/Ada\n[**@Zed**]: https://github.com/zed"
+        )
     );
 }
 
