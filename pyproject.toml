@@ -41,7 +41,11 @@ Discussions = "https://github.com/munich-quantum-toolkit/checks/discussions"
 
 
 [dependency-groups]
-dev = [ "pre-commit>=4.7", "prek>=0.6" ]
+dev = [
+  "markdown-it-py>=4.4",
+  "pre-commit>=4.7",
+  "prek>=0.6",
+]
 build = [ "maturin>=1.17,<2", "ziglang==0.17.1; sys_platform=='linux'" ]
 
 

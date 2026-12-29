@@ -149,6 +149,11 @@ fn rule_pages_match_the_executable() {
 fn each_rule_is_linked_and_has_one_attributed_changelog_entry() {
     let changelog = include_str!("../CHANGELOG.md");
     let version = format!("[{}]", env!("MQT_CHECKS_VERSION"));
+    let links = changelog
+        .split_once("<!-- Rule links (sorted by rule code) -->")
+        .expect("Missing rule links")
+        .1;
+    assert!(links.lines().filter(|s| s.starts_with('[')).is_sorted());
     let mut introductions = BTreeMap::new();
     for (header, section) in changelog
         .split("\n## ")
@@ -189,7 +194,7 @@ fn each_rule_is_linked_and_has_one_attributed_changelog_entry() {
         assert!(
             include_str!("../docs/usage.md").contains(&format!("[{0}](rules/{0}.md)", rule.code))
         );
-        assert!(changelog.contains(&format!("[{0}]: docs/rules/{0}.md", rule.code)));
+        assert!(links.contains(&format!("[{0}]: docs/rules/{0}.md", rule.code)));
     }
     for (code, (current, _)) in introductions {
         assert!(!current, "Unregistered rule {code}");
