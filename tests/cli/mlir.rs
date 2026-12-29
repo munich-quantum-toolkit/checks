@@ -63,6 +63,49 @@ fn removes_only_the_immediate_verification_after_review() {
 }
 
 #[test]
+fn recognizes_default_file_and_string_parsers_and_success_predicates() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test.cpp");
+    let mut source = String::new();
+    let mut fixed = String::new();
+    for (parse, assertion) in [
+        (
+            "mlir::parseSourceFile<ModuleOp>(file, &ctx)",
+            "ASSERT_FALSE(failed(verify(ir.get())));",
+        ),
+        (
+            "mlir::parseSourceFile(file, sources, mlir::ParserConfig(&ctx, true))",
+            "EXPECT_FALSE(mlir::verify(*ir).failed());",
+        ),
+        (
+            "mlir::parseSourceString(text, &ctx, name)",
+            "EXPECT_TRUE(llvm::succeeded(mlir::verify(*ir)));",
+        ),
+        (
+            "mlir::parseSourceString<mlir::ModuleOp>(text, ParserConfig(ctx.get()))",
+            "ASSERT_TRUE(verify(ir.get()).succeeded());",
+        ),
+    ] {
+        let start = format!("void parseTest() {{\n  auto ir = {parse};\n  ASSERT_TRUE(ir);\n");
+        fixed.push_str(&format!("{start}}}\n"));
+        source.push_str(&format!("{start}  {assertion}\n}}\n"));
+    }
+    fs::write(&path, source).unwrap();
+    check(
+        dir.path(),
+        &[
+            "--select",
+            "MLIR101",
+            "--fix",
+            "--allow-migration",
+            "MLIR101",
+        ],
+        0,
+    );
+    assert_eq!(fs::read_to_string(path).unwrap(), fixed);
+}
+
+#[test]
 fn requires_the_default_parser_adjacent_assertions_and_the_same_module() {
     let dir = tempfile::tempdir().unwrap();
     let mut cases = String::new();
@@ -72,6 +115,16 @@ fn requires_the_default_parser_adjacent_assertions_and_the_same_module() {
             "mlir::ParserConfig(&context, false)",
         ),
         ("compilerContext.get()", "config.get()"),
+        ("compilerContext.get()", "ParserConfig(&ctx, verify)"),
+        ("mlir::parseSourceString", "other::parseSourceFile"),
+        ("mlir::parseSourceString", "mlir::parseProgram"),
+        ("succeeded(verify(*ir))", "failed(verify(*ir))"),
+        ("succeeded(verify(*ir))", "verify(*ir).failed()"),
+        (
+            "ASSERT_TRUE(succeeded(verify(*ir)))",
+            "ASSERT_FALSE(succeeded(verify(*ir)))",
+        ),
+        ("verify(*ir)", "verify(other.get())"),
         ("mlir::parseSourceString", "project::parseSourceString"),
         ("ASSERT_TRUE(ir);", "EXPECT_TRUE(ir);"),
         ("ASSERT_TRUE(ir);", "ASSERT_TRUE(ir && ready);"),
