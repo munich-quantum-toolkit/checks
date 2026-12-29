@@ -48,6 +48,11 @@ fn advance((line, column): (usize, usize), text: &str) -> (usize, usize) {
     }
 }
 
+/// Byte offset of the line containing the end of this prefix.
+pub fn line_start(prefix: &str) -> usize {
+    prefix.rfind('\n').map_or(0, |i| i + 1)
+}
+
 impl Span {
     pub fn new(path: &str, source: &str, bytes: Range<usize>) -> Self {
         let (line, column) = advance((1, 1), &source[..bytes.start]);

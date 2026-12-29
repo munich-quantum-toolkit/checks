@@ -66,11 +66,12 @@ mod release;
 pub use release::Release;
 mod review;
 mod selectors;
+mod settings;
 mod tools;
 pub(crate) mod vendor;
 mod wheel;
 
-use crate::diagnostic::Violation;
+use crate::diagnostic::{Violation, line_start};
 use anyhow::{Context, Result};
 use serde::Serialize;
 use std::{
@@ -379,8 +380,19 @@ fn version_triplet(tag: &str) -> Option<(u32, u32, u32)> {
     (tag.matches('.').count() == 2).then_some((major, minor, patch))
 }
 
+fn newline(source: &str) -> &str {
+    if source
+        .split_once('\n')
+        .is_some_and(|(first, _)| first.ends_with('\r'))
+    {
+        "\r\n"
+    } else {
+        "\n"
+    }
+}
+
 fn setting_line(source: &str, span: &Range<usize>, key: &str) -> Option<Range<usize>> {
-    let start = source[..span.start].rfind('\n').map_or(0, |i| i + 1);
+    let start = line_start(&source[..span.start]);
     let end = source[span.end..]
         .find('\n')
         .map_or(source.len(), |i| span.end + i + 1);

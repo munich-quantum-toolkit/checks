@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{
-    Check, Fix, Project, Rule, lint, numeric_version,
+    Check, Fix, Project, Rule, numeric_version,
     package::{canonical, distribution, meets_minimum, release_line, specifier},
     unquote,
 };
@@ -100,8 +100,7 @@ fn pytest(project: &Project) -> Option<Violation> {
             (span, None)
         }
     } else {
-        lint::missing(
-            project,
+        project.missing_setting(
             "pytest",
             legacy.map(|_| "ini_options"),
             &format!("minversion = \"{PYTEST}\""),

@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation};
-use crate::rules::{ci::yaml_range, lint, tools::PREK, unquote, version_triplet};
+use crate::rules::{ci::yaml_range, newline, tools::PREK, unquote, version_triplet};
 use anyhow::Result;
 
 pub const RULE: Rule = rule!(
@@ -66,20 +66,17 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         .then(|| format!("\"{PREK}\""));
         (range, edit)
     } else if toml {
-        lint::missing(
-            inputs.toml(path)?,
-            "prek",
-            None,
-            &format!("{KEY} = \"{PREK}\""),
-        )
-        .unwrap_or_default()
+        inputs
+            .toml(path)?
+            .missing_setting("prek", None, &format!("{KEY} = \"{PREK}\""))
+            .unwrap_or_default()
     } else {
         let line = source
             .lines()
             .find(|line| !line.trim().is_empty() && !line.starts_with('#') && *line != "---")
             .unwrap_or_default();
         let start = source.substr_range(line).map_or(0, |r| r.start);
-        let nl = lint::newline(source);
+        let nl = newline(source);
         let edit = (!hooks.has_anchors
             && !source.contains(KEY)
             && line.starts_with(|c: char| c.is_ascii_alphabetic()))

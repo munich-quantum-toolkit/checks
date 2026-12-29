@@ -15,9 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Project, Rule, package::PATH, setting_line};
-use crate::diagnostic::{Span, Violation};
-use std::ops::Range;
+use super::{Check, Fix, Project, Rule, newline, package::PATH, setting_line};
+use crate::diagnostic::Violation;
 
 pub(super) mod namespace;
 
@@ -119,17 +118,12 @@ fn docstrings(project: &Project) -> Option<Violation> {
         }
         (value.span()?, value.is_bool().then(|| "true".into()))
     } else {
-        missing(
-            project,
-            "ruff",
-            Some("format"),
-            "docstring-code-format = true",
-        )?
+        project.missing_setting("ruff", Some("format"), "docstring-code-format = true")?
     };
     Some(Violation {
         message: "Ruff does not explicitly format docstring examples".into(),
         primary: project.source.span(range),
-        related: project_header(project, "ruff"),
+        related: project.project_header("ruff"),
         help: "Enable `format.docstring-code-format` and review `ruff format --diff`".into(),
         replacement,
     })
@@ -202,23 +196,15 @@ fn ruff(project: &Project) -> Option<Violation> {
         } else {
             "select = [ \"ALL\" ]"
         };
-        missing(project, "ruff", Some("lint"), setting)?
+        project.missing_setting("ruff", Some("lint"), setting)?
     };
     Some(Violation {
         message: "Ruff does not explicitly select `ALL`".into(),
         primary: project.source.span(range),
-        related: project_header(project, "ruff"),
+        related: project.project_header("ruff"),
         help: "Include `ALL` and ignore individual rules or files as needed".into(),
         replacement,
     })
-}
-
-pub(super) fn newline(source: &str) -> &str {
-    if source.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    }
 }
 
 fn ty(project: &Project) -> Option<Violation> {
@@ -229,150 +215,13 @@ fn ty(project: &Project) -> Option<Violation> {
         }
         (all.span()?, all.as_str().map(|_| "\"error\"".into()))
     } else {
-        missing(project, "ty", Some("rules"), "all = \"error\"")?
+        project.missing_setting("ty", Some("rules"), "all = \"error\"")?
     };
     Some(Violation {
         message: "ty does not enable all rules as errors".into(),
         primary: project.source.span(range),
-        related: project_header(project, "ty"),
+        related: project.project_header("ty"),
         help: "Set `rules.all` to `\"error\"` and configure specific exceptions separately".into(),
         replacement,
     })
-}
-
-pub(super) fn insert_key(
-    source: &str,
-    table: &toml_edit::Item,
-    siblings: Option<&toml_edit::Item>,
-    name: &str,
-    setting: &str,
-) -> (Range<usize>, Option<String>) {
-    let range = table.span().unwrap_or_default();
-    if !table
-        .as_table()
-        .is_some_and(|t| !t.is_dotted() && !t.is_implicit())
-    {
-        return (range, None);
-    }
-    // Insert in name order without rearranging existing keys or their comments.
-    let previous = siblings.and_then(|item| {
-        let (_, value) = item
-            .as_table()?
-            .iter()
-            .take_while(|(k, v)| *k < name && v.is_str())
-            .last()?;
-        value.span()
-    });
-    after_line(
-        source,
-        previous.map_or(range.start, |span| span.end),
-        setting,
-    )
-}
-
-fn after_line(source: &str, start: usize, setting: &str) -> (Range<usize>, Option<String>) {
-    let at = start + source[start..].lines().next().unwrap_or_default().len();
-    (at..at, Some(format!("{}{setting}", newline(source))))
-}
-
-pub(super) fn missing(
-    project: &Project,
-    tool: &str,
-    section: Option<&str>,
-    setting: &str,
-) -> Option<(Range<usize>, Option<String>)> {
-    let path = project.source.path;
-    let root = project.tool_config(tool);
-    if root.is_none() {
-        project_header(project, tool)?;
-    }
-    let source = project.source.text;
-    let nl = newline(source);
-    let target = match section {
-        Some(name) => root.and_then(|r| r.get(name)),
-        None if path == PATH => root,
-        None => {
-            let at = source
-                .strip_prefix('\u{feff}')
-                .map_or(0, |text| source.len() - text.len());
-            return Some((at..at, Some(format!("{setting}{nl}"))));
-        }
-    };
-    if let Some(item) = target {
-        let table = item.as_table();
-        let range = item.span()?;
-        if table.is_none_or(|t| t.is_dotted()) {
-            return Some((range, None));
-        }
-        if table.is_some_and(|t| !t.is_implicit()) {
-            return Some(after_line(source, range.start, setting));
-        }
-    }
-    if let Some(item) = root.or_else(|| project.get(&["tool"]))
-        && !item.is_table()
-    {
-        return Some((item.span()?, None));
-    }
-    let name = if path == PATH {
-        section.map_or_else(|| format!("tool.{tool}"), |s| format!("tool.{tool}.{s}"))
-    } else {
-        section?.to_owned()
-    };
-    // Insert before the next sibling so partial migrations use the same order as a combined fix.
-    let ruff = match section {
-        None => root,
-        Some("format") => root.and_then(|table| table.get("lint")),
-        _ => None,
-    };
-    let uv = || project.get(&["tool", "uv"]);
-    let before = match (path, tool) {
-        (PATH, "ruff") => ruff.or_else(|| project.get(&["tool", "ty"])).or_else(uv),
-        (PATH, "ty") => root.or_else(uv),
-        (PATH, _) => root,
-        (_, "ruff") => ruff,
-        _ => project.doc.as_table().iter().next().map(|(_, i)| i),
-    };
-    let start = before.and_then(|item| {
-        let table = item.as_table()?;
-        // A child header can precede its parent, e.g. [tool.ruff.lint.isort].
-        table
-            .iter()
-            .filter_map(|(_, v)| v.as_table()?.span())
-            .chain(table.span())
-            .map(|r| source[..r.start].rfind('\n').map_or(0, |p| p + 1))
-            .filter(|&p| source[p..].trim_start().starts_with('['))
-            .min()
-    });
-    let config = format!("[{name}]{nl}{setting}");
-    let at = start.unwrap_or(source.len());
-    if tool == "ruff" && path != PATH && (at == 0 || source.ends_with('\n')) {
-        return Some((at..at, Some(format!("{config}{nl}"))));
-    }
-    if start.is_some() && (at == 0 || (tool != "ruff" && root.is_some())) {
-        return Some((at..at, Some(format!("{config}{nl}{nl}"))));
-    }
-    let at = source[..at].trim_end().len();
-    if at == 0 {
-        return Some((at..at, Some(format!("{config}{nl}"))));
-    }
-    // Append at the line boundary so removing the last setting cannot consume the insertion.
-    let (at, text) = if source.ends_with('\n')
-        && let Some(offset) = source[at..].find('\n')
-    {
-        (at + offset + 1, format!("{nl}{config}{nl}"))
-    } else {
-        let trailing = source[at..].lines().next().unwrap_or_default();
-        (at + trailing.len(), format!("{nl}{nl}{config}"))
-    };
-    Some((at..at, Some(text)))
-}
-
-fn project_header(project: &Project, tool: &str) -> Option<Span> {
-    if project.tool_config(tool).is_some() {
-        return None;
-    }
-    let table = project
-        .get(&["project"])
-        .or_else(|| project.get(&["dependency-groups"]))?;
-    Some(project.source.span(table.span()?))
 }

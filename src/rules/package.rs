@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule, lint, numeric_version};
+use super::{Check, Fix, Rule, numeric_version};
 use crate::diagnostic::{Source, Span, Violation};
 use regex::Regex;
 use std::{
@@ -136,7 +136,7 @@ fn uv(project: &Project) -> Option<Violation> {
             .map(|v| source[range.clone()].replace(v, UV_MINIMUM));
         (range, replacement)
     } else {
-        lint::missing(project, "uv", None, &setting)?
+        project.missing_setting("uv", None, &setting)?
     };
     Some(Violation {
         message: format!("Require uv {UV_MINIMUM} or newer"),
@@ -272,14 +272,6 @@ impl<'a> Project<'a> {
             .try_fold(self.doc.as_item(), |item, &part| item.get(part))
     }
 
-    pub(super) fn tool_config(&self, name: &str) -> Option<&Item> {
-        if self.source.path == PATH {
-            self.get(&["tool", name])
-        } else {
-            Some(self.doc.as_item())
-        }
-    }
-
     pub(super) fn python_minimum(&self) -> Option<(&str, std::ops::Range<usize>)> {
         let v = self.get(&["project", "requires-python"])?;
         Some((v.as_str()?.trim().strip_prefix(">=")?.trim(), v.span()?))
@@ -290,23 +282,6 @@ impl<'a> Project<'a> {
             .and_then(Item::as_array)
             .into_iter()
             .flatten()
-    }
-
-    pub(super) fn array_line_edit(&self, item: &Value, can_remove: bool) -> (Span, Option<String>) {
-        let source = self.source.text;
-        let mut range = item.span().unwrap();
-        let start = source[..range.start].rfind('\n').map_or(0, |p| p + 1);
-        let mut replacement = None;
-        if can_remove
-            && self.literal(item).is_some()
-            && source[start..range.start].trim().is_empty()
-            && let Some((tail, _)) = source[range.end..].split_once('\n')
-            && tail.trim() == ","
-        {
-            range = start..range.end + tail.len() + 1;
-            replacement = Some(String::new());
-        }
-        (self.source.span(range), replacement)
     }
 
     fn license_classifiers(&self) -> Vec<Violation> {
@@ -424,36 +399,6 @@ impl<'a> Project<'a> {
             .iter()
             .find(|item| canonical(distribution(item.as_str().unwrap())).as_str() > name);
         self.insert_items(group, next, &[literal.to_owned()])
-    }
-
-    pub(super) fn insert_items(
-        &self,
-        array: &toml_edit::Array,
-        before: Option<&Value>,
-        items: &[String],
-    ) -> Option<(std::ops::Range<usize>, String)> {
-        let source = self.source.text;
-        let span = array.span()?;
-        if source[span.clone()].contains('#') {
-            return None;
-        }
-        let start = span.start + 1;
-        let Some(first) = array.get(0) else {
-            return Some((start..start, items.join(", ")));
-        };
-        let gap = &source[start..first.span()?.start];
-        let sep = if gap.is_empty() {
-            ", ".to_owned()
-        } else {
-            format!(",{gap}")
-        };
-        let literal = items.join(&sep);
-        let (at, insertion) = if let Some(next) = before {
-            (next.span()?.start, format!("{literal}{sep}"))
-        } else {
-            (array.iter().last()?.span()?.end, format!("{sep}{literal}"))
-        };
-        Some((at..at, insertion))
     }
 
     pub(super) fn group_table(&self) -> Option<Span> {
@@ -582,14 +527,6 @@ impl<'a> Project<'a> {
             });
         }
         findings
-    }
-
-    // Escapes and multiline strings do not have a one-to-one byte mapping.
-    pub(super) fn literal(&self, value: &Value) -> Option<&str> {
-        let raw = value.as_str()?;
-        let span = value.span()?;
-        let text = self.source.text.get(span.start + 1..span.end - 1)?;
-        (text == raw).then_some(text)
     }
 
     fn extra_references(&self, rule: &Rule) -> Vec<Violation> {

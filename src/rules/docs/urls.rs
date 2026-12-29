@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Project, Regex, Rule, Violation, package, readme};
-use crate::rules::{Analysis, lint, package::PATH};
+use crate::rules::{Analysis, package::PATH};
 use anyhow::Result;
 use std::{collections::BTreeSet, sync::LazyLock};
 
@@ -139,15 +139,8 @@ fn missing(project: &Project, files: &crate::Sources, name: &str) -> Option<Viol
         files.get("CHANGELOG.md")?;
         github(project).and_then(|r| readme::target(r, "CHANGELOG.md", false))
     };
-    let source = project.source.text;
     let (range, replacement) = if let Some(link) = url {
-        lint::insert_key(
-            source,
-            urls,
-            Some(urls),
-            name,
-            &format!("{name} = \"{link}\""),
-        )
+        project.insert_key(urls, Some(urls), name, &format!("{name} = \"{link}\""))
     } else {
         (urls.span()?, None)
     };

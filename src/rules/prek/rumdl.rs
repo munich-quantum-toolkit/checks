@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Span, Violation};
-use crate::rules::{lint, package::PATH};
+use crate::rules::package::PATH;
 use anyhow::Result;
 use toml_edit::Item;
 
@@ -146,7 +146,9 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
             option.is_bool().then(|| "true".into()),
         )
     } else {
-        lint::missing(project, "rumdl", Some("MD052"), "shortcut-syntax = true").unwrap_or_default()
+        project
+            .missing_setting("rumdl", Some("MD052"), "shortcut-syntax = true")
+            .unwrap_or_default()
     };
     Ok(finding(
         range,

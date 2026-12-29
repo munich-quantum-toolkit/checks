@@ -423,11 +423,7 @@ fn insert_before(
     let indent = prefix.rsplit('\n').next().unwrap();
     let span = prefix.len()..prefix.len() + key.len();
     let fix = (!shared && indent.trim().is_empty()).then(|| {
-        let newline = if source.contains("\r\n") {
-            "\r\n"
-        } else {
-            "\n"
-        };
+        let newline = super::newline(source);
         format!("{input}{newline}{indent}{key}")
     });
     (span, fix)

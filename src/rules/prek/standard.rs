@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Hooks, Rule, Span, Violation, field_range};
-use crate::rules::{lint::newline, unquote};
+use crate::rules::{newline, unquote};
 use anyhow::Result;
 use std::ops::Range;
 use toml_edit::Item;

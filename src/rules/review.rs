@@ -86,7 +86,6 @@ impl Project<'_> {
         if ignore.is_some_and(|t| t.get(code).is_some()) {
             return vec![];
         }
-        let source = self.source.text;
         let setting = format!(r#"{code} = "{reason}""#);
         let (table, line) = match ignore {
             Some(item) if !item.as_table().is_some_and(|t| t.is_dotted()) => {
@@ -94,7 +93,7 @@ impl Project<'_> {
             }
             _ => (root, format!("ignore.{setting}")),
         };
-        let (range, replacement) = super::lint::insert_key(source, table, ignore, code, &line);
+        let (range, replacement) = self.insert_key(table, ignore, code, &line);
         vec![Violation {
             primary: self.source.span(range),
             related: None,
