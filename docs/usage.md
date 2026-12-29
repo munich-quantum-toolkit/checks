@@ -184,7 +184,8 @@ requirement. [PKG109](rules/PKG109.md) finds ignored Coverage.py settings and
 can move them to their run or report table. [PKG111](rules/PKG111.md) raises the
 minimum versions of development tools in dependency groups.
 [PKG112](rules/PKG112.md) flags deprecated license classifiers and can remove
-them once the project declares a license expression.
+them once the project declares a license expression. [PKG113](rules/PKG113.md)
+finds broad coverage patterns that can hide entire functions.
 
 ### PREK · Git hooks
 

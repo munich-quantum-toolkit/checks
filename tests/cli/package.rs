@@ -92,6 +92,43 @@ fn coverage_options_follow_their_section() {
 }
 
 #[test]
+fn keep_coverage_of_real_code_that_mentions_stub_syntax() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let args = ["--select", "PKG113", "--fix", "--allow-migration", "PKG113"];
+    let source = r#"[tool.coverage.report]
+exclude_also = [
+  '\.\.\.',
+  "if TYPE_CHECKING:",
+  '^\s*if TYPE_CHECKING:',
+  'raise AssertionError',
+]
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let report = check_json(dir.path(), &args[..3], 1);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source.replace("  '\\.\\.\\.',\r\n  \"if TYPE_CHECKING:\",\r\n", "")
+    );
+    for report in [
+        "exclude_also = ['...']",
+        "exclude_also = [\n  'if TYPE_CHECKING:', # legacy\n]",
+        "exclude_lines = [\n  '\\.\\.\\.',\n]",
+        "exclude_lines = []\nexclude_also = [\n  '\\.\\.\\.',\n]",
+    ] {
+        let custom = format!("[tool.coverage.report]\n{report}\n");
+        fs::write(&path, &custom).unwrap();
+        let data = check_json(dir.path(), &args, 1);
+        assert!(data["diagnostics"][0]["replacement"].is_null());
+        assert_eq!(fs::read_to_string(&path).unwrap(), custom);
+    }
+}
+
+#[test]
 fn coverage_edits_leave_interleaved_settings_to_their_own_rules() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pyproject.toml");

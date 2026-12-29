@@ -27,6 +27,45 @@ pub const OPTIONS: Rule = rule!(
     Check::Project(misplaced),
 );
 
+pub const EXCLUSIONS: Rule = rule!(
+    "PKG113",
+    "broad-coverage-exclusion",
+    Fix::Migration,
+    Check::Project(exclusions),
+);
+
+fn exclusions(project: &Project) -> Vec<Finding> {
+    let Some(report) = project.get(&["tool", "coverage", "report"]) else {
+        return vec![];
+    };
+    let defaults = report.get("exclude_lines").is_none();
+    ["exclude_also", "exclude_lines"]
+        .into_iter()
+        .filter_map(|key| report.get(key)?.as_array())
+        .flatten()
+        .filter_map(|item| {
+            let pattern = item.as_str()?;
+            let risk = match pattern {
+                r"\.\.\." => "also matches annotations such as `tuple[int, ...]`",
+                "..." => "matches any three characters",
+                "if TYPE_CHECKING:" => "also matches text outside a type-checking guard",
+                _ => return None,
+            };
+            let (primary, replacement) = project.array_line_edit(item, defaults);
+            Some(Finding {
+                code: EXCLUSIONS.code,
+                severity: Default::default(),
+                primary,
+                related: None,
+                message: format!("Coverage exclusion `{pattern}` {risk}"),
+                help: "Use Coverage.py's default exclusions for ellipses and type-checking guards"
+                    .into(),
+                replacement,
+            })
+        })
+        .collect()
+}
+
 fn misplaced(project: &Project) -> Vec<Finding> {
     let source = project.doc.raw();
     let Some(coverage) = project.get(&["tool", "coverage"]) else {
