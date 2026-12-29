@@ -15,10 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Hooks, Rule, Span};
-use crate::rules::{ci::yaml_range, lint::newline, unquote};
+use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Hooks, Rule, Span, field_range};
+use crate::rules::{lint::newline, unquote};
 use anyhow::Result;
-use serde_saphyr::Spanned;
 use std::ops::Range;
 use toml_edit::Item;
 
@@ -175,19 +174,6 @@ fn conflict(inputs: &Analysis) -> Result<Vec<Finding>> {
         help: format!("Run `{ID}` with `{FLAG}` on staged files"),
         replacement,
     }])
-}
-
-fn field_range<T>(
-    item: Option<&Item>,
-    key: &str,
-    value: &Spanned<T>,
-    source: &str,
-) -> Result<Range<usize>> {
-    if let Some(item) = item {
-        Ok(item.get(key).and_then(Item::span).unwrap_or_default())
-    } else {
-        yaml_range(value, source)
-    }
 }
 
 fn indent<'a>(source: &'a str, range: &Range<usize>) -> Option<&'a str> {

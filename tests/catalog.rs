@@ -109,8 +109,15 @@ fn rule_pages_match_the_executable() {
         ]);
         let result = report(&mut cli);
         let found = result["diagnostics"].as_array().unwrap();
-        assert_eq!(found.len(), 1, "{code}: {result}");
-        assert_eq!(found[0]["code"], code);
+        match found.as_slice() {
+            [_] => {}
+            [a, b] if a["related"] == b["primary"] && b["related"] == a["primary"] => {}
+            _ => panic!("Expected one finding or a linked pair for {code}: {result}"),
+        }
+        for issue in found {
+            assert_eq!(issue["code"], code);
+            assert_eq!(issue["replacement"].is_null(), rule.fix == Fix::None);
+        }
         // A manual correction can change the related declaration in another file.
         if code == "DOC108" {
             let from = dir
@@ -123,7 +130,6 @@ fn rule_pages_match_the_executable() {
         } else {
             assert_eq!(found[0]["primary"]["path"], path, "{code}");
         }
-        assert_eq!(found[0]["replacement"].is_null(), rule.fix == Fix::None);
         let file = dir.path().join(path);
         if rule.fix == Fix::None {
             fs::write(&file, corrected).unwrap();

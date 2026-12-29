@@ -516,3 +516,86 @@ fn opt_in_to_whitespace_staging_without_activating_custom_hooks() {
     assert_eq!(fixed, expected);
     check(dir.path(), &only, 0);
 }
+
+#[test]
+fn ruff_defaults_and_priority_repairs_do_not_overlap() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(".pre-commit-config.yaml");
+    let source = r#"repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        priority: 12
+        require_serial: true
+      - id: ruff-format
+        types_or: [markdown, python, pyi, jupyter]
+        priority: 3
+"#
+    .replace('\n', "\r\n");
+    let clean = source
+        .replace("        require_serial: true\r\n", "")
+        .replace("        types_or: [markdown, python, pyi, jupyter]\r\n", "");
+    let args = [
+        "--select",
+        "PREK103,PREK112",
+        "--strict",
+        "--fix",
+        "--allow-migration",
+        "PREK103",
+    ];
+    for in_steps in [true, false] {
+        fs::write(&path, &source).unwrap();
+        if in_steps {
+            check(dir.path(), &args[..4], 1);
+            assert_eq!(fs::read_to_string(&path).unwrap(), clean);
+        }
+        check(dir.path(), &args, 0);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            clean
+                .replace("priority: 3", "priority: 12")
+                .replacen("priority: 12", "priority: 3", 1)
+        );
+    }
+    for other in [
+        source.replace("v0.17.8", "v0.16.4"),
+        source.replace("astral-sh", "another"),
+        source.replace("v0.17.8", "main"),
+        source.replace("v0.17.8", "v1.0.0"),
+        source.replace("v0.17.8", "v0.17.08"),
+        source.replace("true", "false").replace("markdown, ", ""),
+    ] {
+        fs::write(&path, other).unwrap();
+        check(dir.path(), &["--select", "PREK112"], 0);
+    }
+}
+
+#[test]
+fn ruff_defaults_preserve_comments_and_manual_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("prek.toml");
+    let source = r#"[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit.git"
+rev = "v0.16.5"
+[[repos.hooks]]
+id = "ruff-check"
+types_or = ["python", "pyi", "jupyter"]
+require_serial = true # explain why
+[[repos.hooks]]
+id = "ruff-format"
+types_or = ["python", "pyi"]
+require_serial = false
+"#;
+    fs::write(&path, source).unwrap();
+    let args = ["--select", "PREK112", "--fix"];
+    let result = check_json(dir.path(), &args, 1);
+    let diagnostics = result["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 1);
+    assert!(diagnostics[0]["replacement"].is_null());
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source.replace("types_or = [\"python\", \"pyi\", \"jupyter\"]\n", "")
+    );
+}

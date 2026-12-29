@@ -18,7 +18,6 @@
 use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, yaml_range};
 use anyhow::Result;
 use serde_json::Value;
-use std::ops::Range;
 
 pub const REDUNDANT: Rule = rule!(
     "CI115",
@@ -54,21 +53,6 @@ fn inherited(workflow: &str, key: &str, value: &Value) -> bool {
     }
 }
 
-fn whole_line(source: &str, span: &Range<usize>, key: &str) -> Option<Range<usize>> {
-    let start = source[..span.start].rfind('\n')? + 1;
-    let end = source[span.end..]
-        .find('\n')
-        .map_or(source.len(), |i| span.end + i + 1);
-    let name = source[start..span.start]
-        .trim()
-        .strip_suffix(':')?
-        .trim_end();
-    (super::literal(name, key)
-        && !source[span.clone()].contains(['\r', '\n'])
-        && source[span.end..end].trim().is_empty())
-    .then_some(start..end)
-}
-
 fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
@@ -89,7 +73,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
                 continue;
             }
             let span = yaml_range(input, source)?;
-            let line = whole_line(source, &span, key).filter(|_| !wf.has_anchors);
+            let line = crate::rules::setting_line(source, &span, key).filter(|_| !wf.has_anchors);
             let replacement = line.is_some().then(String::new);
             findings.push(Finding {
                 code: REDUNDANT.code,
