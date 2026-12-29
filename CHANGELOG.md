@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PKG117]** · `shared-native-build-directory` · Opt-in migration\
+  Separate persistent CMake builds by wheel tag and build type. ([#153])
+  ([**@burgholzer**])
 - **[PKG115]** · `missing-documentation-url` · Opt-in migration\
   Link the project manual from the package index. ([#152]) ([**@burgholzer**])
 - **[PKG116]** · `missing-changelog-url` · Opt-in migration\
@@ -588,6 +591,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#153]: https://github.com/munich-quantum-toolkit/checks/pull/153
 [#152]: https://github.com/munich-quantum-toolkit/checks/pull/152
 [#151]: https://github.com/munich-quantum-toolkit/checks/pull/151
 [#150]: https://github.com/munich-quantum-toolkit/checks/pull/150
@@ -810,6 +814,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG114]: docs/rules/PKG114.md
 [PKG115]: docs/rules/PKG115.md
 [PKG116]: docs/rules/PKG116.md
+[PKG117]: docs/rules/PKG117.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md

@@ -193,7 +193,8 @@ finds broad coverage patterns that can hide entire functions.
 [PKG114](rules/PKG114.md) checks that uv watches native build inputs for
 editable scikit-build-core installs. [PKG115](rules/PKG115.md) and
 [PKG116](rules/PKG116.md) add links to the project's documentation and changelog
-in the package metadata.
+in the package metadata. [PKG117](rules/PKG117.md) separates persistent
+scikit-build-core directories by wheel tag and CMake build type.
 
 ### PREK · Git hooks
 

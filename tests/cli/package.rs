@@ -739,3 +739,42 @@ fn package_urls_follow_the_readme_and_changelog() {
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), src);
 }
+
+#[test]
+fn native_build_directories_separate_tags_and_configurations() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("pyproject.toml");
+    let source = "[build-system]\nbuild-backend='scikit_build_core.build'\n[tool.scikit-build]\n";
+    let args = ["--select", "PKG117", "--fix", "--allow-migration", "PKG117"];
+    for template in [
+        "build/python/{build_type}",
+        "build/python/{wheel_tag}",
+        "build/python",
+    ] {
+        let config = format!("{source}build-dir = '{template}' # cache\n");
+        fs::write(&path, &config).unwrap();
+        check(root, &args[..3], 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), config);
+        check(root, &args, 0);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            config.replace(template, "build/python/{wheel_tag}/{build_type}")
+        );
+    }
+    for key in [
+        "",
+        "build-dir=''",
+        "build-dir='build/{build_type}-{wheel_tag}'",
+    ] {
+        fs::write(&path, format!("{source}{key}")).unwrap();
+        check(root, &args[..2], 0);
+    }
+    fs::write(
+        &path,
+        format!("{source}build-dir='build/{{{{wheel_tag}}}}/{{build_type}}'"),
+    )
+    .unwrap();
+    let report = check_json(root, &args, 1);
+    assert!(report["changed"].as_array().unwrap().is_empty());
+}

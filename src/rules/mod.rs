@@ -162,6 +162,7 @@ pub const RULES: &[Rule] = &[
     cache::NATIVE,
     docs::urls::DOCUMENTATION,
     docs::urls::CHANGELOG,
+    cache::DIRECTORY,
     prek::MISSING,
     prek::FILTERED,
     prek::order::RUFF,
