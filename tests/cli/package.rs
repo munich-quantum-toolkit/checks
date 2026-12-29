@@ -672,3 +672,70 @@ fn raising_tool_bounds_composes_with_coverage_insertion() {
         assert_eq!(fs::read_to_string(&path).unwrap(), after);
     }
 }
+
+#[test]
+fn package_urls_follow_the_readme_and_changelog() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("pyproject.toml");
+    let readme = root.join("README.md");
+    let src = concat!(
+        "[project]\r\nname='MQT.Demo'\r\n[project.urls] # published\r\n",
+        "'Source Code'='https://github.com/acme/demo.git'\r\n",
+    );
+    let doc = "https://mqt.readthedocs.io/projects/demo";
+    let changelog = "https://github.com/acme/demo/blob/main/CHANGELOG.md";
+    fs::write(&path, src).unwrap();
+    fs::write(
+        &readme,
+        format!("[Docs]({doc})\n[Suite](https://mqt.readthedocs.io)\n"),
+    )
+    .unwrap();
+    fs::write(root.join("CHANGELOG.md"), "# Changes\n").unwrap();
+    let args = [
+        "--select",
+        "PKG115,PKG116",
+        "--fix",
+        "--allow-migration",
+        "PKG115,PKG116",
+    ];
+    for (input, code) in [("README.md", "PKG115"), ("CHANGELOG.md", "PKG116")] {
+        let d = check_json(root, &["--select", args[1], "--fix", input], 1);
+        assert_eq!(d["diagnostics"].as_array().unwrap().len(), 1);
+        assert_eq!(d["diagnostics"][0]["code"], code);
+        assert_eq!(d["diagnostics"][0]["primary"]["path"], "pyproject.toml");
+        assert_eq!(fs::read_to_string(&path).unwrap(), src);
+    }
+    check(root, &args, 0);
+    let result = fs::read_to_string(&path).unwrap();
+    assert!(result.contains(&format!("Documentation = \"{doc}\"\r\n")));
+    assert!(result.contains(&format!("Changelog = \"{changelog}\"\r\n")));
+    fs::write(
+        &path,
+        format!("{src}\"What's New?\" = 'elsewhere'\r\nD_ocs = 'custom'\r\n"),
+    )
+    .unwrap();
+    check(root, &args[..2], 0);
+    fs::write(&path, src).unwrap();
+    fs::write(
+        &readme,
+        format!("`[Docs]({doc})`\n[Other](https://mqt.readthedocs.io/projects/other)\n"),
+    )
+    .unwrap();
+    check(root, &["--select", "PKG115"], 0);
+    fs::write(
+        &readme,
+        format!("<a href='{doc}/latest/'>Guide</a> [Docs]({doc})\n"),
+    )
+    .unwrap();
+    let result = check_json(
+        root,
+        &["--select", "PKG115", "--fix", "--allow-migration", "PKG115"],
+        1,
+    );
+    assert_eq!(
+        result["diagnostics"][0]["replacement"],
+        serde_json::Value::Null
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), src);
+}

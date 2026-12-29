@@ -457,6 +457,15 @@ fn package_readme_links_resolve_outside_the_repository() {
     let home = "https://github.com/acme/demo";
     fs::write(
         &project,
+        format!(
+            "{meta}[project.urls]\nRepository='{home}'\nGitHub='https://github.com/acme/other'\n"
+        ),
+    )
+    .unwrap();
+    let report = check_json(root, &fix("README.md"), 1);
+    assert!(report["changed"].as_array().unwrap().is_empty());
+    fs::write(
+        &project,
         format!("{meta}[project.urls]\nHomepage='{home}'\n"),
     )
     .unwrap();

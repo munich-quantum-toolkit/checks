@@ -160,6 +160,8 @@ pub const RULES: &[Rule] = &[
     package::LICENSE,
     coverage::EXCLUSIONS,
     cache::NATIVE,
+    docs::urls::DOCUMENTATION,
+    docs::urls::CHANGELOG,
     prek::MISSING,
     prek::FILTERED,
     prek::order::RUFF,
