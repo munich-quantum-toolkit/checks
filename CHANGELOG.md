@@ -159,6 +159,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Keep package URLs and repo-review waivers in the same order whether their
+  migrations run together or separately. ([#167]) ([**@burgholzer**])
 - Fix the [PKG111] and [PREK109] preview commands in the upgrade guide and rule
   reference. Use `--select` with `--diff` to preview one migration. ([#165])
   ([**@burgholzer**])
@@ -637,6 +639,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#167]: https://github.com/munich-quantum-toolkit/checks/pull/167
 [#166]: https://github.com/munich-quantum-toolkit/checks/pull/166
 [#165]: https://github.com/munich-quantum-toolkit/checks/pull/165
 [#164]: https://github.com/munich-quantum-toolkit/checks/pull/164

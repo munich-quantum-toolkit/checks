@@ -86,8 +86,8 @@ fn waive_pc170_only_after_the_last_rst_page_is_converted() {
     assert_eq!(
         fs::read_to_string(&project).unwrap(),
         source.replace(
-            "PC160",
-            "PC170 = \"Documentation uses MyST Markdown\"\r\nPC160"
+            "'mirror'",
+            "'mirror'\r\nPC170 = \"Documentation uses MyST Markdown\""
         )
     );
     fs::write(

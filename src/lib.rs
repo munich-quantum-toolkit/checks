@@ -517,14 +517,19 @@ impl Plan {
     }
 }
 
-fn diagnostic_order(f: &diagnostic::Finding) -> (&str, usize, Option<&str>, &str) {
-    // At a shared byte insert TOML keys first, then new tables in name order.
-    let table = f
+fn diagnostic_order(f: &diagnostic::Finding) -> impl Ord + '_ {
+    // At a shared byte insert TOML keys, then tables, before replacing existing text.
+    let path = &f.primary.path;
+    let span = &f.primary.bytes;
+    let insert = f
         .replacement
         .as_deref()
-        .filter(|_| f.primary.bytes.is_empty() && f.primary.path.ends_with(".toml"))
-        .map(str::trim_start)
-        .and_then(|s| s.strip_prefix('[')?.split_once(']'))
+        .filter(|_| span.is_empty() && path.ends_with(".toml"))
+        .unwrap_or_default()
+        .trim_start();
+    let table = insert
+        .strip_prefix('[')
+        .and_then(|s| s.split_once(']'))
         .map(|(name, _)| name);
-    (&f.primary.path, f.primary.bytes.start, table, f.code)
+    (path, span.start, !span.is_empty(), table, insert, f.code)
 }

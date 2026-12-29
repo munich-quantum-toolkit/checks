@@ -140,15 +140,16 @@ fn missing(project: &Project, files: &crate::Sources, rule: &Rule, name: &str) -
         github(project).and_then(|r| readme::target(r, "CHANGELOG.md", false))
     };
     let source = project.doc.raw();
-    let range = urls.span()?;
-    let (range, replacement) = if let Some(link) = url
-        && urls
-            .as_table()
-            .is_some_and(|t| !t.is_dotted() && !t.is_implicit())
-    {
-        lint::after_header(source, range, &format!("{name} = \"{link}\""))
+    let (range, replacement) = if let Some(link) = url {
+        lint::insert_key(
+            source,
+            urls,
+            Some(urls),
+            name,
+            &format!("{name} = \"{link}\""),
+        )
     } else {
-        (range, None)
+        (urls.span()?, None)
     };
     Some(Finding {
         code: rule.code,

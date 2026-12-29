@@ -94,15 +94,7 @@ impl Project<'_> {
             }
             _ => (root, format!("ignore.{setting}")),
         };
-        let range = table.span().unwrap_or_default();
-        let (range, replacement) = if table
-            .as_table()
-            .is_some_and(|t| !t.is_implicit() && !t.is_dotted())
-        {
-            super::lint::after_header(source, range, &line)
-        } else {
-            (range, None)
-        };
+        let (range, replacement) = super::lint::insert_key(source, table, ignore, code, &line);
         vec![Finding {
             code: rule.code,
             severity: Default::default(),

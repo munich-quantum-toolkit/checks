@@ -77,6 +77,32 @@ fn check(root: &Path, args: &[&str], status: i32) -> String {
 }
 
 #[track_caller]
+fn migrate_in_both_orders(path: &Path, source: &str, a: &str, b: &str) -> String {
+    let both = format!("{a},{b}");
+    let fix = |codes: &str, status| {
+        check(
+            path.parent().unwrap(),
+            &["--select", &both, "--fix", "--allow-migration", codes],
+            status,
+        )
+    };
+    fs::write(path, source).unwrap();
+    fix(&both, 0);
+    let expected = fs::read_to_string(path).unwrap();
+    for (first, second) in [(a, b), (b, a)] {
+        fs::write(path, source).unwrap();
+        fix(first, 1);
+        fix(second, 0);
+        assert_eq!(
+            fs::read_to_string(path).unwrap(),
+            expected,
+            "applied {first} first"
+        );
+    }
+    expected
+}
+
+#[track_caller]
 fn check_json(root: &Path, args: &[&str], status: i32) -> serde_json::Value {
     let args = [&["--json"], args].concat();
     parse_json(&check(root, &args, status))
