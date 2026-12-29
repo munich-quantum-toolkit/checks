@@ -227,11 +227,11 @@ preset. It can repair the comment syntax and remove intervening blank lines.
 [REN102](rules/REN102.md) checks that the repository in each annotation agrees
 with the GitHub URL in the corresponding CMake fetch declaration.
 
-### REV · repo-review waivers
+### REV · Repository policy and repo-review waivers
 
-[REV101](rules/REV101.md) and [REV102](rules/REV102.md) check repo-review
-waivers that name Renovate or typos. Projects with central configuration can
-ignore these checks.
+[REV101](rules/REV101.md) requires local Renovate configuration and the `GH200`
+waiver in projects using repo-review. [REV102](rules/REV102.md) checks that a
+waiver naming typos has a matching hook.
 
 ### VENDOR · SDK snapshots
 
