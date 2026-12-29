@@ -121,7 +121,7 @@ tool.coverage.omit = ['tests']
 
 #[test]
 fn package_groups_resolve_across_includes_defaults_and_wheel_overrides() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = super::project_with_hooks();
     let root = dir.path();
     let path = root.join("pyproject.toml");
     let source = r#"# π
@@ -152,7 +152,6 @@ test-groups = []
         .replace("\"dev\", \"TEST.BASE\"", "\"dev\", \"Test-Base\"")
         .replace("test-base  ", "Test-Base  ")
         .replace("TEST_base", "Test-Base");
-    fs::write(root.join("renovate.json"), "{}").unwrap();
     let after = check(
         root,
         &["--select", "ALL", "--fix", "--json", "pyproject.toml"],
@@ -293,7 +292,7 @@ e = [{include-group = "e"}]
 
 #[test]
 fn package_groups_require_a_unique_plain_reference() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = super::project_with_hooks();
     let path = dir.path().join("pyproject.toml");
     let source = r#"
 [dependency-groups]
@@ -324,7 +323,6 @@ test-groups = ["unrelated"]
         "[per-file-ignores]\n'pyproject.toml' = ['PKG']",
     )
     .unwrap();
-    fs::write(dir.path().join("renovate.json"), "{}").unwrap();
     let report = check_json(dir.path(), &["--select", "ALL"], 1);
     let diagnostics = report["diagnostics"].as_array().unwrap();
     assert_eq!(diagnostics.len(), 2);

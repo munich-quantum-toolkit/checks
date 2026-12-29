@@ -65,7 +65,12 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
 
         run("git", "init", "-q")
         local = "repos:\n  - repo: local\n    hooks:\n" + indent(hook, "      ")
-        config = stage(".pre-commit-config.yaml", local + "        args: [--fix, --allow-migration, CMAKE104]\n")
+        config = stage(
+            ".pre-commit-config.yaml",
+            local + "        args: [--fix, --allow-migration, CMAKE104]\n"
+            "      - {id: rumdl, name: rumdl, entry: rumdl check, language: system, types: [markdown]}\n",
+        )
+        stage(".rumdl.toml", "[MD052]\nshortcut-syntax = true\n")
         stage("renovate.json", '{"extends": ["config:recommended"]}\n')
         stage("mqt-checks.toml", 'select = ["ALL"]\n')
         header = "[paper](https://arxiv.org/pdf/2311.03454)\n\n<!-- Contributor -->\n\n"
@@ -117,6 +122,9 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
             "noxfile.py",
             "pyproject.toml",
             "mqt-checks.toml",
+            ".rumdl.toml",
+            "rumdl.toml",
+            ".config/rumdl.toml",
             "ruff.toml",
             ".ruff.toml",
             "ty.toml",

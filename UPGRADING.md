@@ -20,6 +20,12 @@ Renovate before using `--fix --allow-migration REV101` to record the repo-review
 waiver. ([#129])
 ([**@burgholzer**])
 
+Remove `REL104` and `REL107` from rule selections and overrides. Run the `rumdl`
+check hook with `MD052.shortcut-syntax = true`. `PREK107` checks this setup and
+can update an existing configuration. For version numbers, rumdl can skip dotted
+shortcuts like `[0.0.1]`. Use `[0.0.1][]` or verify release links in a project
+test. ([#130]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -146,6 +152,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#130]: https://github.com/munich-quantum-toolkit/checks/pull/130
 [#129]: https://github.com/munich-quantum-toolkit/checks/pull/129
 [#128]: https://github.com/munich-quantum-toolkit/checks/pull/128
 [#122]: https://github.com/munich-quantum-toolkit/checks/pull/122

@@ -257,3 +257,72 @@ fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
     assert_eq!(r["diagnostics"].as_array().unwrap().len(), 3);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
 }
+
+#[test]
+fn rumdl_needs_a_markdown_hook_and_shortcut_checks() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let args = [
+        "--select",
+        "PREK107",
+        "--fix",
+        "--allow-migration",
+        "PREK107",
+    ];
+    fs::write(root.join("CHANGELOG.md"), "## [1.0.0]\n\nSee [#42].").unwrap();
+    check(root, &args, 1);
+    let config = root.join(".rumdl.toml");
+    let source = "[MD052] # keep\r\nshortcut-syntax = false\r\n";
+    fs::write(&config, source).unwrap();
+    for hook in [
+        "id: rumdl-fmt",
+        "id: rumdl, types: [python]",
+        "id: rumdl, stages: [pre-push]",
+        "id: rumdl, args: [--isolated]",
+        "id: rumdl, args: [--disable, MD052]",
+        "id: rumdl, args: [-dMD052]",
+    ] {
+        fs::write(
+            root.join(".pre-commit-config.yaml"),
+            format!("repos: [{{repo: local, hooks: [{{{hook}}}]}}]"),
+        )
+        .unwrap();
+        check(root, &args, 1);
+        assert_eq!(fs::read_to_string(&config).unwrap(), source);
+    }
+    fs::write(
+        root.join("prek.toml"),
+        r#"repos=[{repo="local",hooks=[{id="rumdl",args=["--fix"]}]}]"#,
+    )
+    .unwrap();
+    check(root, &args, 0);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&config).unwrap(),
+        source.replace("false", "true")
+    );
+    for settings in [
+        "[global]\ndisable = ['MD052']\n[MD052]",
+        "[global]\nenable = ['MD013']\n[MD052]",
+        "[MD052]\nenabled = false",
+        "[global]\nextend-disable=['all']\n[MD052]\nenabled=true",
+    ] {
+        let disabled = format!("{settings}\nshortcut-syntax = true\n");
+        fs::write(&config, &disabled).unwrap();
+        let d = check_json(root, &args, 1);
+        assert!(d["diagnostics"][0]["replacement"].is_null());
+        assert_eq!(fs::read_to_string(&config).unwrap(), disabled);
+    }
+    let project = root.join("pyproject.toml");
+    fs::write(&project, "[tool.rumdl.MD052]\nshortcut-syntax=true").unwrap();
+    check(root, &args, 1);
+    fs::write(&config, "[global]\nenable=['MD052']\n").unwrap();
+    check(root, &args, 0);
+    assert!(
+        fs::read_to_string(&config)
+            .unwrap()
+            .contains("[MD052]\nshortcut-syntax = true")
+    );
+    fs::remove_file(config).unwrap();
+    check(root, &args, 0);
+}
