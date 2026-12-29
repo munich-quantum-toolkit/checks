@@ -35,6 +35,11 @@ Upgrade uv to 0.13.17 or later before running
 `uv lock --check` and run the hooks. Remove `PREK104` from selections and
 overrides. ([#133]) ([**@burgholzer**])
 
+Remove `NOX105` from selections and overrides. Run
+`--fix --allow-migration NOX102,NOX104` to update `mqt-nox` requirements, then
+refresh `uv.lock` and run the affected Nox sessions. ([#134])
+([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -161,6 +166,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#134]: https://github.com/munich-quantum-toolkit/checks/pull/134
 [#133]: https://github.com/munich-quantum-toolkit/checks/pull/133
 [#132]: https://github.com/munich-quantum-toolkit/checks/pull/132
 [#130]: https://github.com/munich-quantum-toolkit/checks/pull/130

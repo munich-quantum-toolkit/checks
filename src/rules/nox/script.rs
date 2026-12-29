@@ -15,37 +15,34 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Finding, Fix, NoxFile, Project, Rule, Span};
-use crate::rules::package::{PATH, Pin, pin, release_line, specifier};
+use super::{Check, Finding, Fix, NoxFile, Rule, Span};
+use crate::rules::{
+    Analysis, numeric_version,
+    package::{PATH, Pin, meets_minimum, pin, release_line, specifier},
+    unquote,
+};
 use anyhow::{Context, Result, ensure};
 use std::ops::Range;
 use tree_sitter::Node;
 
+const MINIMUM: &str = "1.1.0";
+
 pub const DEPENDENCY: Rule = rule!(
     "NOX102",
-    "missing-mqt-nox-dependency",
-    Fix::None,
+    "mqt-nox-script-dependency",
+    Fix::Migration,
     Check::Script(check_dependency),
 );
 
 pub const VERSIONS: Rule = rule!(
     "NOX104",
-    "incompatible-mqt-nox-lines",
+    "mqt-nox-dev-version",
     Fix::Migration,
-    Check::NoxProject(|project, file| {
-        let pin = file.script()?.and_then(Script::pin);
-        Ok(pin
-            .and_then(|script| version_mismatch(project, file, script))
-            .into_iter()
-            .collect())
-    }),
-);
-
-pub const GROUPS: Rule = rule!(
-    "NOX105",
-    "unsupported-test-groups",
-    Fix::None,
-    Check::Script(check_test_groups),
+    Check::Configured {
+        primary: &[PATH],
+        configs: &["noxfile.py"],
+        run: development,
+    },
 );
 
 pub(super) struct Script {
@@ -60,26 +57,44 @@ impl NoxFile<'_> {
     }
 }
 
-impl Script {
-    fn pin(&self) -> Option<Pin<'_>> {
-        let [(spec, range)] = self.requirements.as_slice() else {
-            return None;
+fn development(inputs: &Analysis) -> Result<Vec<Finding>> {
+    let project = inputs.project()?;
+    let Some((_, dev)) = project.group("dev") else {
+        return Ok(vec![]);
+    };
+    let source = project.doc.raw();
+    if let Some(pin) = pin(dev, "mqt-nox")
+        && let Some(file) = inputs.nox()?
+        && let Some(script) = file.script()?
+        && let [(spec, range)] = script.requirements.as_slice()
+        && let Some(line) = release_line(spec)
+    {
+        // Compare with the script's migration target so either fix can run first.
+        let floor = format!("~={MINIMUM}");
+        let (line, spec) = if meets_minimum(spec, MINIMUM) {
+            (line, spec.as_str())
+        } else {
+            (release_line(&floor).unwrap(), floor.as_str())
         };
-        Some(Pin {
-            line: release_line(spec)?,
-            spec,
-            range: range.clone(),
-        })
+        if pin.line != line {
+            let target = Pin {
+                line,
+                spec,
+                range: range.clone(),
+            };
+            return Ok(vec![version_mismatch(source, file, pin, target)]);
+        }
     }
+    Ok(dev
+        .iter()
+        .filter_map(|value| {
+            let spec = specifier(value.as_str()?, "mqt-nox")?;
+            minimum(&VERSIONS, PATH, source, spec, value.span()?)
+        })
+        .collect())
 }
 
-fn version_mismatch(project: &Project, file: &NoxFile, script: Pin) -> Option<Finding> {
-    let (_, requirements) = project.group("dev")?;
-    let dev = pin(requirements, "mqt-nox")?;
-    if script.line == dev.line {
-        return None;
-    }
-    let source = project.doc.raw();
+fn version_mismatch(source: &str, file: &NoxFile, dev: Pin, script: Pin) -> Finding {
     let (primary, replacement) = match source[dev.range.clone()].find(dev.spec) {
         Some(i) => {
             let start = dev.range.start + i;
@@ -87,18 +102,18 @@ fn version_mismatch(project: &Project, file: &NoxFile, script: Pin) -> Option<Fi
         }
         None => (dev.range, None),
     };
-    Some(Finding {
+    Finding {
         code: VERSIONS.code,
         severity: Default::default(),
         message: format!(
-            "The dev group requires mqt-nox {} but noxfile.py requires {}",
+            "The dev group targets mqt-nox {}, expected {} for the script and shared minimum",
             dev.line, script.line
         ),
         primary: Span::new(PATH, source, primary),
         related: Some(Span::new("noxfile.py", file.source, script.range)),
         help: "Choose a common mqt-nox line, then refresh the uv lockfile".into(),
         replacement,
-    })
+    }
 }
 
 fn upgrade(dev: &Pin, script: &Pin) -> Option<String> {
@@ -112,36 +127,54 @@ fn upgrade(dev: &Pin, script: &Pin) -> Option<String> {
     .then(|| script.spec.to_owned())
 }
 
-fn check_test_groups(file: &NoxFile) -> Result<Vec<Finding>> {
-    let Some(pin) = file.script()?.and_then(Script::pin) else {
-        return Ok(vec![]);
+fn minimum(
+    rule: &Rule,
+    path: &str,
+    source: &str,
+    spec: &str,
+    range: Range<usize>,
+) -> Option<Finding> {
+    let bounds = spec.split(';').next()?.trim();
+    let bounds = if bounds.starts_with('[') {
+        bounds.split_once(']')?.1.trim()
+    } else {
+        bounds
     };
-    if pin.line != "1.0" {
-        return Ok(vec![]);
+    if meets_minimum(bounds, MINIMUM) {
+        return None;
     }
-    let mut findings = Vec::new();
-    for call in file.calls("mqt.nox.tests") {
-        let Some(args) = call.child_by_field_name("arguments") else {
-            continue;
-        };
-        for arg in args.named_children(&mut args.walk()) {
-            if arg.kind() == "keyword_argument"
-                && let Some(name) = arg.child_by_field_name("name")
-                && &file.source[name.byte_range()] == "groups"
+    let raw = &source[range.clone()];
+    let replacement = unquote(raw)
+        .filter(|s| specifier(s, "mqt-nox") == Some(spec))
+        .and_then(|s| {
+            let next = if spec.is_empty()
+                || spec
+                    .strip_prefix(">=")
+                    .and_then(|v| numeric_version(v.trim()))
+                    .is_some()
             {
-                findings.push(Finding {
-                    code: GROUPS.code,
-                    severity: Default::default(),
-                    message: "mqt.nox.tests in mqt-nox 1.0 does not accept `groups`".into(),
-                    primary: Span::new("noxfile.py", file.source, name.byte_range()),
-                    related: Some(Span::new("noxfile.py", file.source, pin.range.clone())),
-                    help: "Use mqt-nox 1.1 or later for custom test groups".into(),
-                    replacement: None,
-                });
-            }
-        }
-    }
-    Ok(findings)
+                format!(">={MINIMUM}")
+            } else if spec.starts_with("~=")
+                && release_line(spec)?.split('.').next() == MINIMUM.split('.').next()
+            {
+                format!("~={MINIMUM}")
+            } else {
+                return None;
+            };
+            let at = s.trim_end().len() - spec.len() + 1;
+            Some(format!("{}{next}{}", &raw[..at], &raw[at + spec.len()..]))
+        });
+    Some(Finding {
+        code: rule.code,
+        severity: Default::default(),
+        message: format!("Require mqt-nox {MINIMUM} or newer"),
+        primary: Span::new(path, source, range),
+        related: None,
+        help: format!(
+            "Use `mqt-nox~={MINIMUM}` or a newer release line and refresh your environment"
+        ),
+        replacement,
+    })
 }
 
 fn imports_mqt_nox(node: Node, source: &str) -> bool {
@@ -243,7 +276,13 @@ fn check_dependency(file: &NoxFile) -> Result<Vec<Finding>> {
         return Ok(vec![]);
     };
     if !script.requirements.is_empty() {
-        return Ok(vec![]);
+        return Ok(script
+            .requirements
+            .iter()
+            .filter_map(|(spec, range)| {
+                minimum(&DEPENDENCY, "noxfile.py", file.source, spec, range.clone())
+            })
+            .collect());
     }
     Ok(vec![Finding {
         code: DEPENDENCY.code,
@@ -251,7 +290,7 @@ fn check_dependency(file: &NoxFile) -> Result<Vec<Finding>> {
         message: "Nox imports mqt.nox without declaring mqt-nox in script dependencies".into(),
         primary: Span::new("noxfile.py", file.source, script.import.clone()),
         related: Some(Span::new("noxfile.py", file.source, script.header.clone())),
-        help: "Add a compatible mqt-nox requirement to the inline dependencies".into(),
+        help: format!("Add `mqt-nox~={MINIMUM}` to the inline dependencies"),
         replacement: None,
     }])
 }
