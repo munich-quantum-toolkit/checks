@@ -18,5 +18,6 @@ mqt.nox.stubs(session, modules=["mqt.demo._core"], output_dir="generated")
 
 Choose a directory whose `.pyi` files should all be formatted. Use
 `--fix --allow-migration BIND106` for a lone literal directory override inside
-the project. Review other flags, comments and existing `output_dir` arguments
-manually.
+the project. This also handles a single string such as
+`stubgen_args="--output-dir=generated"`. Review other flags, comments and
+existing `output_dir` arguments manually.

@@ -96,6 +96,10 @@ Coverage.py exclusions keep stubs and type-checking guards out of the report.
 Functions with `tuple[int, ...]` annotations count again. ([#146])
 ([**@burgholzer**])
 
+If you select `NOX106` explicitly, include `BIND106` to check stub output flags.
+Use `--select NOX106,BIND106 --diff` to preview both migrations. ([#176])
+([**@burgholzer**])
+
 ### Build and test native packages
 
 Check `tool.uv.cache-keys` in `pyproject.toml` after opting in to `PKG114`. Run
@@ -252,6 +256,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#176]: https://github.com/munich-quantum-toolkit/checks/pull/176
 [#165]: https://github.com/munich-quantum-toolkit/checks/pull/165
 [#164]: https://github.com/munich-quantum-toolkit/checks/pull/164
 [#163]: https://github.com/munich-quantum-toolkit/checks/pull/163

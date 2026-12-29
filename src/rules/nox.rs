@@ -91,6 +91,30 @@ fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, &'a str, Node<'a>)
     arguments
 }
 
+fn token<'s>(value: Node, source: &'s str, name: &str) -> Option<&'s str> {
+    literal(value, source).filter(|s| match name {
+        "groups" => super::package::valid_name(s),
+        "stubgen_args" if s.contains(char::is_whitespace) => {
+            super::bind::patterns::single_argument(s)
+        }
+        _ => !s.is_empty() && !s.contains(char::is_whitespace),
+    })
+}
+
+// Read single tokens as they will appear after NOX106 or BIND102 wraps them.
+pub(super) fn sequence<'t>(value: Node<'t>, source: &str, name: &str) -> Option<Vec<Node<'t>>> {
+    match value.kind() {
+        "string" => token(value, source, name).map(|_| vec![value]),
+        "list" | "tuple" => Some(
+            value
+                .named_children(&mut value.walk())
+                .filter(|n| n.kind() != "comment")
+                .collect(),
+        ),
+        _ => None,
+    }
+}
+
 fn sequences(file: &NoxFile) -> Vec<Violation> {
     let source = file.source;
     let mut findings = Vec::new();
@@ -99,10 +123,12 @@ fn sequences(file: &NoxFile) -> Vec<Violation> {
         if value.kind() != "string" || !raw.starts_with(['\'', '"']) {
             continue;
         }
-        let replacement = literal(value, source)
-            .filter(|s| !s.is_empty() && !s.contains(char::is_whitespace))
-            .filter(|s| name != "groups" || super::package::valid_name(s))
-            .map(|_| format!("[{raw}]"));
+        let item = token(value, source, name);
+        // BIND106 owns the entire keyword when wrapping it would still be wrong.
+        if name == "stubgen_args" && item.is_some_and(super::bind::output_flag) {
+            continue;
+        }
+        let replacement = item.map(|_| format!("[{raw}]"));
         findings.push(Violation {
             primary: Span::new("noxfile.py", source, value.byte_range()),
             message: format!("MQT Nox expands `{name}` one character at a time"),
@@ -160,16 +186,11 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
                 _ => return None,
             },
             "groups" => {
-                if !matches!(helper, "mqt.nox.tests" | "mqt.nox.utils.install")
-                    || !matches!(value.kind(), "tuple" | "list")
-                {
+                if !matches!(helper, "mqt.nox.tests" | "mqt.nox.utils.install") {
                     return None;
                 }
                 groups.clear();
-                for s in value.named_children(&mut value.walk()) {
-                    if s.kind() == "comment" {
-                        continue;
-                    }
+                for s in sequence(value, source, name)? {
                     let name = literal(s, source)?;
                     if name.is_empty()
                         || !name

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{check, check_json, migrate_in_both_orders};
 use std::fs;
 
 #[test]
@@ -177,6 +177,13 @@ mqt.nox.stubs(session, modules=["skip.args"], stubgen_args=options)
     fs::write(root.join("noxfile.py"), source).unwrap();
     check(root, &["--select", "BIND104", "--strict"], 0);
     fs::rename(package.join("_native.pyi"), package.join("_old.pyi")).unwrap();
+    // Wrapping a single argument must not expose a new stub diagnostic.
+    let scalar = source.replace(
+        r#"["--pattern-file", "bindings/patterns.txt"]"#,
+        r#""--quiet""#,
+    );
+    fs::write(root.join("noxfile.py"), scalar).unwrap();
+    check(root, &["--select", "BIND104,NOX106", "--diff"], 1);
     for path in [
         ".",
         "noxfile.py",
@@ -286,14 +293,17 @@ mqt.nox.stubs(s, stubgen_args=['-O', 'generated', '-q'])
 mqt.nox.stubs(s, stubgen_args=['-O../shared'])
 mqt.nox.stubs(s, stubgen_args=['-O', directory], **opts)
 mqt.nox.stubs(s, stubgen_args=['--pattern-file', 'bindings/options.txt'])
+mqt.nox.stubs(s, stubgen_args='--output-dir=here')
+mqt.nox.stubs(s, stubgen_args=['--', '-Oignored'])
 other.stubs(s, stubgen_args=['-O', 'ignored'])
 "#;
     fs::write(&path, source).unwrap();
+    check(dir.path(), &["--select", "NOX106"], 0);
     let report = check_json(
         dir.path(),
         &[
             "--select",
-            "BIND106",
+            "NOX106,BIND106",
             "--fix",
             "--allow-migration",
             "BIND106",
@@ -306,11 +316,30 @@ other.stubs(s, stubgen_args=['-O', 'ignored'])
     assert_eq!(issues[2]["related"]["line"], 4);
     assert_eq!(
         fs::read_to_string(path).unwrap(),
-        source.replace(
-            "stubgen_args=('--output-dir=generated/π',)",
-            r#"output_dir="generated/π""#
-        )
+        source
+            .replace(
+                "stubgen_args=('--output-dir=generated/π',)",
+                r#"output_dir="generated/π""#
+            )
+            .replace("stubgen_args='--output-dir=here'", r#"output_dir="here""#)
     );
+}
+
+#[test]
+fn moving_a_pattern_preserves_the_pending_nox_migration() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let script = root.join("noxfile.py");
+    let moved = "bindings/π folder/patterns.txt";
+    fs::create_dir_all(root.join("bindings/π folder")).unwrap();
+    fs::write(root.join(moved), "").unwrap();
+    for flag in ["-p", "-p=", "--pattern-file="] {
+        let source = format!("mqt.nox.stubs(s, stubgen_args='{flag}bindings/old/patterns.txt')\n");
+        assert_eq!(
+            migrate_in_both_orders(&script, &source, "NOX106", "BIND107"),
+            format!("mqt.nox.stubs(s, stubgen_args=['{flag}{moved}'])\n")
+        );
+    }
 }
 
 #[test]

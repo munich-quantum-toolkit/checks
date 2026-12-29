@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{STUBS, arguments, literal, option};
+use super::{STUBS, arguments, flags, option, sequence};
 use crate::{
     config::Settings,
     diagnostic::{Source, Span, Violation},
@@ -43,38 +43,43 @@ pub const MISSING: Rule = rule!(
     Check::PatternPaths(missing),
 );
 
+fn pattern_path(raw: &str) -> Option<String> {
+    let path = relative(Path::new(raw)).ok()?;
+    (path.starts_with("bindings/") && path.ends_with(".txt") && !path.ends_with("/CMakeLists.txt"))
+        .then_some(path)
+}
+
+// A moved pattern can contain spaces. A second flag must stay a separate argument.
+fn single_path(path: &str) -> bool {
+    !path.split_whitespace().skip(1).any(|s| s.starts_with('-'))
+}
+
+pub(in crate::rules) fn single_argument(arg: &str) -> bool {
+    option(arg, "-p", "--pattern-file").is_some_and(|s| single_path(s) && pattern_path(s).is_some())
+}
+
 fn configured<'a>(file: &'a NoxFile) -> &'a [(String, Range<usize>)] {
     file.patterns.get_or_init(|| {
         let mut paths = Vec::new();
         for call in file.calls(STUBS) {
-            let Some(args) = arguments(call, file.source).and_then(|a| a.stubgen) else {
+            let Some(items) = arguments(call, file.source)
+                .and_then(|a| sequence(a.stubgen?, file.source, "stubgen_args"))
+            else {
                 continue;
             };
-            if !matches!(args.kind(), "list" | "tuple") {
-                continue;
-            }
             let mut next = false;
-            for node in args
-                .named_children(&mut args.walk())
-                .filter(|n| n.kind() != "comment")
-            {
-                let Some(arg) = literal(node, file.source) else {
+            for (node, arg) in flags(&items, file.source) {
+                let Some(arg) = arg else {
                     next = false;
                     continue;
                 };
-                if arg == "--" {
-                    break;
-                }
                 let name = if next {
                     Some(arg)
                 } else {
                     option(arg, "-p", "--pattern-file")
                 };
                 if let Some(raw) = name
-                    && let Ok(path) = relative(Path::new(raw))
-                    && path.starts_with("bindings/")
-                    && path.ends_with(".txt")
-                    && !path.ends_with("/CMakeLists.txt")
+                    && let Some(path) = pattern_path(raw)
                 {
                     let end = node.end_byte() - 1;
                     paths.push((path, end - raw.len()..end));
@@ -104,6 +109,7 @@ fn missing(file: &NoxFile, paths: &BTreeSet<String>, settings: &Settings) -> Vec
                     == 1
                 && !p.contains(['\\', '\'', '"'])
                 && !p.contains(char::is_control)
+                && single_path(p)
         });
         findings.push(Violation {
             primary: Span::new("noxfile.py", file.source, range.clone()),
