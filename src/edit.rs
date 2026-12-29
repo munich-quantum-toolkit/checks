@@ -21,7 +21,13 @@ use crate::{
     rules::Fix,
 };
 use anyhow::{Result, bail, ensure};
-use std::{collections::BTreeMap, fmt::Write as _, fs, io::Write, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write as _,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 fn encloses(outer: &Finding, inner: &Finding) -> bool {
     let a = &outer.primary;
@@ -37,6 +43,11 @@ fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
     let mut next = String::with_capacity(source.len());
     let mut offset = 0;
     let mut previous = None;
+    // Keep a rule's related edits together while an enclosed change is applied.
+    let deferred: BTreeSet<_> = edits
+        .windows(2)
+        .filter_map(|pair| encloses(pair[0], pair[1]).then_some(pair[0].code))
+        .collect();
     for (i, edit) in edits.iter().enumerate() {
         let range = &edit.primary.bytes;
         let replacement = edit.replacement.as_deref().expect("only edits are grouped");
@@ -50,12 +61,11 @@ fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
             "Invalid or conflicting edit for {}",
             location(edit)
         );
-        // Apply the inner edit first and regenerate the outer replacement on the next pass.
-        let mut overlaps = edits[i + 1..]
-            .iter()
-            .take_while(|e| e.primary.bytes.start < range.end);
-        if overlaps.next().is_some_and(|inner| encloses(edit, inner))
-            && overlaps.all(|inner| encloses(edit, inner))
+        if deferred.contains(edit.code)
+            && edits[i + 1..]
+                .iter()
+                .take_while(|e| e.primary.bytes.start < range.end)
+                .all(|inner| encloses(edit, inner))
         {
             continue;
         }

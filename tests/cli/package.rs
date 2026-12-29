@@ -825,3 +825,57 @@ before-build = ['uv pip install --only-binary=:all: --group="build-base"']
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     }
 }
+
+#[test]
+fn migrate_wheel_test_groups_together_across_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = r#"[dependency-groups]
+test-base = []
+sdk = []
+[tool.cibuildwheel]
+before-test = "uv pip install --group TEST_BASE --group sdk" # regular
+[[tool.cibuildwheel.overrides]]
+select="cp3??t-*"
+before-test = ["uv pip install --group=test-base"]
+"#;
+    let args = [
+        "--select",
+        "PKG101,PKG102,PKG119",
+        "--fix",
+        "--allow-migration",
+        "PKG119",
+    ];
+    fs::write(&path, source).unwrap();
+    check(dir.path(), &args, 0);
+    let expected = source
+        .replace("before-test", "test-groups")
+        .replace(
+            "\"uv pip install --group TEST_BASE --group sdk\"",
+            r#"[ "test-base", "sdk" ]"#,
+        )
+        .replace(
+            r#"["uv pip install --group=test-base"]"#,
+            r#"[ "test-base" ]"#,
+        );
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    for value in [
+        "--only-binary cryptography --group test-base",
+        "--group test-base && echo done",
+        "--group missing",
+    ] {
+        let mixed = source
+            .replace("TEST_BASE", "test-base")
+            .replace("--group=test-base", value);
+        fs::write(&path, &mixed).unwrap();
+        let data = check_json(dir.path(), &args, 1);
+        assert!(
+            data["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|f| f["replacement"].is_null())
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), mixed);
+    }
+}
