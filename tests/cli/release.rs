@@ -37,15 +37,7 @@ fn rel101_leaves_ambiguous_pr_targets_for_review_after_other_edits() {
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
     let result = check(
         root,
-        &[
-            "--select",
-            "ALL",
-            "--fix",
-            "--allow-migration",
-            "DOC102",
-            "--json",
-            "CHANGELOG.md",
-        ],
+        &["--select", "ALL", "--fix", "--json", "CHANGELOG.md"],
         1,
     );
     let fixed = source.replace("pdf/2311.03454.pdf", "abs/2311.03454");
@@ -100,7 +92,7 @@ fn release_link_fixes_preserve_rendered_text_and_defer_migrations() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let path = root.join("UPGRADING.md");
-    let header = "π [#2] by [**@zed**] and [#12] by [**@Ada**].\r\n\r\n[Paper](https://arxiv.org/pdf/2311.03454)\r\n\r\n<!-- PR links -->\r\n\r\n";
+    let header = "π [#2] by [**@zed**] and [#12] by [**@Ada**].\r\n\r\n[1.2.3]: https://github.com/acme/demo/compare/v1.2.3\r\n\r\n<!-- PR links -->\r\n\r\n";
     let p2 = "[#2]: https://github.com/munich-quantum-software/ibm-qdmi-device/pull/2";
     let p12 = "[#12]: https://github.com/munich-quantum-software/ibm-qdmi-device/pull/12";
     let section = "\r\n\r\n<!-- Contributor -->\r\n\r\n";
@@ -115,18 +107,18 @@ fn release_link_fixes_preserve_rendered_text_and_defer_migrations() {
     let report = check_json(root, &["--select", "ALL", "--fix"], 1);
     assert_eq!(report["changed"], serde_json::json!(["UPGRADING.md"]));
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
-    assert_eq!(report["diagnostics"][0]["code"], "DOC102");
+    assert_eq!(report["diagnostics"][0]["code"], "REL108");
     assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     assert!(pulldown_cmark::Parser::new(&original).eq(pulldown_cmark::Parser::new(&expected)));
-    assert!(check(root, &["--select", "REL", "--diff"], 0).is_empty());
+    assert!(check(root, &["--select", "REL102,REL103", "--diff"], 0).is_empty());
     check(
         root,
-        &["--select", "ALL", "--fix", "--allow-migration", "DOC102"],
+        &["--select", "ALL", "--fix", "--allow-migration", "REL108"],
         0,
     );
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
-        expected.replace("/pdf/", "/abs/")
+        expected.replace("/compare/", "/releases/tag/")
     );
 }
 

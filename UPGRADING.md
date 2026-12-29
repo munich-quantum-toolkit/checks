@@ -5,6 +5,10 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+Remove `CI115`, `CPP101`, `DOC102` and `DOC107` from `--allow-migration`
+arguments. These rules now apply their proposed edits with `--fix` alone. Remove
+the flag if the list becomes empty. ([#122]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -131,6 +135,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#122]: https://github.com/munich-quantum-toolkit/checks/pull/122
 [#118]: https://github.com/munich-quantum-toolkit/checks/pull/118
 [#117]: https://github.com/munich-quantum-toolkit/checks/pull/117
 [#116]: https://github.com/munich-quantum-toolkit/checks/pull/116

@@ -65,9 +65,7 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
 
         run("git", "init", "-q")
         local = "repos:\n  - repo: local\n    hooks:\n" + indent(hook, "      ")
-        config = stage(
-            ".pre-commit-config.yaml", local + '        args: [--fix, --allow-migration, "DOC102,CMAKE104"]\n'
-        )
+        config = stage(".pre-commit-config.yaml", local + "        args: [--fix, --allow-migration, CMAKE104]\n")
         stage("mqt-checks.toml", 'select = ["ALL"]\n')
         header = "[paper](https://arxiv.org/pdf/2311.03454)\n\n<!-- Contributor -->\n\n"
         first = "[**@Ada**]: https://github.com/Ada\n"

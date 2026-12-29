@@ -383,8 +383,8 @@ fn ci115_inherits_cpp_defaults_and_keeps_project_choices() {
     )
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "CI115", "--fix", "--allow-migration", "CI115"];
-    let result = check_json(root, &args[..3], 1);
+    let args = ["--select", "CI115", "--fix"];
+    let result = check_json(root, &args[..2], 1);
     assert_eq!(result["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     check(root, &args, 0);
@@ -405,6 +405,14 @@ fn ci115_keeps_commented_inline_and_aliased_inputs_for_review() {
     fs::create_dir_all(root.join(".github/workflows")).unwrap();
     let path = root.join(".github/workflows/ci.yml");
     let lint = "munich-quantum-toolkit/workflows/.github/workflows/reusable-cpp-linter.yml@v3.1.2";
+    for version in ["v2.0.0", "main", "v4.0.0"] {
+        let other = lint.replace("v3.1.2", version);
+        let text =
+            format!("jobs:\n  cpp:\n    uses: {other}\n    with:\n      clang-version: 23\n");
+        fs::write(&path, &text).unwrap();
+        check(root, &["--select", "CI115", "--fix"], 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
     for entries in [
         "\n      files-changed-only: true # keep",
         " {clang-version: 23}",
@@ -412,11 +420,7 @@ fn ci115_keeps_commented_inline_and_aliased_inputs_for_review() {
     ] {
         let text = format!("jobs:\n  cpp:\n    uses: {lint}\n    with:{entries}\n");
         fs::write(&path, &text).unwrap();
-        check(
-            root,
-            &["--select", "CI115", "--fix", "--allow-migration", "CI115"],
-            1,
-        );
+        check(root, &["--select", "CI115", "--fix"], 1);
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
     }
 }

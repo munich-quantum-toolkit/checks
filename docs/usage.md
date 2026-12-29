@@ -11,7 +11,7 @@ mqt-checks rule NOX101
 mqt-checks check --show-plan
 mqt-checks check --statistics
 mqt-checks check --select DOC102 --diff README.md
-mqt-checks check --select DOC102 --fix --allow-migration DOC102 README.md
+mqt-checks check --select DOC102 --fix README.md
 ```
 
 Directory scans respect Git ignore files. Explicit Markdown and C++ file
@@ -102,7 +102,7 @@ SDK version together. Review both pins before opting into the migration.
 ### CPP · C and C++
 
 [CPP101](rules/CPP101.md) flags blanket clang-tidy suppressions and can convert
-a colon followed by check names to a scoped list on request.
+a colon followed by check names to a scoped list with `--fix`.
 [CPP102](rules/CPP102.md) fixes whitespace before a named list and
 [CPP103](rules/CPP103.md) keeps suppressions out of Doxygen.
 [CPP104](rules/CPP104.md) detects parent-relative includes and
@@ -278,8 +278,9 @@ mqt-checks check --select REL --fix
 
 `--diff` previews all proposed edits, including migrations. `--fix` applies safe
 edits for selected rules. To apply a migration, select its code and pass it to
-`--allow-migration` as in the `DOC102` example above. The checker rechecks edits
-in memory before replacing files individually. It never stages files.
+`--allow-migration`, for example `--fix --allow-migration CMAKE102`. The checker
+rechecks edits in memory before replacing files individually. It never stages
+files.
 
 ## Automation
 

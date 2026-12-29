@@ -522,8 +522,6 @@ auto text = "// NOLINT: misc-include-cleaner";
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
     let args = ["--select", "CPP101", "--fix"];
-    check_json(dir.path(), &args, 1);
-    assert_eq!(fs::read_to_string(&path).unwrap(), source);
     let aligned = source
         .replace(
             "NOLINT: bugprone-exception-escape",
@@ -533,21 +531,13 @@ auto text = "// NOLINT: misc-include-cleaner";
             "NOLINTNEXTLINE: modernize-use-nullptr, misc-include-cleaner",
             "NOLINTNEXTLINE(modernize-use-nullptr, misc-include-cleaner)",
         );
-    let report = check_json(
-        dir.path(),
-        &[args.as_slice(), &["--allow-migration", "CPP101"]].concat(),
-        1,
-    );
+    let report = check_json(dir.path(), &args, 1);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), aligned);
 
     let truncated = "// NOLINT: modernize-use-nullptr\0 and a reason\n";
     fs::write(&path, truncated).unwrap();
-    check_json(
-        dir.path(),
-        &[args.as_slice(), &["--allow-migration", "CPP101"]].concat(),
-        0,
-    );
+    check_json(dir.path(), &args, 0);
     assert_eq!(fs::read_to_string(&path).unwrap(), truncated);
 }
 

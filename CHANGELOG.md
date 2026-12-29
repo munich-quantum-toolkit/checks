@@ -10,6 +10,13 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ## [Unreleased]
 
+### Changed
+
+- Apply redundant workflow input removals ([CI115]), scoped clang-tidy
+  suppressions ([CPP101]), arXiv links ([DOC102]) and package README links
+  ([DOC107]) with `--fix`. Only remove inputs on the verified MQT Workflows
+  release. ([#122]) ([**@burgholzer**])
+
 ## [0.0.3] - 2026-12-28
 
 _An unconfigured check now runs all 98 rules as errors. Read the
@@ -467,6 +474,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#122]: https://github.com/munich-quantum-toolkit/checks/pull/122
 [#119]: https://github.com/munich-quantum-toolkit/checks/pull/119
 [#118]: https://github.com/munich-quantum-toolkit/checks/pull/118
 [#117]: https://github.com/munich-quantum-toolkit/checks/pull/117

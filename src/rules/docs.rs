@@ -78,7 +78,7 @@ fn waiver(project: &Project, example: &str) -> Vec<Finding> {
 pub const RULE: Rule = rule!(
     "DOC102",
     "arxiv-abstract",
-    Fix::Migration,
+    Fix::Safe,
     Check::Markdown(check),
 );
 

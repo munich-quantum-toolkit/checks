@@ -94,24 +94,11 @@ fn doc102_edits_are_local_previewable_and_idempotent() {
     let diff = check(dir.path(), &["--select", "DOC102", "--diff", "a.md"], 1);
     assert!(diff.contains("arxiv.org/abs/2311.03454v2"));
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    check(dir.path(), &["--select", "DOC", "--fix", "a.md"], 1);
-    assert_eq!(fs::read_to_string(&path).unwrap(), source);
     let expected = source
         .replace("pdf/2311.03454v2.pdf", "abs/2311.03454v2")
         .replace("html/quant-ph", "abs/quant-ph");
     for _ in 0..2 {
-        check(
-            dir.path(),
-            &[
-                "--select",
-                "DOC102",
-                "--fix",
-                "--allow-migration",
-                "DOC102",
-                "a.md",
-            ],
-            0,
-        );
+        check(dir.path(), &["--select", "DOC102", "--fix", "a.md"], 0);
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     }
 }
@@ -379,16 +366,7 @@ fn package_readme_links_resolve_outside_the_repository() {
     let project = root.join("pyproject.toml");
     let meta = "[project]\nreadme = { file = 'README.md', content-type = 'text/markdown' }\n";
     fs::write(&project, meta).unwrap();
-    let fix = |file| {
-        [
-            "--select",
-            "DOC107",
-            "--fix",
-            "--allow-migration",
-            "DOC107",
-            file,
-        ]
-    };
+    let fix = |file| ["--select", "DOC107", "--fix", file];
     let report = check_json(root, &fix("pyproject.toml"), 1);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);

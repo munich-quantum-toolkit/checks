@@ -69,7 +69,7 @@ def main(directory: Path) -> None:
         assert report["selected"] == [r["code"] for r in rules]
         assert report["version"] == version
         assert report["diagnostics"][0]["primary"]["column"] == 5
-        run("check", "--select", "DOC102", "--fix", "--allow-migration", "DOC102")
+        run("check", "--select", "DOC102", "--fix")
         assert note.read_bytes() == b"[a](https://arxiv.org/abs/2311.03454v2)\r\n"
         run("check", "--select", "DOC102")
 
