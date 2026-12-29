@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[MLIR105]** · `llvm-present-cast` · Opt-in migration\
+  Replace LLVM's forwarding aliases for nullable casts and type checks with
+  their presence-aware counterparts. ([#158]) ([**@burgholzer**])
 - **[LINT104]** · `redundant-ruff-preview` · Opt-in migration\
   Let Ruff's global preview setting apply to the formatter and linter. ([#157])
   ([**@burgholzer**])
@@ -136,6 +139,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Recheck nested fixes from the inside out so a cast can be updated in the same
+  run as an assertion or parameter rename. ([#158]) ([**@burgholzer**])
 - Keep TOML settings in their own table when several fixes insert keys and a new
   table at the same position. ([#148]) ([**@burgholzer**])
 - Follow the SDK version and installer pin into `cmake/InstallMLIR.cmake` when
@@ -609,6 +614,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#158]: https://github.com/munich-quantum-toolkit/checks/pull/158
 [#157]: https://github.com/munich-quantum-toolkit/checks/pull/157
 [#156]: https://github.com/munich-quantum-toolkit/checks/pull/156
 [#155]: https://github.com/munich-quantum-toolkit/checks/pull/155
@@ -815,6 +821,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [MLIR102]: docs/rules/MLIR102.md
 [MLIR103]: docs/rules/MLIR103.md
 [MLIR104]: docs/rules/MLIR104.md
+[MLIR105]: docs/rules/MLIR105.md
 [NOX101]: docs/rules/NOX101.md
 [NOX102]: docs/rules/NOX102.md
 [NOX103]: docs/rules/NOX103.md

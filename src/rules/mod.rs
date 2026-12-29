@@ -140,6 +140,7 @@ pub const RULES: &[Rule] = &[
     handles::CONST,
     handles::MODULE,
     mlir::MIRROR,
+    handles::PRESENT,
     nox::RULE,
     nox::script::DEPENDENCY,
     nox::SPELLING,
