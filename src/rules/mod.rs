@@ -161,6 +161,7 @@ pub const RULES: &[Rule] = &[
     prek::rumdl::RULE,
     prek::project::RULE,
     prek::minimum::RULE,
+    prek::standard::CONFLICT,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,

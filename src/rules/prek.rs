@@ -19,6 +19,7 @@ pub(super) mod minimum;
 pub(super) mod order;
 pub(super) mod project;
 pub(super) mod rumdl;
+pub(super) mod standard;
 pub(super) mod ty;
 
 use super::{Analysis, Check, Fix, Rule, bind::STUBS};

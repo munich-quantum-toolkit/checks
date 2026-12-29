@@ -199,6 +199,8 @@ MD052 shortcut references enabled. [PREK108](rules/PREK108.md) requires the
 shared `validate-pyproject` hook to check Python metadata and Trove classifiers.
 [PREK109](rules/PREK109.md) requires an explicit minimum prek version so
 contributors running a global install get the same floor as the dev group.
+[PREK110](rules/PREK110.md) checks that the standard merge conflict hook runs on
+ordinary commits.
 
 ### QDMI · Device discovery
 

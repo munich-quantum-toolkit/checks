@@ -48,6 +48,11 @@ For globally installed hooks, run `uv tool install --upgrade prek` before
 applying `--fix --allow-migration PREK109`. This sets the minimum supported
 runner in the hook configuration. ([#143]) ([**@burgholzer**])
 
+After applying `--fix --allow-migration PREK110`, run
+`uvx prek run check-merge-conflict --all-files`. If CI uses pre-commit, run the
+same check there too. Its Python implementation can flag reStructuredText
+headings with exactly seven equals signs. ([#144]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -174,6 +179,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#144]: https://github.com/munich-quantum-toolkit/checks/pull/144
 [#143]: https://github.com/munich-quantum-toolkit/checks/pull/143
 [#136]: https://github.com/munich-quantum-toolkit/checks/pull/136
 [#134]: https://github.com/munich-quantum-toolkit/checks/pull/134
