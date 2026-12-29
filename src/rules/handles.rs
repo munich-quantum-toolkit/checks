@@ -71,19 +71,19 @@ pub const MODULE: Rule = rule!(
     Check::Cpp {
         applies: |_, source| {
             static NAME: LazyLock<Regex> = LazyLock::new(|| {
-                Regex::new(r"(?-u)\bModuleOp\b(?:\s|const\b|[&*])*(?:module\b|/)").unwrap()
+                Regex::new(r"(?-u)\bModuleOp\b(?:\s|const\b|[&*])*(?:mod(?:ule)?\b|/)").unwrap()
             });
             source.contains("mlir")
                 && source.contains("ModuleOp")
-                && source.contains("module")
+                && source.contains("mod")
                 && NAME.is_match(source)
         },
         run: |file| {
             // Macro expansion and Doxygen references can depend on the old spelling.
             static INDIRECT: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(concat!(
-                    r"#\s*define\b[^\n]*(?:\(|\bmodule(?:Op)?\b)|\\\r?\n",
-                    r"|[@\\](?:[apc]|param\b[^\n]*)\s+module\b",
+                    r"#\s*define\b[^\n]*(?:\(|\b(?:mod|module|moduleOp)\b)|\\\r?\n",
+                    r"|[@\\](?:[apc]|param\b[^\n]*)\s+mod(?:ule)?\b",
                 ))
                 .unwrap()
             });
@@ -91,7 +91,8 @@ pub const MODULE: Rule = rule!(
             let mut scopes = Scopes::default();
             nodes(&file.tree)
                 .filter(|n| {
-                    n.kind() == "identifier" && &file.source.text[n.byte_range()] == "module"
+                    n.kind() == "identifier"
+                        && matches!(&file.source.text[n.byte_range()], "mod" | "module")
                 })
                 .filter_map(|name| module_finding(file, name, indirect, &mut scopes))
                 .collect()
@@ -347,7 +348,10 @@ fn module_finding<'a>(
         severity: Default::default(),
         primary: file.source.span(span),
         related: None,
-        message: "An MLIR ModuleOp handle is named `module`".into(),
+        message: format!(
+            "An MLIR ModuleOp handle is named `{}`",
+            &file.source.text[name.byte_range()]
+        ),
         help: "Rename the handle and its uses to `moduleOp`".into(),
         replacement,
     })
@@ -370,6 +374,7 @@ fn rename_parameter(file: &CppFile, name: Node) -> Option<(std::ops::Range<usize
     if MACRO.is_match(&source[owner.byte_range()]) {
         return None;
     }
+    let original = &source[name.byte_range()];
     let mut end = name.start_byte();
     let mut edit = String::new();
     for token in super::subtree(owner).filter(|n| n.child_count() == 0) {
@@ -381,7 +386,7 @@ fn rename_parameter(file: &CppFile, name: Node) -> Option<(std::ops::Range<usize
         {
             return None;
         }
-        if text != "module" {
+        if text != original {
             continue;
         }
         if token != name && !direct_use(token, body) {

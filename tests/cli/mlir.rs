@@ -151,7 +151,7 @@ namespace shadow {
     using namespace mlir;
     using Value = int;
     void f(const Value value);
-    template<class ModuleOp> void g(ModuleOp module);
+    template<class ModuleOp> void g(ModuleOp mod);
 }
 namespace mlir::qco {
     void f(const ValueRange values);
@@ -160,9 +160,9 @@ namespace mlir::qco {
     }
 }
 using mlir::ModuleOp;
-void process(ModuleOp &module);
-ModuleOp module();
-void f(const other::Value value, const mlir::Type type);
+void process(ModuleOp &mod);
+ModuleOp mod();
+void f(const other::Value value, const mlir::Type type, other::ModuleOp mod);
 namespace aliases {
     using Value = int;
     using namespace mlir;
@@ -262,9 +262,13 @@ fn rename_only_complete_module_parameters_with_direct_uses() {
             1,
         )
     };
-    let prefix = "auto f = [](mlir::ModuleOp module) { module.walk(visit); use(module); };\r\n";
+    let prefix = concat!(
+        "auto f = [](mlir::ModuleOp module) { module.walk(visit); use(module); };\r\n",
+        "void run(mlir::ModuleOp mod, int module) { mod.walk(visit); use(mod, module); }\r\n",
+    );
     let rest = r#"void other(int module) { use(module); }
-void conflict(mlir::ModuleOp module) { use(moduleOp, module); }
+void conflict(mlir::ModuleOp mod) { use(moduleOp, mod); }
+void shadowMod(mlir::ModuleOp mod) { { int mod = 0; print(mod); } }
 void shadow(mlir::ModuleOp module) { { int module = 0; print(module); } }
 void nested(mlir::ModuleOp module) { run([&] { use(module); }); }
 void macro(mlir::ModuleOp module) { LOG(module); }
@@ -276,14 +280,17 @@ void adjacent(mlir::ModuleOp module) { const mlir::Value y = get(); use(module);
     run();
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
-        prefix.replace("module", "moduleOp") + &rest.replace("const mlir::Value", "mlir::Value"),
+        concat!(
+            "auto f = [](mlir::ModuleOp moduleOp) { moduleOp.walk(visit); use(moduleOp); };\r\n",
+            "void run(mlir::ModuleOp moduleOp, int module) { moduleOp.walk(visit); use(moduleOp, module); }\r\n",
+        ).to_owned() + &rest.replace("const mlir::Value", "mlir::Value"),
     );
-    for annotation in [
-        "/// @p module",
-        "/// \\param[in] module input",
-        "#define HANDLE module",
+    for (name, annotation) in [
+        ("mod", "/// @p mod"),
+        ("module", "/// \\param[in] module input"),
+        ("mod", "#define HANDLE mod"),
     ] {
-        let text = format!("{annotation}\nvoid f(mlir::ModuleOp module) {{ use(module); }}");
+        let text = format!("{annotation}\nvoid f(mlir::ModuleOp {name}) {{ use({name}); }}");
         fs::write(&path, &text).unwrap();
         run();
         assert_eq!(fs::read_to_string(&path).unwrap(), text);

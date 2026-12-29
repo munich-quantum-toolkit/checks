@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Flag `mod` alongside `module` on MLIR `ModuleOp` handles in [MLIR103]. The
+  optional rename updates only the parameter's own uses. ([#124])
+  ([**@burgholzer**])
 - Apply redundant workflow input removals ([CI115]), scoped clang-tidy
   suppressions ([CPP101]), arXiv links ([DOC102]) and package README links
   ([DOC107]) with `--fix`. Only remove inputs on the verified MQT Workflows
@@ -481,6 +484,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#124]: https://github.com/munich-quantum-toolkit/checks/pull/124
 [#123]: https://github.com/munich-quantum-toolkit/checks/pull/123
 [#122]: https://github.com/munich-quantum-toolkit/checks/pull/122
 [#119]: https://github.com/munich-quantum-toolkit/checks/pull/119

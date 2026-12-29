@@ -1,13 +1,14 @@
 # MLIR103 · module-handle-name
 
-Use `moduleOp` for an MLIR `ModuleOp` handle. It distinguishes the operation
-from a C++ module and follows the naming convention of MQT compiler code.
+Use `moduleOp` for an MLIR `ModuleOp` handle instead of `mod` or `module`. The
+spelling distinguishes the operation from a C++ module and follows the naming
+convention of MQT compiler code.
 
 ## Example
 
 ```cpp
-void run(mlir::ModuleOp module) {
-  lower(module);
+void run(mlir::ModuleOp mod) {
+  lower(mod);
 }
 ```
 
