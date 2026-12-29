@@ -23,19 +23,24 @@ pub mod rules;
 
 use anyhow::{Context, Result, ensure};
 use config::Settings;
-use diagnostic::Report;
+use diagnostic::{Finding, Report};
 use discovery::Tree;
 use rules::{
     Analysis, Check, CppFile, DEPENDENCIES, Dependencies, INSTALL, Release, Rule, SETUP, Sdk,
     Workflow,
 };
-use std::cell::OnceCell;
-use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::{
+    cell::OnceCell,
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Component, Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
+    thread,
+};
 
 pub type Sources = BTreeMap<String, String>;
 type Tasks = BTreeMap<String, Vec<&'static Rule>>;
+type NativeJob<'a> = (&'a str, &'a str, &'a [&'static Rule]);
 
 const WORKFLOWS: &str = ".github/workflows";
 const HOOK_CONFIGS: [&str; 4] = [
@@ -385,14 +390,17 @@ impl Plan {
             .transpose()?
             .flatten();
         let nox = || inputs.nox()?.context("Expected noxfile.py in plan");
+        let mut native = Vec::new();
         for (path, rules) in &self.tasks {
             let source = &files[path];
             let release = OnceCell::new();
             let snapshot = OnceCell::new();
             let workflow = OnceCell::new();
-            let cpp = OnceCell::new();
+            if rules.iter().any(|r| matches!(r.check, Check::Cpp { .. })) {
+                native.push((path.as_str(), source.as_str(), rules.as_slice()));
+            }
             for rule in rules {
-                let mut found = match rule.check {
+                let found = match rule.check {
                     Check::Snapshot { run, .. } => run(cached(&snapshot, || {
                         rules::vendor::Snapshot::parse(path, files, settings)
                     })?),
@@ -405,16 +413,7 @@ impl Plan {
                         &inputs,
                         &mut report.skipped,
                     )?,
-                    Check::Cpp { applies, run } => {
-                        if !applies(path, source) {
-                            continue;
-                        }
-                        let Some(file) = cached(&cpp, || CppFile::parse(path, source, rules))?
-                        else {
-                            continue;
-                        };
-                        run(file)
-                    }
+                    Check::Cpp { .. } => continue,
                     Check::Sdk { run, .. } => {
                         sdk.as_ref().map_or_else(Vec::new, |sdk| run(sdk, source))
                     }
@@ -439,28 +438,82 @@ impl Plan {
                     Check::Nox(check) => check(nox()?, inputs.project()?, &mut report.skipped),
                     Check::Script(check) => check(nox()?)?,
                 };
-                for finding in &mut found {
-                    ensure!(
-                        finding.code == rule.code && finding.primary.path == *path,
-                        "Invalid finding from {}",
-                        rule.code
-                    );
-                    ensure!(
-                        finding.replacement.is_none() || rule.fix != rules::Fix::None,
-                        "Undeclared edit from {}",
-                        rule.code
-                    );
-                    if let Some(severity) = settings.severity.get(rule.code) {
-                        finding.severity = *severity;
-                    }
-                }
-                report.diagnostics.extend(found);
+                report.diagnostics.extend(self.checked(path, rule, found)?);
             }
         }
+        report.diagnostics.extend(self.check_cpp(&mut native)?);
         report
             .diagnostics
             .sort_by(|a, b| diagnostic_order(a).cmp(&diagnostic_order(b)));
         Ok(report)
+    }
+
+    fn checked(&self, path: &str, rule: &Rule, mut found: Vec<Finding>) -> Result<Vec<Finding>> {
+        for finding in &mut found {
+            ensure!(
+                finding.code == rule.code && finding.primary.path == path,
+                "Invalid finding from {}",
+                rule.code
+            );
+            ensure!(
+                finding.replacement.is_none() || rule.fix != rules::Fix::None,
+                "Undeclared edit from {}",
+                rule.code
+            );
+            if let Some(severity) = self.settings.severity.get(rule.code) {
+                finding.severity = *severity;
+            }
+        }
+        Ok(found)
+    }
+
+    fn check_cpp(&self, jobs: &mut [NativeJob<'_>]) -> Result<Vec<Finding>> {
+        // Start larger files first. Each worker holds at most one syntax tree.
+        jobs.sort_unstable_by_key(|(_, source, _)| std::cmp::Reverse(source.len()));
+        let next = AtomicUsize::new(0);
+        let work = || -> Result<Vec<Finding>> {
+            let mut out = Vec::new();
+            let mut active = Vec::new();
+            while let Some(&(path, source, rules)) = jobs.get(next.fetch_add(1, Ordering::Relaxed))
+            {
+                for &rule in rules {
+                    if let Check::Cpp { applies, run } = rule.check
+                        && applies(path, source)
+                    {
+                        active.push((rule, run));
+                    }
+                }
+                if !active.is_empty()
+                    && let Some(file) =
+                        CppFile::parse(path, source, active.iter().map(|(rule, _)| *rule))?
+                {
+                    for &(rule, run) in &active {
+                        out.extend(self.checked(path, rule, run(&file))?);
+                    }
+                }
+                active.clear();
+            }
+            Ok(out)
+        };
+        if jobs.len() < 2 {
+            return work();
+        }
+        // Cap peak tree memory even on machines with many cores.
+        let count = thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(jobs.len())
+            .min(8);
+        thread::scope(|scope| {
+            // The caller drains the same queue even if no worker can start.
+            let workers: Vec<_> = (1..count)
+                .map_while(|_| thread::Builder::new().spawn_scoped(scope, work).ok())
+                .collect();
+            let mut out = work()?;
+            for worker in workers {
+                out.extend(worker.join().expect("C++ check worker failed")?);
+            }
+            Ok(out)
+        })
     }
 }
 

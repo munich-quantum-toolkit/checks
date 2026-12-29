@@ -58,10 +58,7 @@ fn candidate(source: &str) -> bool {
 }
 
 fn comparisons(file: &CppFile) -> Vec<Finding> {
-    let text = file.source.text;
-    let root = file.tree.root_node();
-    text.match_indices("_TRUE")
-        .filter_map(|(at, suffix)| root.named_descendant_for_byte_range(at, at + suffix.len()))
+    file.nodes_at("_TRUE")
         .filter_map(|name| comparison(file, name))
         .collect()
 }

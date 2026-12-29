@@ -419,13 +419,10 @@ fn banner_end(source: &str) -> usize {
 }
 
 /// Comment and include checks need lexical context up to the last candidate.
-fn parse_input<'a>(path: &str, source: &'a str, rules: &[&Rule]) -> &'a str {
+fn parse_input(source: &str, rules: impl Iterator<Item = &'static Rule>) -> &str {
     let mut end = 0;
     let mut nolint = false;
     for rule in rules {
-        let Check::Cpp { applies, .. } = rule.check else {
-            continue;
-        };
         if rule.code == BLOCK.code {
             if let Some(start) = blocks(source).last() {
                 let Some((_, rest)) = source[start + 2..].split_once("*/") else {
@@ -435,11 +432,10 @@ fn parse_input<'a>(path: &str, source: &'a str, rules: &[&Rule]) -> &'a str {
             }
         } else if [BLANKET.code, SPACING.code, DOC_COMMENT.code].contains(&rule.code) {
             nolint = true;
-        } else if applies(path, source) {
-            if ![includes::PARENT.code, includes::TEST.code].contains(&rule.code) {
-                return source;
-            }
+        } else if [includes::PARENT.code, includes::TEST.code].contains(&rule.code) {
             end = end.max(includes::preamble_end(source).unwrap_or(source.len()));
+        } else {
+            return source;
         }
     }
     if nolint && let Some(start) = candidates(source).last() {
@@ -462,6 +458,18 @@ pub struct CppFile<'a> {
 }
 
 impl<'a> CppFile<'a> {
+    /// Look up the syntax around each literal candidate without walking the entire tree.
+    pub(super) fn nodes_at(
+        &self,
+        marker: &'static str,
+    ) -> impl Iterator<Item = tree_sitter::Node<'_>> {
+        let root = self.tree.root_node();
+        self.source
+            .text
+            .match_indices(marker)
+            .filter_map(move |(at, _)| root.named_descendant_for_byte_range(at, at + marker.len()))
+    }
+
     pub fn supports(path: &Path) -> bool {
         const SKIP: &[&str] = &[
             "vendor",
@@ -484,7 +492,11 @@ impl<'a> CppFile<'a> {
             .any(|s| SKIP.contains(&s))
     }
 
-    pub(crate) fn parse(path: &'a str, source: &'a str, rules: &[&Rule]) -> Result<Option<Self>> {
+    pub(crate) fn parse(
+        path: &'a str,
+        source: &'a str,
+        rules: impl Iterator<Item = &'static Rule>,
+    ) -> Result<Option<Self>> {
         let banner = source[..banner_end(source)].to_ascii_lowercase();
         if banner.contains("@generated")
             || banner.contains("do not edit")
@@ -494,7 +506,7 @@ impl<'a> CppFile<'a> {
         }
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_cpp::LANGUAGE.into())?;
-        let input = parse_input(path, source, rules);
+        let input = parse_input(source, rules);
         let tree = parser.parse(input, None).context("Failed to parse C++")?;
         let mut comments = Suppressions::default();
         let root = tree.root_node();

@@ -740,3 +740,42 @@ void check() {
     fs::write(dir.path().join("gates.cpp"), source).unwrap();
     check(dir.path(), &args[..2], 0);
 }
+
+#[test]
+fn checking_multiple_translation_units_preserves_per_file_results() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(
+        root.join("mqt-checks.toml"),
+        concat!(
+            "select=['CPP107','CPP109']\n",
+            "[severity]\nCPP107='warning'\n",
+            "[per-file-ignores]\n'legacy.cpp'=['CPP107']\n",
+        ),
+    )
+    .unwrap();
+    let mut expected = Vec::new();
+    for i in 0..12 {
+        let path = format!("test_{i:02}.cpp");
+        let text = format!(
+            "/// @returns {i}.\nint f();\nvoid test() {{ EXPECT_TRUE(f() == {i}); }}\n{}",
+            "// padding\n".repeat(i * 15)
+        );
+        fs::write(root.join(&path), text).unwrap();
+        let data = check_json(root, &[&path], 1);
+        let found = data["diagnostics"].as_array().unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0]["severity"], "warning");
+        expected.extend_from_slice(found);
+    }
+    fs::write(root.join("legacy.cpp"), "/// @returns A number.\n").unwrap();
+    let expected = serde_json::Value::Array(expected);
+    for _ in 0..2 {
+        assert_eq!(check_json(root, &[], 1)["diagnostics"], expected);
+    }
+    check(root, &["--fix", "--allow-migration", "CPP109"], 0);
+    assert_eq!(
+        fs::read_to_string(root.join("legacy.cpp")).unwrap(),
+        "/// @returns A number.\n"
+    );
+}

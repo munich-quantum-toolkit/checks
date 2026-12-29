@@ -54,7 +54,7 @@ pub const CONST: Rule = rule!(
         },
         run: |file| {
             let mut scopes = Scopes::default();
-            nodes(&file.tree)
+            file.nodes_at("const")
                 .filter(|n| {
                     n.kind() == "type_qualifier" && &file.source.text[n.byte_range()] == "const"
                 })
@@ -89,7 +89,7 @@ pub const MODULE: Rule = rule!(
             });
             let indirect = INDIRECT.is_match(file.source.text);
             let mut scopes = Scopes::default();
-            nodes(&file.tree)
+            file.nodes_at("mod")
                 .filter(|n| {
                     n.kind() == "identifier"
                         && matches!(&file.source.text[n.byte_range()], "mod" | "module")
