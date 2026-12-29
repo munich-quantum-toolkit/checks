@@ -29,10 +29,10 @@ uv run --locked --only-dev prek run --all-files
    relevant module while iterating, for example
    `cargo test --locked --test cli package::`. Report a diagnostic alone if the
    intended repair is ambiguous.
-5. Inspect the impact report. Add an entry under **New rules** in
-   [the changelog](../CHANGELOG.md) using the existing format. Include the
-   author and add the PR reference once assigned. Preserve rule codes across
-   releases.
+5. Review the affected rules in `review.html` from the impact report. Add an
+   entry under **New rules** in [the changelog](../CHANGELOG.md) using the
+   existing format. Include the author and add the PR reference once assigned.
+   Preserve rule codes across releases.
 
 ## Compare real repositories
 
@@ -44,16 +44,23 @@ checkouts stay untouched. No project code needs to run.
 ```sh
 uv run scripts/impact.py ../checks-corpus --fetch
 cargo build --release --locked
-uv run scripts/impact.py ../checks-corpus
+uv run --locked --only-dev scripts/review.py ../checks-corpus
 ```
 
-The last command checks all registered rules in isolation and writes a JSON
-report and a patch for each project in `target/impact`. It runs
-`git apply --check` on each nonempty patch. Add
-`--baseline /path/to/previous/mqt-checks` to compare diagnostics and proposed
-edits with another executable. When adding an input type, update `INPUTS` in
-[the comparison script](../scripts/impact.py) and fetch into a fresh directory.
-The script rejects a sparse checkout that omits a required tracked file.
+`review.py` runs `impact.py` and adds the interactive review. The comparison
+checks all registered rules in isolation and writes a JSON report and a patch
+for each project in `target/impact`. It runs `git apply --check` on each
+nonempty patch. Add `--baseline /path/to/previous/mqt-checks` to compare
+diagnostics and proposed edits with another executable. When adding an input
+type, update `INPUTS` in [the comparison script](../scripts/impact.py) and fetch
+into a fresh directory. The script rejects a sparse checkout that omits a
+required tracked file.
+
+Open `target/impact/review.html` or the copy in the PR's `impact` artifact. It
+works offline. Filter by new or changed rules, inspect the examples and compare
+proposed edits with the pinned sources. Keep decisions and notes in the browser.
+Use **Export feedback** to copy them into chat. When clipboard access or
+downloads are blocked, copy the selected text manually.
 
 The CI job summary and `changes.txt` in the `impact` artifact show rule changes,
 added and removed findings per project, and how many offer fixes. A changed

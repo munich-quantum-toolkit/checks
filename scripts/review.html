@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>MQT Checks · Rule review</title>
+    <link rel="stylesheet" href="review.css" />
+  </head>
+  <body>
+    <header>
+      <picture>
+        <source
+          media="(prefers-color-scheme: dark)"
+          srcset="logo-mqt-dark.svg"
+        />
+        <img
+          src="logo-mqt-light.svg"
+          alt="Munich Quantum Toolkit"
+          width="104"
+        />
+      </picture>
+      <div class="brand"><strong>Checks</strong> <span>Rule review</span></div>
+      <span id="version"></span>
+      <label id="status"><span id="count"></span><progress></progress></label>
+      <button id="export" class="primary">Export feedback</button>
+    </header>
+    <nav id="mobile" aria-label="Review navigation">
+      <button id="browse" aria-controls="rail" aria-expanded="false">
+        Browse rules
+      </button>
+      <a href="#notes" id="jump">Add feedback</a>
+    </nav>
+    <div id="layout">
+      <nav id="rail" aria-label="Rules">
+        <div class="row">
+          <strong id="size"></strong
+          ><button id="clear" class="link">Reset filters</button>
+        </div>
+        <input
+          type="search"
+          id="query"
+          placeholder="Find code, name or topic"
+          aria-label="Search rules"
+        />
+        <select id="family" aria-label="Family">
+          <option value="">All families</option>
+        </select>
+        <select id="scope" aria-label="Filter rules">
+          <option value="">All rules</option>
+          <option value="updates">New or changed rules</option>
+          <option value="new">New rules</option>
+          <option value="changed">Changed rules</option>
+          <option value="active">With findings</option>
+          <option value="unseen">No findings</option>
+          <option value="safe">Safe fixes</option>
+          <option value="migration">Opt-in migrations</option>
+          <option value="none">Diagnostic only</option>
+          <option value="pending">Undecided</option>
+          <option value="notes">With feedback</option>
+        </select>
+        <select id="sort" aria-label="Sort rules">
+          <option value="projects">Most projects first</option>
+          <option value="hits">Most findings first</option>
+          <option value="code">Rule code</option>
+          <option value="recent">New rules first</option>
+        </select>
+        <div id="list"></div>
+      </nav>
+      <main>
+        <div id="head" aria-live="polite"></div>
+        <div id="tabs" role="group" aria-label="View">
+          <button data-tab="guide" aria-pressed="true">Guide</button>
+          <button data-tab="hits">Findings</button>
+          <button data-tab="corpus">Corpus</button>
+        </div>
+        <article id="content"></article>
+      </main>
+      <aside id="notes">
+        <h2 id="feedback"></h2>
+        <div id="choose" role="group" aria-label="Decision">
+          <button>Keep</button><button>Revise</button><button>Drop</button>
+        </div>
+        <label for="note">Notes</label>
+        <textarea
+          id="note"
+          rows="6"
+          placeholder="What should change?"
+        ></textarea>
+        <button id="next" class="primary">Next undecided →</button>
+        <p id="saved" role="status"></p>
+        <footer>
+          Developed by
+          <a href="https://mq.sc" target="_blank" rel="noreferrer"
+            ><picture>
+              <source
+                media="(prefers-color-scheme: dark)"
+                srcset="logo-mqsc-dark.svg"
+              />
+              <img src="logo-mqsc-light.svg" alt="MQSC" width="110" /> </picture
+          ></a>
+        </footer>
+      </aside>
+    </div>
+    <dialog aria-labelledby="heading">
+      <h2 id="heading">Export feedback</h2>
+      <p id="hint">
+        Copy this text into chat. If clipboard access is blocked, select the
+        text and use Ctrl+C or ⌘C.
+      </p>
+      <textarea
+        id="output"
+        aria-label="Markdown feedback"
+        readonly
+        rows="12"
+      ></textarea>
+      <p id="notice" role="status"></p>
+      <div class="row">
+        <button class="primary" id="copy">Copy all</button>
+        <button id="download">Download .md</button>
+        <button id="close">Close</button>
+      </div>
+    </dialog>
+    <script type="application/json" id="data">
+      "REVIEW_DATA"
+    </script>
+    <script src="review.js"></script>
+  </body>
+</html>

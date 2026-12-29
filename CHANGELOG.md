@@ -76,12 +76,18 @@ the version and [review the changes](UPGRADING.md) before upgrading.
   Require shared debug, release, coverage and lint presets for CMake projects.
   ([#127]) ([**@burgholzer**])
 
+### Added
+
+- Review rules, individual findings and proposed edits offline in `review.html`
+  from the PR's `impact` artifact. Copy all feedback even when downloads are
+  unavailable. ([#155]) ([**@burgholzer**])
+
 ### Changed
 
 - Check independent C++ files in parallel and look up MLIR handles directly in
   the syntax tree. Single-file checks stay on the calling thread. ([#154])
   ([**@burgholzer**])
-- Recognize the standard project URL aliases in DOC107 and withhold automatic
+- Recognize the standard project URL aliases in [DOC107] and withhold automatic
   README edits for conflicting repository links. ([#152]) ([**@burgholzer**])
 - [PKG102] fixes the spelling of extras as well as groups. [NOX107] and
   [PREK105] use the same declarations, correct wrong flags and spellings in one
@@ -594,6 +600,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#155]: https://github.com/munich-quantum-toolkit/checks/pull/155
 [#154]: https://github.com/munich-quantum-toolkit/checks/pull/154
 [#153]: https://github.com/munich-quantum-toolkit/checks/pull/153
 [#152]: https://github.com/munich-quantum-toolkit/checks/pull/152
@@ -733,6 +740,9 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Common Changelog]: https://common-changelog.org
+
+<!-- Rule links (sorted by rule code) -->
+
 [BIND101]: docs/rules/BIND101.md
 [BIND102]: docs/rules/BIND102.md
 [BIND103]: docs/rules/BIND103.md
@@ -777,6 +787,13 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP107]: docs/rules/CPP107.md
 [CPP108]: docs/rules/CPP108.md
 [CPP109]: docs/rules/CPP109.md
+[DOC101]: docs/rules/DOC101.md
+[DOC102]: docs/rules/DOC102.md
+[DOC103]: docs/rules/DOC103.md
+[DOC104]: docs/rules/DOC104.md
+[DOC105]: docs/rules/DOC105.md
+[DOC106]: docs/rules/DOC106.md
+[DOC107]: docs/rules/DOC107.md
 [DOC108]: docs/rules/DOC108.md
 [DOC109]: docs/rules/DOC109.md
 [LINT101]: docs/rules/LINT101.md
@@ -804,13 +821,6 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG107]: docs/rules/PKG107.md
 [PKG108]: docs/rules/PKG108.md
 [PKG109]: docs/rules/PKG109.md
-[DOC101]: docs/rules/DOC101.md
-[DOC102]: docs/rules/DOC102.md
-[DOC103]: docs/rules/DOC103.md
-[DOC104]: docs/rules/DOC104.md
-[DOC105]: docs/rules/DOC105.md
-[DOC106]: docs/rules/DOC106.md
-[DOC107]: docs/rules/DOC107.md
 [PKG110]: docs/rules/PKG110.md
 [PKG111]: docs/rules/PKG111.md
 [PKG112]: docs/rules/PKG112.md

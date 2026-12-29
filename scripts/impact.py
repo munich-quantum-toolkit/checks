@@ -39,6 +39,7 @@ INPUTS = (
     ".gitattributes",
     "*.md",
     *(f"*.{ext}" for ext in ("c", "h", "cc", "hh", "cpp", "hpp", "cxx", "hxx", "cu", "cuh", "inc")),
+    *(f"/docs/_static/logo-{brand}-{theme}.svg" for brand in ("mqt", "mqsc") for theme in ("light", "dark")),
     "/docs/**/*.[rR][sS][tT]",
     "/doc/**/*.[rR][sS][tT]",
     "/CMakeLists.txt",
@@ -76,7 +77,7 @@ INPUTS = (
 
 
 def fetch(root: Path, repo: str, revision: str) -> None:
-    """Materialize only the inputs consumed by the registered checks."""
+    """Materialize only the inputs needed for the checks and review."""
     root.mkdir(parents=True, exist_ok=False)
 
     def git(*args: str) -> bytes:
@@ -101,13 +102,13 @@ def fetch_missing(snapshot: tuple[Path, str, str]) -> None:
 
 
 @cache
-def rules(tool: Path) -> set[str]:
+def catalog(tool: Path) -> dict[str, dict[str, Any]]:
     """Read the selected catalog once per executable.
 
     Returns:
-        All rule codes supported by this revision.
+        Rule descriptions and fix policies, keyed by code.
     """
-    return {r["code"] for r in json.loads(subprocess.check_output([tool, "rule", "--all", "--json"]))}
+    return {r["code"]: r for r in json.loads(subprocess.check_output([tool, "rule", "--all", "--json"]))}
 
 
 def analyze(tool: Path, root: Path, out: Path | None = None) -> tuple[dict[str, Any], str]:
@@ -119,7 +120,7 @@ def analyze(tool: Path, root: Path, out: Path | None = None) -> tuple[dict[str, 
     Raises:
         SystemExit: The executable could not analyze a project.
     """
-    codes = sorted(rules(tool))
+    codes = sorted(catalog(tool))
     command = [tool, "check", "--isolated", "--select", ",".join(codes)]
 
     def run(option: str) -> bytes:
@@ -144,29 +145,35 @@ def analyze(tool: Path, root: Path, out: Path | None = None) -> tuple[dict[str, 
     return report, patch.decode()
 
 
-def changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+def changes(old: dict[str, Any], new: dict[str, Any]) -> tuple[list[str], set[str]]:
     """Summarize additions and removals, including edits to an existing finding.
 
     Returns:
-        Per-rule deltas and changes to coverage.
+        Summary lines and codes whose diagnostics changed.
     """
     before, after = (
         Counter((d["code"], d["replacement"] is not None, json.dumps(d, sort_keys=True)) for d in report["diagnostics"])
         for report in (old, new)
     )
     parts = []
+    changed = set()
     for sign, delta in (("+", after - before), ("-", before - after)):
         counts = Counter((code, fixable) for code, fixable, _ in delta.elements())
         for code in sorted({code for code, _ in counts}):
+            changed.add(code)
             edits = counts[code, True]
             parts.append(f"{code} {sign}{edits + counts[code, False]} ({edits} fixable)")
     fields = (old.keys() | new.keys()) - {"diagnostics"}
     parts.extend(f"{field} changed" for field in sorted(fields) if old.get(field) != new.get(field))
-    return parts
+    return parts, changed
 
 
-def main() -> None:
-    """Write a report and a reviewable diff per project, optionally comparing two revisions."""
+def compare() -> tuple[Path, Path, dict[str, Any]] | None:
+    """Write a report and a reviewable diff per project, optionally comparing two revisions.
+
+    Returns:
+        The corpus, output directory and data for the offline review, or None after fetching.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("corpus", type=Path)
     parser.add_argument("--fetch", action="store_true", help="Fetch missing snapshots and exit")
@@ -195,7 +202,7 @@ def main() -> None:
         args.corpus.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(max_workers=4) as pool:
             list(pool.map(fetch_missing, snapshots.values()))
-        return
+        return None
 
     # Sparse patterns without a leading slash match at any depth.
     specs = [":(glob)" + (p[1:] if p.startswith("/") else f"**/{p}") for p in INPUTS]
@@ -211,22 +218,37 @@ def main() -> None:
 
     binary = args.binary.resolve(strict=True)
     baseline = args.baseline.resolve(strict=True) if args.baseline else None
+    current = catalog(binary)
+    previous = catalog(baseline) if baseline else {}
+    changed = {code for code in previous.keys() & current.keys() if previous[code] != current[code]}
     if baseline:
-        old, new = rules(baseline), rules(binary)
-        for label, codes in (("Added", new - old), ("Removed", old - new)):
+        old_codes, new_codes = previous.keys(), current.keys()
+        for label, codes in (("Added", new_codes - old_codes), ("Removed", old_codes - new_codes)):
             if codes:
                 print(f"{label} rules: {', '.join(sorted(codes))}")
 
     args.out.mkdir(exist_ok=True, parents=True)
     details: list[str] = []
-    for root, _, _ in snapshots.values():
+    projects: dict[str, dict[str, Any]] = {}
+    for root, slug, revision in snapshots.values():
         repo = root.name
         data, patch = analyze(binary, root, args.out)
+        inputs = set(data["inputs"])
+        assert all(d["primary"]["path"] in inputs for d in data["diagnostics"])
+        projects[repo] = {
+            "slug": slug,
+            "revision": revision,
+            "files": len(inputs),
+            "skips": len(data["skipped"]),
+            "diagnostics": data["diagnostics"],
+        }
         summary = f"{repo}: {len(data['diagnostics'])} findings, {len(data['skipped'])} skips"
         if baseline:
             old, previous_patch = analyze(baseline, root)
             details.append(summary + "\n")
-            delta = changes(old, data)
+            projects[repo]["before"] = Counter(d["code"] for d in old["diagnostics"])
+            delta, codes_changed = changes(old, data)
+            changed.update(codes_changed)
             if previous_patch != patch:
                 delta.append("patch changed")
             if delta:
@@ -244,7 +266,19 @@ def main() -> None:
         print(summary)
     if details:
         (args.out / "details.txt").write_text("".join(details), encoding="utf-8", newline="")
+    return (
+        args.corpus,
+        args.out,
+        {
+            "version": subprocess.check_output([binary, "--version"], text=True).split()[-1],
+            "rules": {code: rule.copy() for code, rule in current.items()},
+            "baseline": subprocess.check_output([baseline, "--version"], text=True).split()[-1] if baseline else None,
+            "previous": {code: rule["fix"] for code, rule in previous.items()},
+            "changed": sorted(changed),
+            "projects": projects,
+        },
+    )
 
 
 if __name__ == "__main__":
-    main()
+    compare()

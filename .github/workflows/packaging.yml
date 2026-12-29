@@ -74,11 +74,14 @@ jobs:
           cargo build --locked --manifest-path target/base/Cargo.toml
           uv run scripts/impact.py "$RUNNER_TEMP/corpus" --fetch
           mkdir -p target/impact
-          GIT_NO_LAZY_FETCH=1 uv run scripts/impact.py "$RUNNER_TEMP/corpus" \
+          node --check scripts/review.js
+          GIT_NO_LAZY_FETCH=1 uv run --locked --only-dev scripts/review.py "$RUNNER_TEMP/corpus" \
             --binary target/debug/mqt-checks --baseline target/base/target/debug/mqt-checks \
             > target/impact/changes.txt
           {
             echo '## MQT corpus impact'
+            echo
+            echo 'Open `review.html` in the `impact` artifact to review individual findings and edits.'
             echo
             sed 's/^/    /' target/impact/changes.txt
           } >> "$GITHUB_STEP_SUMMARY"

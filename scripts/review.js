@@ -1,0 +1,332 @@
+// Copyright (c) 2026 Munich Quantum Software Company GmbH
+// All rights reserved.
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+"use strict";
+
+const $ = (selector) => document.querySelector(selector);
+const { rules, version, projects, families, previous, baseline, changed } =
+  JSON.parse($("#data").textContent);
+const key = "mqt-checks-review-REVIEW_ID";
+const policy = {
+  safe: "Safe fix",
+  migration: "Opt-in migration",
+  none: "Diagnostic only",
+};
+const rows = Object.values(rules);
+const repos = Object.entries(projects);
+const fmt = (n) => n.toLocaleString("en-US");
+const sum = (f) => repos.reduce((n, [, p]) => n + f(p), 0);
+const before = (code) => sum((p) => p.before?.[code] ?? 0);
+const retired = Object.keys(previous).filter((c) => !Object.hasOwn(rules, c));
+const esc = (s) =>
+  String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+$("#version").textContent = version;
+document.title = `MQT Checks ${version} · Rule review`;
+for (const [id, area] of Object.entries(families))
+  $("#family").add(new Option(`${id} · ${area}`, id));
+if (!baseline) {
+  $("#scope option[value=updates]").remove();
+  $("#scope option[value=changed]").remove();
+}
+for (const r of rows) {
+  r.family = r.code.slice(0, -3);
+  r.projects = new Set(r.examples.map((e) => e.project));
+  r.edits = r.examples.filter((e) => e.after !== null).length;
+  r.hits = r.examples.length;
+  r.recent = baseline
+    ? !Object.hasOwn(previous, r.code)
+    : r.since === "Unreleased" || r.since === version;
+  r.badge = r.recent ? "New" : changed.includes(r.code) ? "Changed" : "";
+}
+let drafts = {};
+try {
+  drafts = JSON.parse(localStorage.getItem(key)) || {};
+  $("#saved").textContent =
+    "Saved in this browser only. Export before closing.";
+} catch {
+  $("#saved").textContent = "Storage unavailable. Export before closing.";
+}
+const note = (code) => drafts[code] || {};
+const valid = (code) => Object.hasOwn(rules, code);
+let current,
+  next,
+  tab = "guide",
+  project = "",
+  hit = 0;
+const sort = {
+  projects: (a, b) => b.projects.size - a.projects.size || b.hits - a.hits,
+  hits: (a, b) => b.hits - a.hits,
+  recent: (a, b) => Number(b.recent) - Number(a.recent),
+  code: () => 0,
+};
+function matches(r) {
+  const q = $("#query").value.trim().toLowerCase();
+  const family = $("#family").value;
+  if (family && r.family !== family) return false;
+  if (
+    q &&
+    ![r.code, r.name, families[r.family], r.guide].some((text) =>
+      text.toLowerCase().includes(q),
+    )
+  )
+    return false;
+  const scope = $("#scope").value;
+  switch (scope) {
+    case "updates":
+      return r.badge;
+    case "new":
+      return r.recent;
+    case "changed":
+      return r.badge === "Changed";
+    case "active":
+      return r.hits > 0;
+    case "unseen":
+      return !r.hits;
+    case "pending":
+      return !note(r.code).choice;
+    case "notes":
+      return note(r.code).choice || note(r.code).text;
+    default:
+      return !scope || scope === r.fix;
+  }
+}
+function list() {
+  const cmp = sort[$("#sort").value];
+  const ordered = [...rows].sort(
+    (a, b) => cmp(a, b) || a.code.localeCompare(b.code),
+  );
+  const visible = ordered.filter(matches);
+  $("#size").textContent = `${visible.length} of ${rows.length} rules`;
+  $("#list").innerHTML =
+    visible
+      .map((r) => {
+        const n = note(r.code);
+        const tag = n.choice || (n.text ? "Note" : r.badge);
+        return `<button class="item" data-code="${r.code}" aria-current="${r.code === current}">
+     <span class="row"><span class="code">${r.code}</span><small class="decision">${esc(tag)}</small><small>${fmt(r.hits)}</small></span>
+     <span class="name">${esc(r.name)}</span></button>`;
+      })
+      .join("") || '<p class="fine">No matches. Try resetting filters.</p>';
+  const done = rows.filter((r) => note(r.code).choice).length;
+  $("#count").textContent = `${done} / ${rows.length} reviewed`;
+  $("progress").max = rows.length;
+  $("progress").value = done;
+  const pos = ordered.findIndex((r) => r.code === current);
+  next = ordered
+    .slice(pos + 1)
+    .concat(ordered.slice(0, pos))
+    .find((r) => visible.includes(r) && !note(r.code).choice);
+  $("#next").disabled = !next;
+  return visible[0];
+}
+function decision() {
+  for (const b of $("#choose").children)
+    b.setAttribute("aria-pressed", b.textContent === note(current).choice);
+}
+function save(changes) {
+  const hadText = Boolean(note(current).text);
+  drafts[current] = { ...note(current), ...changes };
+  try {
+    localStorage.setItem(key, JSON.stringify(drafts));
+  } catch {
+    $("#saved").textContent = "Storage unavailable. Export before closing.";
+  }
+  if ("choice" in changes || hadText !== Boolean(changes.text)) {
+    decision();
+    list();
+  }
+}
+function show(code) {
+  current = code;
+  const r = rules[current];
+  hit = 0;
+  project = "";
+  const stat = (n, label) => `<div><b>${fmt(n)}</b>${label}</div>`;
+  const old = previous[code];
+  const diff =
+    old && r.badge
+      ? `Base ${esc(baseline)} · ${fmt(before(code))} → ${fmt(r.hits)} findings${old === r.fix ? "" : " · was " + policy[old]}`
+      : "";
+  $("#head").innerHTML = `<div class="row"><span class="code">${code}</span>
+   <span class="badge ${r.fix}">${policy[r.fix]}</span>${r.badge ? `<span class="badge">${r.badge}</span>` : ""}</div>
+   <h1>${esc(r.name)}</h1>
+   <p class="fine">${esc(families[r.family])} · ${esc(r.since)} · <a target="_blank" rel="noreferrer" href="https://github.com/munich-quantum-toolkit/checks/pull/${r.pr}">#${r.pr}</a></p>
+   <div id="stats">${stat(r.projects.size, "Projects")}${stat(r.hits, "Findings")}${stat(r.edits, "Edits")}</div>
+   <div class="fine">${diff}</div>`;
+  $("#feedback").textContent = "Review " + code;
+  $("#note").value = note(code).text || "";
+  decision();
+  list();
+  content();
+  $("#rail").classList.remove("open");
+  $("#browse").setAttribute("aria-expanded", "false");
+  const item = $(".item[aria-current=true]");
+  if (item) item.scrollIntoView({ block: "nearest" });
+  window.scrollTo(0, 0);
+}
+function go(code) {
+  if (location.hash.slice(1) === code) show(code);
+  else location.hash = code;
+}
+function content() {
+  for (const button of $("#tabs").children)
+    button.setAttribute("aria-pressed", button.dataset.tab === tab);
+  const r = rules[current];
+  $("#content").innerHTML =
+    tab === "guide" ? r.guide : tab === "corpus" ? corpus() : findings(r);
+}
+function findings(r) {
+  if (!r.hits)
+    return "<p>No findings in these snapshots. The guide contains a failing example and a correction.</p>";
+  const results = project
+    ? r.examples.filter((e) => e.project === project)
+    : r.examples;
+  const e = results[hit];
+  const repo = projects[e.project];
+  const link = (pos) =>
+    `<a href="https://github.com/${esc(repo.slug)}/blob/${esc(repo.revision)}/${pos.path.split("/").map(encodeURIComponent).join("/")}#L${pos.line}" target="_blank" rel="noreferrer">${esc(pos.path)}:${pos.line}:${pos.column}</a>`;
+  const inline = (s) => esc(s).replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  const text = (source) =>
+    source === "" ? "<em>Empty</em>" : `<code>${esc(source)}</code>`;
+  return `<select id="project" aria-label="Project"><option value="">All projects</option>
+ ${[...r.projects]
+   .sort()
+   .map((p) => `<option ${p === project ? "selected" : ""}>${esc(p)}</option>`)
+   .join("")}</select>
+ <div class="row"><button id="prev" ${!hit ? "disabled" : ""}>← Previous</button>
+ ${fmt(hit + 1)} / ${fmt(results.length)}
+ <button id="more" ${hit === results.length - 1 ? "disabled" : ""}>Next →</button></div>
+ <h2>${inline(e.message)}</h2><p>${inline(e.help)}</p>
+ <p class="fine">${esc(e.project)} · ${link(e)}${e.related ? " · Related " + link(e.related) : ""}</p>
+ Current<pre class="before">${text(e.before)}</pre>
+ ${e.after === null ? "No automatic edit here." : `Proposed<pre class="after">${text(e.after)}</pre>`}`;
+}
+function corpus() {
+  const total = (f) => fmt(sum(f));
+  const edits = rows.reduce((n, r) => n + r.edits, 0);
+  const prior = baseline
+    ? ` · ${esc(baseline)} had ${total((p) => Object.values(p.before).reduce((a, b) => a + b, 0))} findings`
+    : "";
+  return `<h2>${repos.length} public projects · all ${rows.length} rules</h2>
+ <p>${total((p) => p.files)} inputs · ${total((p) => p.skips)} skips · ${total((p) => p.count)} findings · ${fmt(edits)} edits${prior}</p>
+ ${retired.length ? `<p>Retired since ${esc(baseline)} · ${esc(retired.join(", "))}</p>` : ""}
+ <table><thead><tr><th>Project and snapshot</th><th>Inputs</th><th>Findings</th></tr></thead>
+ <tbody>${repos.map(([name, p]) => `<tr><td><a href="https://github.com/${esc(p.slug)}/tree/${esc(p.revision)}" target="_blank" rel="noreferrer">${esc(name)}</a> <code>${esc(p.revision.slice(0, 9))}</code></td><td>${fmt(p.files)}</td><td>${fmt(p.count)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+$("#list").onclick = (e) => {
+  const b = e.target.closest("[data-code]");
+  if (b) go(b.dataset.code);
+};
+$("#query").oninput = list;
+$("#query").onkeydown = (e) => {
+  if (e.key === "Enter") $("#list button")?.click();
+};
+for (const el of [$("#scope"), $("#family"), $("#sort")]) el.onchange = list;
+$("#clear").onclick = () => {
+  $("#query").value = $("#scope").value = $("#family").value = "";
+  $("#sort").value = "projects";
+  list();
+};
+$("#browse").onclick = () => {
+  const open = $("#rail").classList.toggle("open");
+  $("#browse").setAttribute("aria-expanded", open);
+  if (open) $("#query").focus();
+};
+$("#jump").onclick = (e) => {
+  e.preventDefault();
+  $("#note").focus();
+};
+for (const b of $("#choose").children)
+  b.onclick = () =>
+    save({
+      choice: note(current).choice === b.textContent ? "" : b.textContent,
+    });
+$("#note").oninput = (e) => save({ text: e.target.value });
+$("#next").onclick = () => go(next.code);
+for (const button of $("#tabs").children)
+  button.onclick = () => {
+    tab = button.dataset.tab;
+    content();
+  };
+$("#content").onchange = (e) => {
+  if (e.target.id === "project") {
+    project = e.target.value;
+    hit = 0;
+    content();
+    $("#project").focus();
+  }
+};
+$("#content").onclick = (e) => {
+  const id = e.target.id;
+  if (id === "prev" || id === "more") {
+    hit += id === "prev" ? -1 : 1;
+    content();
+    $("#" + id).focus({ preventScroll: true });
+  }
+};
+const output = $("#output");
+function selectAll() {
+  output.focus();
+  output.select();
+  output.scrollTop = 0;
+}
+$("#export").onclick = () => {
+  const text = [`# MQT Checks ${version} feedback`, ""];
+  for (const { code, name } of rows) {
+    const { choice, text: notes } = note(code);
+    if (!choice && !notes) continue;
+    text.push(`## ${code} · ${name} · ${choice || "Undecided"}`, "");
+    if (notes) text.push(notes, "");
+  }
+  output.value = text.join("\n");
+  $("#notice").textContent = "";
+  $("dialog").showModal();
+  selectAll();
+};
+$("#copy").onclick = async () => {
+  selectAll();
+  try {
+    await navigator.clipboard.writeText(output.value);
+    $("#notice").textContent = "Copied. Paste into chat.";
+  } catch {
+    selectAll();
+    $("#notice").textContent =
+      "Text selected. Press Ctrl+C or ⌘C, or use Copy in the selection menu.";
+  }
+};
+$("#download").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([output.value], { type: "text/markdown;charset=utf-8" }),
+  );
+  a.download = `MQT-Checks-${version}-feedback.md`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+};
+$("#close").onclick = () => $("dialog").close();
+function route() {
+  const code = location.hash.slice(1);
+  show(valid(code) ? code : (list()?.code ?? current));
+}
+window.onhashchange = route;
+route();
