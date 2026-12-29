@@ -5,30 +5,17 @@ of changes, see the [changelog].
 
 ## [Unreleased]
 
+Review one migration at a time. Run `mqt-checks check --select PREK109 --diff`
+to preview the new prek minimum. Apply it with
+`mqt-checks check --select PREK109 --fix --allow-migration PREK109`. A plain
+`--diff` previews every available edit for the selected rules. ([#165])
+([**@burgholzer**])
+
+### Update selections and tool versions
+
 Remove `CI115`, `CPP101`, `DOC102` and `DOC107` from `--allow-migration`
 arguments. These rules now apply their proposed edits with `--fix` alone. Remove
 the flag if the list becomes empty. ([#122]) ([**@burgholzer**])
-
-Use `DOC108` to find `.rst` pages, including in repositories without Python
-metadata. `DOC101` now checks Markdown projects with repo-review configuration
-for the missing `PC170` waiver. Review other sources before applying
-`--fix --allow-migration DOC101`. ([#128]) ([**@burgholzer**])
-
-`REV101` now checks repositories with a root hook configuration,
-`pyproject.toml`, `README.md`, `CMakeLists.txt` or `package.json`. Enable
-Renovate before using `--fix --allow-migration REV101` to record the repo-review
-waiver. ([#129])
-([**@burgholzer**])
-
-Remove `REL104` and `REL107` from rule selections and overrides. Run the `rumdl`
-check hook with `MD052.shortcut-syntax = true`. `PREK107` checks this setup and
-can update an existing configuration. For version numbers, rumdl can skip dotted
-shortcuts like `[0.0.1]`. Use `[0.0.1][]` or verify release links in a project
-test. ([#130]) ([**@burgholzer**])
-
-Use `--fix` to put author names in bold in both release files. `REL105` now
-enforces `[**@login**]`. Check missing or shared definitions manually. ([#132])
-([**@burgholzer**])
 
 Upgrade uv to 0.13.17 or later before running
 `--fix --allow-migration PKG110,PKG108`. Check the lockfile with
@@ -40,13 +27,19 @@ Remove `NOX105` from selections and overrides. Run
 refresh `uv.lock` and run the affected Nox sessions. ([#134])
 ([**@burgholzer**])
 
-Review `--diff --allow-migration PKG111` for updates to testing, documentation
-and development tools. After applying them, run `uv lock` and exercise the
-affected sessions. ([#136]) ([**@burgholzer**])
+Review `--select PKG111 --diff` for updates to testing, documentation and
+development tools. After applying them, run `uv lock` and exercise the affected
+sessions. ([#136]) ([**@burgholzer**])
+
+Direct pytest runs also need to meet the `PKG111` minimum. Update older
+environments with `uv sync --group test` if the project defines a `test` group.
+([#164]) ([**@burgholzer**])
 
 For globally installed hooks, run `uv tool install --upgrade prek` before
 applying `--fix --allow-migration PREK109`. This sets the minimum supported
 runner in the hook configuration. ([#143]) ([**@burgholzer**])
+
+### Review hooks and repository settings
 
 After applying `--fix --allow-migration PREK110`, run
 `uvx prek run check-merge-conflict --all-files`. If CI uses pre-commit, run the
@@ -58,45 +51,72 @@ Review the two whitespace hooks before opting in with
 `--fix --allow-migration PREK111`. Other hooks still require manual staging.
 ([#145]) ([**@burgholzer**])
 
-Review your coverage report after `--fix --allow-migration PKG113`. The built-in
-Coverage.py exclusions keep stubs and type-checking guards out of the report.
-Functions with `tuple[int, ...]` annotations count again. ([#146])
+`REV101` now checks repositories with a root hook configuration,
+`pyproject.toml`, `README.md`, `CMakeLists.txt` or `package.json`. Enable
+Renovate before using `--fix --allow-migration REV101` to record the repo-review
+waiver. ([#129]) ([**@burgholzer**])
+
+### Check documentation and releases
+
+Use `DOC108` to find `.rst` pages, including in repositories without Python
+metadata. `DOC101` now checks Markdown projects with repo-review configuration
+for the missing `PC170` waiver. Review other sources before applying
+`--fix --allow-migration DOC101`. ([#128]) ([**@burgholzer**])
+
+Remove `REL104` and `REL107` from rule selections and overrides. Run the `rumdl`
+check hook with `MD052.shortcut-syntax = true`. `PREK107` checks this setup and
+can update an existing configuration. For version numbers, rumdl can skip dotted
+shortcuts like `[0.0.1]`. Use `[0.0.1][]` or verify release links in a project
+test. ([#130]) ([**@burgholzer**])
+
+Use `--select REL105 --fix` to put author names in bold in both release files.
+`REL105` now enforces `[**@login**]`. Check missing or shared definitions
+manually. ([#132])
 ([**@burgholzer**])
-
-Check `tool.uv.cache-keys` in `pyproject.toml` after opting in to `PKG114`. Run
-`uv sync` and verify that changing a native build input refreshes the installed
-library. Keep project-specific inputs in the list. ([#147]) ([**@burgholzer**])
-
-After `--fix --allow-migration LINT103`, review `ruff format --diff` and rerun
-doctests if the example code changes. ([#149]) ([**@burgholzer**])
-
-Rebuild tests after `--fix --allow-migration CPP109`. GoogleTest comparison
-macros bind operands to const references, which can affect overload selection
-and require definitions for static constants. ([#150]) ([**@burgholzer**])
-
-Use `--fix --allow-migration CI117` to fail a build at the upload step when a
-required artifact is missing. Review intentionally optional uploads first.
-([#151]) ([**@burgholzer**])
 
 Review the links added to `[project.urls]` by
 `--fix --allow-migration PKG115,PKG116` before publishing. Check the manual
 version and the changelog's branch. ([#152]) ([**@burgholzer**])
 
-Use `--fix --allow-migration PKG117` to update simple scikit-build-core paths.
-Adjust scripts that refer to the old build directory. Rebuild once per wheel tag
-and build type. ([#153]) ([**@burgholzer**])
+### Review Python diagnostics and coverage
+
+After `--fix --allow-migration LINT103`, review `ruff format --diff` and rerun
+doctests if the example code changes. ([#149]) ([**@burgholzer**])
 
 If you pass `--config preview=false` to Ruff, review the formatting diff before
 applying `LINT104`. The global override will now reach the formatter even where
 a matching local setting used to take precedence. ([#157]) ([**@burgholzer**])
 
+After applying `LINT105`, run `ruff check --no-fix` and review import sorting
+and unused suppressions. Ruff now recognizes first-party modules inside the
+namespace. ([#161]) ([**@burgholzer**])
+
+Review your coverage report after `--fix --allow-migration PKG113`. The built-in
+Coverage.py exclusions keep stubs and type-checking guards out of the report.
+Functions with `tuple[int, ...]` annotations count again. ([#146])
+([**@burgholzer**])
+
+### Build and test native packages
+
+Check `tool.uv.cache-keys` in `pyproject.toml` after opting in to `PKG114`. Run
+`uv sync` and verify that changing a native build input refreshes the installed
+library. Keep project-specific inputs in the list. ([#147]) ([**@burgholzer**])
+
+Use `--fix --allow-migration PKG117` to update simple scikit-build-core paths.
+Adjust scripts that refer to the old build directory. Rebuild once per wheel tag
+and build type. ([#153]) ([**@burgholzer**])
+
 Rerun the wheel tests after applying `PKG119`. With `test-groups`, cibuildwheel
 installs the wheel before the test dependencies. Review platform overrides and
 custom installer flags together. ([#160]) ([**@burgholzer**])
 
-After applying `LINT105`, run `ruff check --no-fix` and review import sorting
-and unused suppressions. Ruff now recognizes first-party modules inside the
-namespace. ([#161]) ([**@burgholzer**])
+Use `--fix --allow-migration CI117` to fail a build at the upload step when a
+required artifact is missing. Review intentionally optional uploads first.
+([#151]) ([**@burgholzer**])
+
+Rebuild tests after `--fix --allow-migration CPP109`. GoogleTest comparison
+macros bind operands to const references, which can affect overload selection
+and require definitions for static constants. ([#150]) ([**@burgholzer**])
 
 Review test jobs that use filters before adopting `CMAKE106`. After the
 migration, a filter that matches no tests fails the job. ([#162])
@@ -105,10 +125,6 @@ migration, a filter that matches no tests fails the job. ([#162])
 `CMAKE107` removes `repeat` settings that retry failed tests until they pass.
 Investigate intermittent failures that become visible after this change.
 ([#163]) ([**@burgholzer**])
-
-For `PKG111`, check that direct test runners meet the configured pytest minimum.
-Update older environments with `uv sync --group test` if the project defines a
-`test` group. ([#164]) ([**@burgholzer**])
 
 ## [0.0.3]
 
@@ -236,6 +252,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#165]: https://github.com/munich-quantum-toolkit/checks/pull/165
 [#164]: https://github.com/munich-quantum-toolkit/checks/pull/164
 [#163]: https://github.com/munich-quantum-toolkit/checks/pull/163
 [#162]: https://github.com/munich-quantum-toolkit/checks/pull/162

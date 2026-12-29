@@ -23,9 +23,9 @@ repos:
     hooks: [{id: check-yaml}]
 ```
 
-Run `uv tool install --upgrade prek` if you use a global install. Preview
-`--diff --allow-migration PREK109` before raising the minimum. In `prek.toml`
-set the key at the top level, or use `[tool.prek]` in `pyproject.toml`.
+Run `uv tool install --upgrade prek` if you use a global install. Preview with
+`--select PREK109 --diff` before raising the minimum. In `prek.toml` set the key
+at the top level, or use `[tool.prek]` in `pyproject.toml`.
 `minimum_pre_commit_version` applies to a different runner.
 
 [`minimum_prek_version`]: https://prek.j178.dev/reference/configuration/#minimum_prek_version
