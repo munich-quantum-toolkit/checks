@@ -294,6 +294,78 @@ fn recognizes_doxygen_openers_without_requiring_a_space() {
 }
 
 #[test]
+fn normalize_doxygen_commands_only_in_documentation_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("commands.hpp");
+    let source = r#"
+/// \name Sizes
+/// @{
+/// \tparam T Type of element.
+/// \param[in] x A value π.
+/// @returns Its size.
+/// @throw Failure If unavailable.
+template <class T> int size(T x);
+/// @}
+
+// @returns Ordinary comment
+/// The text \param is an example.
+/// \f$ formulas \f$
+/// @returnsExample
+///     @returns Indented code
+/// ```cpp
+/// @returns Inside a fence
+/// ```
+int x;
+
+/// @verbatim
+/// \brief A literal
+/// @endverbatim
+/// See @code{.cpp}
+//! A comment inside the example.
+/// @returns Example code
+/// @endcode
+/// @f[
+/// @returns Formula
+/// @f]
+/// \htmlonly
+/// @returns A literal
+/// \endhtmlonly
+/// \returns A value.
+int y;
+const char* text=R"(
+/// @returns Inside a string
+)";
+/*
+/// \param Inside an ordinary comment
+*/
+/// @code
+
+/// @returns Unterminated example
+/// @endcode
+/// @returns Still literal
+int z;
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = ["--select", "CPP107", "--fix"];
+    let result = check_json(dir.path(), &args[..2], 1);
+    let diagnostics = result["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 6);
+    assert_eq!(diagnostics[0]["primary"]["column"], 5);
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        source
+            .replace(r"\name Sizes", "@name Sizes")
+            .replace(r"\tparam T", "@tparam T")
+            .replace(r"\param[in]", "@param[in]")
+            .replace("@returns Its", "@return Its")
+            .replace("@throw Failure", "@throws Failure")
+            .replace(r"\returns A value", "@return A value")
+    );
+}
+
+#[test]
 fn migrate_standalone_doc_blocks_without_absorbing_tokens_or_neighboring_docs() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("docs.hpp");
@@ -369,7 +441,7 @@ struct S {
         )
         .replace(
             r"/** \brief A single summary. */",
-            r"/// \brief A single summary.",
+            "/// @brief A single summary.",
         )
         .replace(
             "/** A description, not necessarily a summary. */",

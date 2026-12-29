@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[CPP107]** · `doxygen-command-spelling` · Safe fix\
+  Use `@` for leading Doxygen commands in `///` comments and standardize
+  `@return` and `@throws`. ([#141]) ([**@burgholzer**])
 - **[CI116]** · `workflow-dependency-selector` · Opt-in migration\
   Check dependency groups and extras in workflow commands against the root
   Python project. ([#140]) ([**@burgholzer**])
@@ -551,6 +554,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#141]: https://github.com/munich-quantum-toolkit/checks/pull/141
 [#140]: https://github.com/munich-quantum-toolkit/checks/pull/140
 [#139]: https://github.com/munich-quantum-toolkit/checks/pull/139
 [#138]: https://github.com/munich-quantum-toolkit/checks/pull/138
@@ -716,6 +720,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP104]: docs/rules/CPP104.md
 [CPP105]: docs/rules/CPP105.md
 [CPP106]: docs/rules/CPP106.md
+[CPP107]: docs/rules/CPP107.md
 [DOC108]: docs/rules/DOC108.md
 [DOC109]: docs/rules/DOC109.md
 [LINT101]: docs/rules/LINT101.md

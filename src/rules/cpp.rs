@@ -94,6 +94,110 @@ pub const DOC_COMMENT: Rule = rule!(
     }),
 );
 
+static COMMANDS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?m)^[ \t]*(///) {0,3}(",
+        r"\\(?:param|tparam|returns?|throws?|brief|name|details|note|pre|post|warning|file|see)",
+        r"|@(?:returns|throw))(?:[ \t\r\n\[]|$)"
+    ))
+    .unwrap()
+});
+
+pub const COMMAND: Rule = rule!(
+    "CPP107",
+    "doxygen-command-spelling",
+    Fix::Safe,
+    Check::Cpp {
+        applies: |_, source| source.contains("///") && COMMANDS.is_match(source),
+        run: commands,
+    },
+);
+
+// A command can open an example anywhere on the line, including after a parameter.
+fn literal_end<'a>(text: &'a str, mut end: Option<&'a str>) -> Option<&'a str> {
+    static MARKER: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"</?pre\b|[@\\](?:f[\[\]{}$]|[a-z]+)").unwrap());
+
+    if let Some(fence) = end.filter(|s| s.starts_with(['`', '~'])) {
+        return (!text.starts_with(fence)).then_some(fence);
+    }
+    if end.is_none() && (text.starts_with("```") || text.starts_with("~~~")) {
+        let rest = text.trim_start_matches(text.as_bytes()[0] as char);
+        return Some(&text[..text.len() - rest.len()]);
+    }
+    for marker in MARKER.find_iter(text) {
+        let token = marker.as_str().trim_start_matches(['@', '\\']);
+        if end == Some(token) {
+            end = None;
+        } else if end.is_none() || end == Some("</pre") {
+            end = match token {
+                "code" => Some("endcode"),
+                "verbatim" => Some("endverbatim"),
+                "dot" => Some("enddot"),
+                "msc" => Some("endmsc"),
+                "startuml" => Some("enduml"),
+                "htmlonly" => Some("endhtmlonly"),
+                "latexonly" => Some("endlatexonly"),
+                "xmlonly" => Some("endxmlonly"),
+                "manonly" => Some("endmanonly"),
+                "rtfonly" => Some("endrtfonly"),
+                "docbookonly" => Some("enddocbookonly"),
+                "<pre" => Some("</pre"),
+                "f[" => Some("f]"),
+                "f{" => Some("f}"),
+                "f$" => Some("f$"),
+                _ => end,
+            };
+        }
+    }
+    end
+}
+
+fn commands(file: &CppFile) -> Vec<Finding> {
+    let source = file.source.text;
+    let root = file.tree.root_node();
+    let mut end = None;
+    let mut ranges = Vec::new();
+    for line in source.lines() {
+        let Some(text) = line
+            .trim_start()
+            .strip_prefix("//")
+            .and_then(|s| s.strip_prefix(['/', '!']))
+        else {
+            // Doxygen can consume later comments after an unterminated example.
+            if end.is_some() {
+                break;
+            }
+            continue;
+        };
+        let literal = end.is_some();
+        end = literal_end(text.trim_start(), end);
+        if !literal && let Some(captures) = COMMANDS.captures(line) {
+            let start = source.substr_range(&captures[1]).unwrap().start;
+            let tag = source.substr_range(&captures[2]).unwrap();
+            if let Some(node) = root.named_descendant_for_byte_range(start, tag.end)
+                && node.kind() == "comment"
+                && node.start_byte() == start
+            {
+                ranges.push(tag.into());
+            }
+        }
+    }
+    file.findings(
+        COMMAND.code,
+        &ranges,
+        "This Doxygen command uses a different spelling",
+        "Use the @ prefix, @return for results and @throws for exceptions",
+        |tag| {
+            Some(match &tag[1..] {
+                "returns" => "@return".into(),
+                "throw" => "@throws".into(),
+                name => format!("@{name}"),
+            })
+        },
+    )
+}
+
 pub const BLOCK: Rule = rule!(
     "CPP106",
     "block-doc-comment",
