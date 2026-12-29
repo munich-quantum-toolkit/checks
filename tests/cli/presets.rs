@@ -205,3 +205,56 @@ fn empty_test_policy_respects_overrides_and_fixes_a_shared_preset_once() {
         check(root, &["--select", "CMAKE106"], 0);
     }
 }
+
+#[test]
+fn ctest_retries_and_empty_selections_converge_in_both_orders() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let file = root.join(PRESETS);
+    let source = r#"{"version":3,"testPresets":[
+  {"name":"base","hidden":true,"execution":{"repeat":{"mode":"until-pass","count":3},"timeout":60}},
+  {"name":"debug","inherits":"base"},
+  {"name":"local","execution":{ "repeat": { "mode": "until-pass", "count": 2 } }},
+  {"name":"stress","execution":{"repeat":{"mode":"until-fail","count":4}}},
+  {"name":"timeout","execution":{"repeat":{"mode":"after-timeout","count":2}}},
+  {"name":"once","execution":{"repeat":{"mode":"until-pass","count":1}}}
+]}"#;
+    fs::write(&file, source).unwrap();
+    let both = "CMAKE106,CMAKE107";
+    let fix = |codes, status| {
+        check(
+            root,
+            &["--select", both, "--fix", "--allow-migration", codes],
+            status,
+        );
+    };
+    let report = check_json(root, &["--select", "CMAKE107", "--fix"], 1);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(fs::read_to_string(&file).unwrap(), source);
+    fix(both, 0);
+    let fixed = fs::read_to_string(&file).unwrap();
+    assert_eq!(fixed.matches("until-pass").count(), 1);
+    assert!(fixed.contains(r#""timeout":60"#));
+    assert!(fixed.contains("until-fail") && fixed.contains("after-timeout"));
+    for (first, second) in [("CMAKE106", "CMAKE107"), ("CMAKE107", "CMAKE106")] {
+        fs::write(&file, source).unwrap();
+        fix(first, 1);
+        fix(second, 0);
+        assert_eq!(fs::read_to_string(&file).unwrap(), fixed);
+    }
+    let documented = r#"{"version":10,"testPresets":[{"name":"tests","execution":{"repeat":{"mode":"until-pass","count":2,"$comment":"rationale"}}}]}"#;
+    fs::write(&file, documented).unwrap();
+    let result = check_json(
+        root,
+        &[
+            "--select",
+            "CMAKE107",
+            "--fix",
+            "--allow-migration",
+            "CMAKE107",
+        ],
+        1,
+    );
+    assert!(result["diagnostics"][0]["replacement"].is_null());
+    assert_eq!(fs::read_to_string(&file).unwrap(), documented);
+}

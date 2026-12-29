@@ -102,6 +102,10 @@ Review test jobs that use filters before adopting `CMAKE106`. After the
 migration, a filter that matches no tests fails the job. ([#162])
 ([**@burgholzer**])
 
+`CMAKE107` removes `repeat` settings that retry failed tests until they pass.
+Investigate intermittent failures that become visible after this change.
+([#163]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -228,6 +232,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#163]: https://github.com/munich-quantum-toolkit/checks/pull/163
 [#162]: https://github.com/munich-quantum-toolkit/checks/pull/162
 [#161]: https://github.com/munich-quantum-toolkit/checks/pull/161
 [#160]: https://github.com/munich-quantum-toolkit/checks/pull/160

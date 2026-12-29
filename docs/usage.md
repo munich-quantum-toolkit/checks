@@ -89,6 +89,7 @@ their respective preset lists in `CMakePresets.json`.
 `cmake_minimum_required` declaration. [CMAKE105](rules/CMAKE105.md) requires
 standard shared presets for local builds, tests, coverage and lint.
 [CMAKE106](rules/CMAKE106.md) makes CTest fail on an empty test selection.
+[CMAKE107](rules/CMAKE107.md) removes blanket retries that hide failures.
 
 ### CORE · MQT Core
 
