@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{
-    Analysis, Check, Fix, Rule, Span, Violation, Workflow, insert_before, location, yaml_range,
+    Analysis, Check, Fix, Rule, Source, Violation, Workflow, insert_before, location, yaml_range,
 };
 use anyhow::Result;
 
@@ -26,7 +26,7 @@ pub const CHANGELOG: Rule = rule!(
     Fix::None,
     Check::Workflow {
         configs: &["CHANGELOG.md"],
-        run: |wf, path, inputs, _| check(wf, path, inputs, &CHANGELOG),
+        run: |wf, file, inputs, _| check(wf, file, inputs, &CHANGELOG),
     },
 );
 
@@ -36,19 +36,19 @@ pub const GUIDE: Rule = rule!(
     Fix::Migration,
     Check::Workflow {
         configs: &["UPGRADING.md"],
-        run: |wf, path, inputs, _| check(wf, path, inputs, &GUIDE),
+        run: |wf, file, inputs, _| check(wf, file, inputs, &GUIDE),
     },
 );
 
-fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+fn check(wf: &Workflow, file: &Source, inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
+    let source = file.text;
     let guide = rule.code == GUIDE.code;
-    let (file, option) = if guide {
+    let (document, option) = if guide {
         ("UPGRADING.md", "has-upgrade-guide")
     } else {
         ("CHANGELOG.md", "has-changelog")
     };
-    let exists = inputs.files.contains_key(file);
+    let exists = inputs.files.contains_key(document);
     let mut findings = Vec::new();
     for (job, call) in &wf.jobs {
         let Some(uses) = call.calls("reusable-github-release.yml@") else {
@@ -75,7 +75,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
         if exists == linked {
             continue;
         }
-        let mut primary = location(path, source, uses)?;
+        let mut primary = location(file, uses)?;
         let mut replacement = None;
         let (message, help) = if exists {
             if let Some(version) = args.get("version") {
@@ -86,7 +86,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                     "has-upgrade-guide: true",
                     wf.has_anchors,
                 );
-                primary = Span::new(path, source, range);
+                primary = file.span(range);
                 replacement = edit;
             }
             (
@@ -96,11 +96,11 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
             )
         } else {
             if let Some(flag) = flag {
-                primary = Span::new(path, source, yaml_range(flag, source)?);
+                primary = file.span(yaml_range(flag, source)?);
             }
             (
-                format!("Job `{job}` links to missing `{file}`"),
-                format!("Add `{file}` or set `{option}: false` for this job"),
+                format!("Job `{job}` links to missing `{document}`"),
+                format!("Add `{document}` or set `{option}: false` for this job"),
             )
         };
         findings.push(Violation {

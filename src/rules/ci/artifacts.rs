@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, Span, Violation, Workflow, insert_before, yaml_range};
+use super::{Check, Fix, Rule, Source, Violation, Workflow, insert_before, yaml_range};
 use crate::rules::unquote;
 use anyhow::Result;
 
@@ -26,12 +26,12 @@ pub const RULE: Rule = rule!(
     Fix::Migration,
     Check::Workflow {
         configs: &[],
-        run: |wf, path, inputs, _| check(wf, path, inputs)
+        run: |wf, file, _, _| check(wf, file)
     },
 );
 
-fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+fn check(wf: &Workflow, file: &Source) -> Result<Vec<Violation>> {
+    let source = file.text;
     let mut findings = Vec::new();
     for step in wf.jobs.values().flat_map(|job| &job.steps) {
         if step.condition.is_some() || !step.uses(ACTION) {
@@ -64,7 +64,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>>
             )
         };
         findings.push(Violation {
-            primary: Span::new(path, source, range),
+            primary: file.span(range),
             message: "An artifact upload can succeed without producing any files".into(),
             help: "Set `if-no-files-found: error` on the upload step".into(),
             replacement,

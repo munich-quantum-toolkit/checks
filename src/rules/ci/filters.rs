@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, Span, Violation, Workflow, yaml_range};
+use super::{Analysis, Check, Fix, Rule, Source, Violation, Workflow, yaml_range};
 use anyhow::Result;
 use regex::Regex;
 use serde::de::{Deserializer, Error, MapAccess, Visitor};
@@ -115,11 +115,11 @@ fn names(raw: &str, additional: bool) -> serde_json::Result<BTreeSet<String>> {
 
 fn check_maps(
     wf: &Workflow,
-    path: &str,
-    inputs: &Analysis,
+    file: &Source,
+    _: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+    let (path, source) = (file.path, file.text);
     let mut findings = Vec::new();
     for (job, call) in &wf.jobs {
         if call.calls(DETECTOR).is_none() {
@@ -140,7 +140,7 @@ fn check_maps(
                 Ok(names) => names,
                 Err(err) => {
                     findings.push(Violation {
-                        primary: Span::new(path, source, range),
+                        primary: file.span(range),
                         related: None,
                         message: format!("Job `{job}` has invalid `{field}`: {err}"),
                         help: "Map unique filter names to JSON arrays of nonempty globs".into(),
@@ -165,7 +165,7 @@ fn check_maps(
                     })
                     .map(|_| key.clone());
                 findings.push(Violation {
-                    primary: Span::new(path, source, span.unwrap_or_else(|| range.clone())),
+                    primary: file.span(span.unwrap_or_else(|| range.clone())),
                     related: None,
                     message: format!("Job `{job}` extends `{name}` with the wrong capitalization"),
                     help: format!("Use the built-in name `{key}`"),
@@ -179,8 +179,8 @@ fn check_maps(
 
 fn check_conditions(
     wf: &Workflow,
-    path: &str,
-    inputs: &Analysis,
+    file: &Source,
+    _: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Violation>> {
     static CONTAINS: LazyLock<Regex> = LazyLock::new(|| {
@@ -190,7 +190,7 @@ fn check_conditions(
         ))
         .unwrap()
     });
-    let source = &inputs.files[path];
+    let (path, source) = (file.path, file.text);
     let mut findings = Vec::new();
     if !wf.jobs.values().any(|j| j.calls(DETECTOR).is_some()) {
         return Ok(findings);
@@ -199,7 +199,12 @@ fn check_conditions(
         let Some(condition) = &caller.condition else {
             continue;
         };
-        for caps in CONTAINS.captures_iter(condition.value.as_str().unwrap_or_default()) {
+        let Some(text) = condition.value.as_str() else {
+            continue;
+        };
+        let range = yaml_range(condition, source)?;
+        let mut cursor = range.start;
+        for caps in CONTAINS.captures_iter(text) {
             let (expr, [producer, name]) = caps.extract();
             let Some((_, call)) = wf
                 .jobs
@@ -227,15 +232,17 @@ fn check_conditions(
             if declared.iter().any(|n| n.eq_ignore_ascii_case(name)) {
                 continue;
             }
-            let range = yaml_range(condition, source)?;
-            let span = source[range.clone()].find(expr).map_or(range.clone(), |i| {
-                let start =
-                    range.start + i + caps.get(2).unwrap().start() - caps.get(0).unwrap().start();
+            let span = if let Some(i) = source[cursor..range.end].find(expr) {
+                let at = cursor + i;
+                cursor = at + expr.len();
+                let start = at + caps.get(2).unwrap().start() - caps.get(0).unwrap().start();
                 start..start + name.len()
-            });
+            } else {
+                range.clone()
+            };
             findings.push(Violation {
-                primary: Span::new(path, source, span),
-                related: Some(super::location(path, source, uses)?),
+                primary: file.span(span),
+                related: Some(super::location(file, uses)?),
                 message: format!(
                     "Job `{job}` checks `{name}` but `{producer}` never reports this filter"
                 ),

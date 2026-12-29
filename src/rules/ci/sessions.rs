@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, Span, Violation, Workflow, location, yaml_range};
+use super::{Analysis, Check, Fix, Rule, Source, Violation, Workflow, uses_range, yaml_range};
 use anyhow::Result;
 use std::{collections::BTreeSet, ops::Range};
 
@@ -25,7 +25,7 @@ pub const FORMAT: Rule = rule!(
     Fix::Migration,
     Check::Workflow {
         configs: &[],
-        run: |wf, path, inputs, skipped| check(wf, path, inputs, skipped, &FORMAT),
+        run: |wf, file, inputs, skipped| check(wf, file, inputs, skipped, &FORMAT),
     },
 );
 
@@ -35,7 +35,7 @@ pub const MISSING: Rule = rule!(
     Fix::None,
     Check::Workflow {
         configs: &["noxfile.py"],
-        run: |wf, path, inputs, skipped| check(wf, path, inputs, skipped, &MISSING),
+        run: |wf, file, inputs, skipped| check(wf, file, inputs, skipped, &MISSING),
     },
 );
 
@@ -66,12 +66,12 @@ fn wrap(source: &str, range: Range<usize>, value: &str) -> Option<String> {
 
 fn check(
     workflow: &Workflow,
-    path: &str,
+    file: &Source,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
     rule: &Rule,
 ) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+    let (path, source) = (file.path, file.text);
     let mut findings = Vec::new();
     for (job, call) in &workflow.jobs {
         let Some(uses) = call.calls("reusable-python-tests.yml@") else {
@@ -87,7 +87,7 @@ fn check(
                     yaml_range(input, source)?,
                 ),
                 None if rule.code == FORMAT.code => continue,
-                None => (default, location(path, source, uses)?.bytes),
+                None => (default, uses_range(source, uses)?),
             };
             let Some(values) = call.choices(raw) else {
                 skipped.push(format!(
@@ -107,7 +107,7 @@ fn check(
                         "Job `{job}` needs a JSON array of Nox session names for `{field}`"
                     );
                     findings.push(Violation {
-                        primary: Span::new(path, source, range.clone()),
+                        primary: file.span(range.clone()),
                         related: None,
                         message,
                         help: r#"Use a nonempty array such as '["tests"]' with no blank names or flags"#.into(),
@@ -140,7 +140,7 @@ fn check(
                 let bytes =
                     super::quoted_range(source, &range, &name).unwrap_or_else(|| range.clone());
                 findings.push(Violation {
-                    primary: Span::new(path, source, bytes),
+                    primary: file.span(bytes),
                     related: None,
                     message,
                     help: format!(

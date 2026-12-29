@@ -71,7 +71,7 @@ mod tools;
 pub(crate) mod vendor;
 mod wheel;
 
-use crate::diagnostic::{Violation, line_start};
+use crate::diagnostic::{Source, Violation, line_start};
 use anyhow::{Context, Result};
 use serde::Serialize;
 use std::{
@@ -304,7 +304,7 @@ impl<'a> Analysis<'a> {
     }
 }
 
-type WorkflowCheck = fn(&Workflow, &str, &Analysis, &mut Vec<String>) -> Result<Vec<Violation>>;
+type WorkflowCheck = fn(&Workflow, &Source, &Analysis, &mut Vec<String>) -> Result<Vec<Violation>>;
 
 pub enum Check {
     Snapshot {

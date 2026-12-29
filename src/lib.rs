@@ -23,7 +23,7 @@ pub mod rules;
 
 use anyhow::{Context, Result, ensure};
 use config::Settings;
-use diagnostic::{Finding, Report, Violation};
+use diagnostic::{Finding, Report, Source, Violation};
 use discovery::{Configs, Tree};
 use rules::{
     Analysis, Check, CppFile, DEPENDENCIES, Dependencies, INSTALL, Release, Rule, SETUP, Sdk,
@@ -390,6 +390,7 @@ impl Plan {
         let mut native = Vec::new();
         for (path, rules) in &self.tasks {
             let source = &files[path];
+            let file = Source::new(path, source);
             let release = OnceCell::new();
             let snapshot = OnceCell::new();
             let workflow = OnceCell::new();
@@ -406,7 +407,7 @@ impl Plan {
                         cached(&workflow, || {
                             Workflow::parse(source).with_context(|| path.clone())
                         })?,
-                        path,
+                        &file,
                         &inputs,
                         &mut report.skipped,
                     )?,

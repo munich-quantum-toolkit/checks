@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, Violation, Workflow, location};
+use super::{Analysis, Check, Fix, Rule, Source, Violation, Workflow, location};
 use crate::rules::presets::PATH;
 use anyhow::Result;
 
@@ -31,11 +31,11 @@ pub const MISSING: Rule = rule!(
 
 fn check(
     workflow: &Workflow,
-    path: &str,
+    file: &Source,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+    let (path, source) = (file.path, file.text);
     let mut findings = Vec::new();
     for (job, call) in &workflow.jobs {
         let Some((target, uses)) = call.cpp_workflow() else {
@@ -51,7 +51,7 @@ fn check(
                     .and_then(|v| Some((v, v.value.as_str()?)))
                 else {
                     findings.push(Violation {
-                        primary: location(path, source, uses)?,
+                        primary: location(file, uses)?,
                         related: None,
                         message: format!("Job `{job}` needs a CMake preset name"),
                         help:
@@ -89,9 +89,9 @@ fn check(
                 } else {
                     None
                 };
-                (super::string_span(path, source, range, text), edit)
+                (file.span(super::string_range(source, range, text)), edit)
             } else {
-                (location(path, source, uses)?, None)
+                (location(file, uses)?, None)
             };
             findings.push(Violation {
                 primary,
