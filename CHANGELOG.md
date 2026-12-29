@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PREK111]** · `stage-whitespace-fixes` · Opt-in migration\
+  Allow installed prek hooks to stage end-of-file and trailing-whitespace fixes
+  automatically. ([#145]) ([**@burgholzer**])
 - **[PREK110]** · `merge-conflict-markers` · Opt-in migration\
   Run the standard conflict marker hook on ordinary commits, including changes
   introduced by a patch. ([#144]) ([**@burgholzer**])
@@ -563,6 +566,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#145]: https://github.com/munich-quantum-toolkit/checks/pull/145
 [#144]: https://github.com/munich-quantum-toolkit/checks/pull/144
 [#143]: https://github.com/munich-quantum-toolkit/checks/pull/143
 [#142]: https://github.com/munich-quantum-toolkit/checks/pull/142
@@ -780,6 +784,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PREK108]: docs/rules/PREK108.md
 [PREK109]: docs/rules/PREK109.md
 [PREK110]: docs/rules/PREK110.md
+[PREK111]: docs/rules/PREK111.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md

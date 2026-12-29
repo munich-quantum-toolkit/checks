@@ -162,6 +162,7 @@ pub const RULES: &[Rule] = &[
     prek::project::RULE,
     prek::minimum::RULE,
     prek::standard::CONFLICT,
+    prek::standard::WHITESPACE,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,

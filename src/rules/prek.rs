@@ -59,6 +59,7 @@ struct Hook {
     #[serde(default)]
     args: Vec<serde_saphyr::Spanned<String>>,
     pass_filenames: Option<serde_saphyr::Spanned<bool>>,
+    stage_fixed: Option<serde_saphyr::Spanned<bool>>,
     files: Option<Value>,
     exclude: Option<Value>,
     additional_dependencies: Option<Vec<String>>,

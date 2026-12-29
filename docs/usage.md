@@ -200,7 +200,8 @@ shared `validate-pyproject` hook to check Python metadata and Trove classifiers.
 [PREK109](rules/PREK109.md) requires an explicit minimum prek version so
 contributors running a global install get the same floor as the dev group.
 [PREK110](rules/PREK110.md) checks that the standard merge conflict hook runs on
-ordinary commits.
+ordinary commits. [PREK111](rules/PREK111.md) opts the two standard whitespace
+hooks into staging their own fixes with prek.
 
 ### QDMI · Device discovery
 

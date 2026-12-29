@@ -25,8 +25,10 @@ repos:
         args: [--assume-in-merge]
         priority: 0
       - id: end-of-file-fixer
+        stage_fixed: true
         priority: 1
       - id: trailing-whitespace
+        stage_fixed: true
         priority: 2
 
   ## Check JSON schemata
