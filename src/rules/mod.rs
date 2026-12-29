@@ -101,6 +101,7 @@ pub const RULES: &[Rule] = &[
     cmake::VERSION,
     presets::DOCUMENTED,
     docs::minimum::CMAKE,
+    presets::REQUIRED,
     core::REQUIREMENTS,
     core::EXCLUSION,
     cmake::CORE,

@@ -24,6 +24,42 @@ const PRESETS: &str = "CMakePresets.json";
 const CPP: &str = "munich-quantum-toolkit/workflows/.github/workflows/reusable-cpp-";
 
 #[test]
+fn projects_need_shared_presets_even_without_workflows() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let project = "CMakeLists.txt";
+    let args = ["--select", "CMAKE105", "--strict"];
+    fs::write(
+        root.join(project),
+        "cmake_minimum_required(VERSION 3.28)\nproject(example)\n",
+    )
+    .unwrap();
+    let absent = check_json(root, &args, 1);
+    assert_eq!(absent["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(absent["diagnostics"][0]["primary"]["path"], project);
+    let list = json!([{"name":"debug"},{"name":"release"},{"name":"coverage"},{"name":"lint"}]);
+    let mut presets =
+        json!({"version":3,"configurePresets":list,"buildPresets":list,"testPresets":list});
+    presets["testPresets"].as_array_mut().unwrap().pop();
+    fs::write(root.join(PRESETS), presets.to_string()).unwrap();
+    check(root, &args, 0);
+    presets["testPresets"][1]["hidden"] = json!(true);
+    fs::write(root.join(PRESETS), presets.to_string()).unwrap();
+    for path in [project, PRESETS] {
+        let report = check_json(root, &["--select", "CMAKE105", path], 1);
+        let finding = &report["diagnostics"][0];
+        assert_eq!(finding["primary"]["path"], PRESETS);
+        assert!(finding["message"].as_str().unwrap().contains("release"));
+    }
+    presets["include"] = json!(["platform.json"]);
+    fs::write(root.join(PRESETS), presets.to_string()).unwrap();
+    check(root, &args, 0);
+    fs::remove_file(root.join(project)).unwrap();
+    fs::write(root.join(PRESETS), "{}").unwrap();
+    check(root, &args, 0);
+}
+
+#[test]
 fn uses_each_workflows_stages_and_literal_matrix_entries() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

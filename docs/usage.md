@@ -84,7 +84,8 @@ verifying the pin, opt in with `--fix --allow-migration CMAKE102`.
 [CMAKE103](rules/CMAKE103.md) checks documented CMake and CTest commands against
 their respective preset lists in `CMakePresets.json`.
 [CMAKE104](rules/CMAKE104.md) compares source build instructions to the root
-`cmake_minimum_required` declaration.
+`cmake_minimum_required` declaration. [CMAKE105](rules/CMAKE105.md) requires
+standard shared presets for local builds, tests, coverage and lint.
 
 ### CORE · MQT Core
 

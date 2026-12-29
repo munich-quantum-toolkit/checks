@@ -88,6 +88,7 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
         stage("CMakeLists.txt", "cmake_minimum_required(VERSION 3.28...4.5)\n")
         readme = stage("README.md", "CMake 3.24 or newer.\n")
         output = run(runner, "run", "mqt-checks", "--files", "CMakeLists.txt", status=1)
+        assert "CMAKE105" in output, output
         assert readme.read_text(encoding="utf-8") == "CMake 3.28 or newer.\n", output
         assert run("git", "show", ":README.md") == "CMake 3.24 or newer.\n"
 

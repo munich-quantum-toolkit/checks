@@ -72,14 +72,8 @@ fn check(
             _ => continue,
         };
         let presets = inputs.presets()?;
-        let stages = presets.stages();
         for name in names {
-            let missing: Vec<_> = stages
-                .iter()
-                .take(if lint { 1 } else { 3 })
-                .filter(|(_, entries)| !entries.has(name))
-                .map(|(stage, _)| *stage)
-                .collect();
+            let missing = presets.missing(name, if lint { 1 } else { 3 });
             if missing.is_empty() {
                 continue;
             }
