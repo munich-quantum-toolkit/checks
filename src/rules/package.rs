@@ -532,14 +532,13 @@ impl<'a> Project<'a> {
             return vec![];
         };
         let package = canonical(name);
-        let source = self.source.text;
         let mut findings = Vec::new();
         let mut visit = |extras: &str| {
             for extra in extras.split(',').map(str::trim) {
                 if !valid_name(extra) {
                     continue;
                 }
-                let primary = || self.source.span(source.substr_range(extra).unwrap().into());
+                let primary = || self.source.span_of(extra);
                 if rule.code == SPELLING.code {
                     findings.extend(self.spelling(known, extra, primary));
                 } else if !known.contains_key(&canonical(extra)) {
@@ -584,12 +583,11 @@ impl<'a> Project<'a> {
         let Some(raw) = self.literal(value) else {
             return;
         };
-        let source = self.source.text;
         let mut visit = |name: &str| {
             if !valid_name(name) {
                 return;
             }
-            let primary = || self.source.span(source.substr_range(name).unwrap().into());
+            let primary = || self.source.span_of(name);
             if rule.code == SPELLING.code {
                 findings.extend(self.spelling(&self.groups, name, primary));
             } else if !self.has_group(name) {

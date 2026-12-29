@@ -298,6 +298,7 @@ fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Viola
         return Ok(vec![]);
     }
     let project = inputs.project()?;
+    let file = crate::diagnostic::Source::new(path, source);
     let mut findings = Vec::new();
     for job in workflow.jobs.values().filter(|j| !redirected(&j.defaults)) {
         for step in &job.steps {
@@ -310,7 +311,7 @@ fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Viola
                 continue;
             };
             let decoded = run.value.trim();
-            let mut visit = |line| findings.extend(selectors::shell(path, source, line, project));
+            let mut visit = |line| findings.extend(selectors::shell(&file, line, project));
             // YAML folds some newlines into spaces. Keep byte positions in the original scalar.
             if !decoded.contains('\n')
                 && script
@@ -551,20 +552,14 @@ fn check_session(
                 ));
                 return Ok(vec![]);
             }
-            Some(false) => {
-                related = nox.calls(helper).find_map(|call| {
-                    let function = call.child_by_field_name("function")?;
-                    Some((nox.source, function))
-                });
-            }
+            Some(false) => related = nox.first_call_span(helper),
         }
     }
     let mut findings = Vec::new();
     for (job, uses) in calls {
         findings.push(Violation {
             primary: location(path, &inputs.files[path], uses)?,
-            related: related
-                .map(|(source, function)| Span::new("noxfile.py", source, function.byte_range())),
+            related: related.clone(),
             message: format!("Job `{job}` requires a Nox `{name}` session"),
             help: if name == "stubs" {
                 "Register a `stubs` session in noxfile.py or disable `check-stubs` for this job"

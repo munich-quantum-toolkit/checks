@@ -17,7 +17,7 @@
 
 use super::{Bindings, Dependencies, PATH, argument, binding, nodes};
 use crate::{
-    diagnostic::{Span, Violation},
+    diagnostic::{Source, Violation},
     rules::{Analysis, Check, Fix, Rule, review::RENOVATE_CONFIGS},
 };
 use regex::Regex;
@@ -87,7 +87,8 @@ enum Annotation<'a> {
     Missed(Violation),
 }
 
-fn annotation<'a>(source: &'a str, comment: Node) -> Option<Annotation<'a>> {
+fn annotation<'a>(file: &Source<'a>, comment: Node) -> Option<Annotation<'a>> {
+    let source = file.text;
     static HEADER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^#\s*renovate\s*:\s*datasource\s*=\s*(github-tags|github-releases)\s+depName\s*=\s*([^\s]+)$").unwrap()
     });
@@ -114,7 +115,7 @@ fn annotation<'a>(source: &'a str, comment: Node) -> Option<Annotation<'a>> {
         }
     }
     Some(Annotation::Missed(Violation {
-        primary: Span::new(PATH, source, start..end),
+        primary: file.span(start..end),
         related: None,
         message: format!("The MQT Renovate preset cannot read the pin for `{repo}`"),
         help: "Put the exact annotation immediately before the matching set() command".into(),
@@ -149,11 +150,10 @@ pub(super) struct Link<'a> {
 }
 
 impl Link<'_> {
-    fn finding(&self, source: &str) -> Violation {
-        let span = |text| Span::new(PATH, source, source.substr_range(text).unwrap().into());
+    fn finding(&self, source: &Source) -> Violation {
         Violation {
-            primary: span(self.annotated),
-            related: Some(span(self.url)),
+            primary: source.span_of(self.annotated),
+            related: Some(source.span_of(self.url)),
             message: format!(
                 "Renovate tracks `{}` but FetchContent uses `{}`",
                 self.annotated, self.repository
@@ -169,13 +169,13 @@ fn variable(value: &str) -> Option<&str> {
 }
 
 pub(super) fn links<'a>(
-    source: &'a str,
+    file: &Source<'a>,
     values: &Bindings,
     declarations: Vec<(Node, Vec<&'a str>)>,
 ) -> Vec<Link<'a>> {
     let mut links = BTreeMap::new();
     for (command, args) in declarations {
-        if let Some((key, link)) = fetch(source, values, command, &args) {
+        if let Some((key, link)) = fetch(file, values, command, &args) {
             // A shared revision may deliberately track an upstream across forks.
             links
                 .entry(key)
@@ -191,7 +191,7 @@ pub(super) fn links<'a>(
 }
 
 fn fetch<'a>(
-    source: &'a str,
+    file: &Source<'a>,
     values: &Bindings,
     command: Node,
     args: &[&'a str],
@@ -210,7 +210,7 @@ fn fetch<'a>(
         let raw = option("URL")?;
         let (url, usage) = if let Some(key) = variable(raw) {
             let value = binding(values, key, command)?;
-            (argument(source, value), value)
+            (argument(file.text, value), value)
         } else {
             (raw, command)
         };
@@ -227,7 +227,7 @@ fn fetch<'a>(
     let path = url.strip_prefix("https://github.com/")?;
     let (owner, rest) = path.split_once('/')?;
     let owner = if let Some(key) = variable(owner) {
-        argument(source, binding(values, key, usage)?)
+        argument(file.text, binding(values, key, usage)?)
     } else {
         owner
     };
@@ -241,7 +241,7 @@ fn fetch<'a>(
     }
     let set = binding(values, rev, usage)?.parent()?.parent()?;
     let comment = set.prev_named_sibling()?;
-    let Annotation::Matched(annotated) = annotation(source, comment)? else {
+    let Annotation::Matched(annotated) = annotation(file, comment)? else {
         return None;
     };
     if !SLUG.is_match(annotated) {

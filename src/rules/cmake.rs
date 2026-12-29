@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Project, Rule, nodes};
-use crate::diagnostic::{Span, Violation};
+use crate::diagnostic::{Source, Violation};
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -87,7 +87,7 @@ struct Pin<'a> {
 }
 
 pub struct Dependencies<'a> {
-    source: &'a str,
+    source: Source<'a>,
     pins: Vec<Pin<'a>>,
     tree: Option<Tree>,
     links: Vec<renovate::Link<'a>>,
@@ -167,7 +167,7 @@ fn binding<'a>(values: &Bindings<'a>, key: &str, usage: Node) -> Option<Node<'a>
 impl<'a> Dependencies<'a> {
     pub fn parse(source: &'a str, rules: &[&Rule], skipped: &mut Vec<String>) -> Result<Self> {
         let mut file = Self {
-            source,
+            source: Source::new(PATH, source),
             pins: vec![],
             tree: parse(source, PATH, skipped)?,
             links: vec![],
@@ -225,7 +225,7 @@ impl<'a> Dependencies<'a> {
             }
         }
         if links {
-            file.links = renovate::links(source, &values, declarations);
+            file.links = renovate::links(&file.source, &values, declarations);
         }
         for (name, (fetch, finds_core)) in fetched {
             if !(all || core && finds_core) {
@@ -285,7 +285,7 @@ impl<'a> Dependencies<'a> {
             && build.spec.strip_prefix("~=") == Some(revision.text))
         .then(|| revision.text.to_owned());
         Some(Violation {
-            primary: Span::new(PATH, self.source, minimum.range.clone()),
+            primary: self.source.span(minimum.range.clone()),
             related: Some(project.source.span(build.range)),
             message: format!(
                 "CMake requests MQT Core {} but the build requires mqt-core{}",
@@ -306,7 +306,7 @@ impl<'a> Dependencies<'a> {
             ..
         } in &self.pins
         {
-            let span = |v: &Version| Span::new(PATH, self.source, v.range.clone());
+            let span = |v: &Version| self.source.span(v.range.clone());
             if revision.parts < minimum.parts {
                 if rule.code == MINIMUM.code {
                     findings.push(Violation {

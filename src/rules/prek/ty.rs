@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation, field_range};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Violation, field_range};
 use crate::rules::{ci::yaml_range, package::PATH, selectors, unquote};
 use anyhow::Result;
 
@@ -60,6 +60,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
         return Ok(vec![]);
     }
     let hooks = inputs.hooks()?;
+    let file = crate::diagnostic::Source::new(path, source);
     let mut findings = Vec::new();
     for (repo, hook, item) in hooks.entries(inputs.toml_hooks(path)?) {
         if !repo.is_ty()
@@ -78,7 +79,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
                 continue;
             }
             findings.push(Violation {
-                primary: Span::new(path, source, bytes.clone()),
+                primary: file.span(bytes.clone()),
                 related: None,
                 message: "The ty hook passes filenames to `uv check`, which accepts no paths"
                     .into(),
@@ -105,7 +106,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
             })
             .collect::<Option<Vec<_>>>();
         if let Some(args) = args {
-            let mut found = selectors::check(path, source, "uv check", &args, inputs.project()?);
+            let mut found = selectors::check(&file, "uv check", &args, inputs.project()?);
             if hooks.has_anchors {
                 for finding in &mut found {
                     finding.replacement = None;

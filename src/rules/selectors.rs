@@ -20,7 +20,7 @@ use super::{
     package::{canonical, unique, valid_name},
     unquote,
 };
-use crate::diagnostic::{Span, Violation};
+use crate::diagnostic::{Source, Violation};
 
 pub(super) fn candidate(text: &str) -> bool {
     [
@@ -90,19 +90,18 @@ fn command(line: &str) -> Option<(&str, Vec<&str>)> {
     Some((command, args))
 }
 
-pub(super) fn shell(path: &str, source: &str, line: &str, project: &Project) -> Vec<Violation> {
+pub(super) fn shell(file: &Source, line: &str, project: &Project) -> Vec<Violation> {
     if candidate(line)
         && let Some((command, args)) = command(line)
     {
-        return check(path, source, command, &args, project);
+        return check(file, command, &args, project);
     }
     vec![]
 }
 
 /// Keep source slices so a flag and its value can share one edit without reformatting.
 pub(super) fn check(
-    path: &str,
-    source: &str,
+    file: &Source,
     command: &str,
     args: &[&str],
     project: &Project,
@@ -158,11 +157,9 @@ pub(super) fn check(
             _ => continue,
         };
         let Some(expected) = expected else { continue };
-        let range = |token| source.substr_range(token).unwrap();
+        let range = |token| file.text.substr_range(token).unwrap();
         if expected.contains_key(&key) {
-            findings.extend(project.spelling(expected, name, || {
-                Span::new(path, source, range(name).into())
-            }));
+            findings.extend(project.spelling(expected, name, || file.span_of(name)));
             continue;
         }
         let dev = key == "dev";
@@ -187,13 +184,13 @@ pub(super) fn check(
             if declaration.get() == name {
                 bytes = option;
                 replacement = Some(switch.to_owned());
-            } else if let Some(between) = source.get(option.end..bytes.start) {
+            } else if let Some(between) = file.text.get(option.end..bytes.start) {
                 bytes.start = option.start;
                 replacement = Some(format!("{switch}{between}{}", declaration.get()));
             }
         }
         findings.push(Violation {
-            primary: Span::new(path, source, bytes.into()),
+            primary: file.span(bytes.into()),
             related: alternate
                 .and_then(|key| key.span())
                 .map(|r| project.source.span(r)),

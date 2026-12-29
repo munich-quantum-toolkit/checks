@@ -22,7 +22,7 @@ use super::{
     nox::{keyword, literal, sequence},
     package::{module_name, requires, valid_name},
 };
-use crate::diagnostic::{Span, Violation};
+use crate::diagnostic::Violation;
 use std::collections::{BTreeMap, BTreeSet};
 use toml_edit::Array;
 use tree_sitter::Node;
@@ -65,7 +65,7 @@ pub const OUTPUT: Rule = rule!(
 );
 
 fn dependency(project: &Project, file: &NoxFile) -> Option<Violation> {
-    let call = file.calls(STUBS).next()?;
+    let related = file.first_call_span(STUBS)?;
     let (_, build) = project.group("build")?;
     if project
         .expanded_groups(["build"])?
@@ -77,11 +77,7 @@ fn dependency(project: &Project, file: &NoxFile) -> Option<Violation> {
     let (at, replacement) = add_requirement(project, build).unzip();
     Some(Violation {
         primary: project.source.span(at.unwrap_or(build.span()?)),
-        related: Some(Span::new(
-            "noxfile.py",
-            file.source,
-            call.child_by_field_name("function")?.byte_range(),
-        )),
+        related: Some(related),
         message: "The build group for stub generation omits nanobind".into(),
         help: "Include nanobind in the build group and refresh the uv lockfile".into(),
         replacement,
@@ -156,7 +152,7 @@ fn arguments<'a>(call: Node<'a>, source: &str) -> Option<StubCall<'a>> {
 }
 
 fn modules(file: &NoxFile) -> Vec<Violation> {
-    let source = file.source;
+    let source = file.source.text;
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
         let Some(StubCall {
@@ -189,7 +185,7 @@ fn modules(file: &NoxFile) -> Vec<Violation> {
             _ => continue,
         };
         findings.push(Violation {
-            primary: Span::new("noxfile.py", source, target.byte_range()),
+            primary: file.source.span(target.byte_range()),
             related: None,
             message: "Stub generation needs a nonempty sequence of module names".into(),
             help: "Pass a list such as modules=[\"mqt.demo.extension\"]".into(),
@@ -212,16 +208,16 @@ fn names<'a>(node: Node<'a>, source: &'a str) -> impl Iterator<Item = (&'a str, 
 fn collisions(file: &NoxFile) -> Vec<Violation> {
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
-        let Some(list) = arguments(call, file.source).and_then(|a| a.modules) else {
+        let Some(list) = arguments(call, file.source.text).and_then(|a| a.modules) else {
             continue;
         };
         let mut seen: BTreeMap<&str, (&str, Node)> = BTreeMap::new();
-        for (name, node) in names(list, file.source) {
+        for (name, node) in names(list, file.source.text) {
             let base = name.rsplit('.').next().unwrap();
             if let Some((previous, first)) = seen.get(base) {
                 findings.push(Violation {
-                    primary: Span::new("noxfile.py", file.source, node.byte_range()),
-                    related: Some(Span::new("noxfile.py", file.source, first.byte_range())),
+                    primary: file.source.span(node.byte_range()),
+                    related: Some(file.source.span(first.byte_range())),
                     message: format!(
                         "Both `{previous}` and `{name}` generate stubs named `{base}`"
                     ),
@@ -253,8 +249,8 @@ pub(super) fn output_flag(arg: &str) -> bool {
 }
 
 fn output(file: &NoxFile) -> Vec<Violation> {
-    let source = file.source;
-    let span = |n: Node| Span::new("noxfile.py", source, n.byte_range());
+    let source = file.source.text;
+    let span = |n: Node| file.source.span(n.byte_range());
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
         let Some(StubCall {
@@ -323,13 +319,13 @@ fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<
         .join("/");
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
-        let Some(list) = arguments(call, file.source)
-            .filter(|a| !a.custom_output(file.source))
+        let Some(list) = arguments(call, file.source.text)
+            .filter(|a| !a.custom_output(file.source.text))
             .and_then(|a| a.modules)
         else {
             continue;
         };
-        for (name, node) in names(list, file.source) {
+        for (name, node) in names(list, file.source.text) {
             let base = name.rsplit('.').next().unwrap();
             let path = format!("python/{dir}/{base}");
             if stubs.contains(&format!("{path}.pyi"))
@@ -338,7 +334,7 @@ fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<
                 continue;
             }
             findings.push(Violation {
-                primary: Span::new("noxfile.py", file.source, node.byte_range()),
+                primary: file.source.span(node.byte_range()),
                 related: None,
                 message: format!("No generated stub for `{name}` under `python/{dir}`"),
                 help: format!("Regenerate and commit `{path}.pyi` or `{path}/__init__.pyi`"),
