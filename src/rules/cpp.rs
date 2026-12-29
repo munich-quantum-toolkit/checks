@@ -153,17 +153,19 @@ fn literal_end<'a>(text: &'a str, mut end: Option<&'a str>) -> Option<&'a str> {
     end
 }
 
-fn commands(file: &CppFile) -> Vec<Finding> {
+fn doc_line(line: &str) -> Option<&str> {
+    line.trim_start()
+        .strip_prefix("//")?
+        .strip_prefix(['/', '!'])
+}
+
+fn command_ranges(file: &CppFile, pattern: &Regex) -> Vec<Range<usize>> {
     let source = file.source.text;
     let root = file.tree.root_node();
     let mut end = None;
     let mut ranges = Vec::new();
     for line in source.lines() {
-        let Some(text) = line
-            .trim_start()
-            .strip_prefix("//")
-            .and_then(|s| s.strip_prefix(['/', '!']))
-        else {
+        let Some(text) = doc_line(line) else {
             // Doxygen can consume later comments after an unterminated example.
             if end.is_some() {
                 break;
@@ -172,7 +174,7 @@ fn commands(file: &CppFile) -> Vec<Finding> {
         };
         let literal = end.is_some();
         end = literal_end(text.trim_start(), end);
-        if !literal && let Some(captures) = COMMANDS.captures(line) {
+        if !literal && let Some(captures) = pattern.captures(line) {
             let start = source.substr_range(&captures[1]).unwrap().start;
             let tag = source.substr_range(&captures[2]).unwrap();
             if let Some(node) = root.named_descendant_for_byte_range(start, tag.end)
@@ -183,9 +185,13 @@ fn commands(file: &CppFile) -> Vec<Finding> {
             }
         }
     }
+    ranges
+}
+
+fn commands(file: &CppFile) -> Vec<Finding> {
     file.findings(
         COMMAND.code,
-        &ranges,
+        &command_ranges(file, &COMMANDS),
         "This Doxygen command uses a different spelling",
         "Use the @ prefix, @return for results and @throws for exceptions",
         |tag| {
@@ -195,6 +201,46 @@ fn commands(file: &CppFile) -> Vec<Finding> {
                 name => format!("@{name}"),
             })
         },
+    )
+}
+
+pub const BRIEF: Rule = rule!(
+    "CPP108",
+    "redundant-doxygen-brief",
+    Fix::Safe,
+    Check::Cpp {
+        applies: |_, source| source.contains("/// @brief "),
+        run: implicit_briefs,
+    },
+);
+
+fn single_sentence(text: &str) -> bool {
+    !text
+        .split(['.', '?', '!'])
+        .skip(1)
+        .any(|s| s.starts_with(char::is_whitespace))
+}
+
+fn implicit_briefs(file: &CppFile) -> Vec<Finding> {
+    static PATTERN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[ \t]*(///) (@brief )[A-Za-z0-9]").unwrap());
+    let source = file.source.text;
+    let mut ranges = command_ranges(file, &PATTERN);
+    ranges.retain(|range| {
+        let mut lines = source[range.end..].lines();
+        let summary = lines.next().unwrap();
+        let previous = source[..range.start].lines().rev().nth(1);
+        !splice(summary)
+            && single_sentence(summary)
+            && previous.and_then(doc_line).is_none()
+            && lines.next().and_then(doc_line).is_none()
+    });
+    file.findings(
+        BRIEF.code,
+        &ranges,
+        "An isolated /// line is already a Doxygen summary",
+        "Remove the redundant @brief command",
+        |_| Some(String::new()),
     )
 }
 
@@ -340,11 +386,7 @@ fn doc_lines(body: &str, indent: &str, crlf: bool, qt: bool) -> Option<String> {
     }
     let text = result.strip_prefix("/// ")?;
     let brief = text.starts_with("@brief ") || text.starts_with("\\brief ");
-    let single_summary = brief
-        && !text
-            .split(['.', '?', '!'])
-            .skip(1)
-            .any(|s| s.starts_with(char::is_whitespace));
+    let single_summary = brief && single_sentence(text);
     if qt {
         // MQT leaves QT_AUTOBRIEF off, even when JAVADOC_AUTOBRIEF is on.
         if brief && !single_summary {

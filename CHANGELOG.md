@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[CPP108]** · `redundant-doxygen-brief` · Safe fix\
+  Drop `@brief` from standalone `///` lines that already supply a Doxygen
+  summary. ([#142]) ([**@burgholzer**])
 - **[CPP107]** · `doxygen-command-spelling` · Safe fix\
   Use `@` for leading Doxygen commands in `///` comments and standardize
   `@return` and `@throws`. ([#141]) ([**@burgholzer**])
@@ -554,6 +557,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#142]: https://github.com/munich-quantum-toolkit/checks/pull/142
 [#141]: https://github.com/munich-quantum-toolkit/checks/pull/141
 [#140]: https://github.com/munich-quantum-toolkit/checks/pull/140
 [#139]: https://github.com/munich-quantum-toolkit/checks/pull/139
@@ -721,6 +725,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP105]: docs/rules/CPP105.md
 [CPP106]: docs/rules/CPP106.md
 [CPP107]: docs/rules/CPP107.md
+[CPP108]: docs/rules/CPP108.md
 [DOC108]: docs/rules/DOC108.md
 [DOC109]: docs/rules/DOC109.md
 [LINT101]: docs/rules/LINT101.md
