@@ -15,7 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Hooks, Rule, Span, Violation, field_range};
+use super::{
+    Analysis, Check, Fix, HOOK_CONFIGS, Hook, Hooks, Rule, Source, Violation, field_range,
+};
 use crate::rules::{newline, unquote};
 use anyhow::Result;
 use std::ops::Range;
@@ -63,14 +65,11 @@ fn active(hook: &Hook, hooks: &Hooks) -> bool {
         && hook.pass_filenames.as_ref().is_none_or(|v| v.value)
 }
 
-fn whitespace(inputs: &Analysis) -> Result<Vec<Violation>> {
-    let Some(path) = inputs.hook_config() else {
-        return Ok(vec![]);
-    };
-    let source = &inputs.files[path];
+fn whitespace(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
+    let source = file.text;
     let hooks = inputs.hooks()?;
     let mut findings = Vec::new();
-    for (hook, item) in standard(hooks, inputs.toml_hooks(path)?) {
+    for (hook, item) in standard(hooks, inputs.toml_hooks(file.path)?) {
         let name = &hook.id.value;
         if !matches!(name.as_str(), "end-of-file-fixer" | "trailing-whitespace")
             || !active(hook, hooks)
@@ -89,14 +88,14 @@ fn whitespace(inputs: &Analysis) -> Result<Vec<Violation>> {
         } else {
             let range = field_range(item, "id", &hook.id, source)?;
             let edit = if unquote(&source[range.clone()]) == Some(&hook.id.value) {
-                setting(path, source, &range, item, "stage_fixed", "true")
+                setting(file, &range, item, "stage_fixed", "true")
             } else {
                 None
             };
             (range.end..range.end, edit)
         };
         findings.push(Violation {
-            primary: Span::new(path, source, range),
+            primary: file.span(range),
             related: None,
             message: format!("The `{name}` hook leaves whitespace fixes unstaged"),
             help: "Set `stage_fixed: true` to include whitespace fixes in the commit".into(),
@@ -106,15 +105,12 @@ fn whitespace(inputs: &Analysis) -> Result<Vec<Violation>> {
     Ok(findings)
 }
 
-fn conflict(inputs: &Analysis) -> Result<Vec<Violation>> {
-    let Some(path) = inputs.hook_config() else {
-        return Ok(vec![]);
-    };
-    let source = &inputs.files[path];
+fn conflict(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
+    let source = file.text;
     let hooks = inputs.hooks()?;
     let mut candidate = None;
     let can_add = super::runs_at(&hooks.default_stages, "pre-commit");
-    for (hook, item) in standard(hooks, inputs.toml_hooks(path)?) {
+    for (hook, item) in standard(hooks, inputs.toml_hooks(file.path)?) {
         if hook.id.value != ID {
             candidate.get_or_insert((hook, item, can_add));
             continue;
@@ -148,11 +144,11 @@ fn conflict(inputs: &Analysis) -> Result<Vec<Violation>> {
         } else {
             "[--assume-in-merge]"
         };
-        setting(path, source, &range, item, "args", args)
+        setting(file, &range, item, "args", args)
             .map(|extra| format!("{}{extra}", &source[range.clone()]))
     };
     Ok(vec![Violation {
-        primary: Span::new(path, source, range),
+        primary: file.span(range),
         related: None,
         message: "Ordinary commits can skip the merge conflict check".into(),
         help: format!("Run `{ID}` with `{FLAG}` on staged files"),
@@ -177,8 +173,7 @@ fn insert_hook(source: &str, range: &Range<usize>) -> Option<String> {
 }
 
 fn setting(
-    path: &str,
-    source: &str,
+    file: &Source,
     range: &Range<usize>,
     item: Option<&Item>,
     key: &str,
@@ -188,11 +183,12 @@ fn setting(
         return (item.is_inline_table() && item.get(key).is_none())
             .then(|| format!(", {key} = {value}"));
     }
+    let source = file.text;
     let indent = indent(source, range)?;
     let edit = format!("{}{indent}  {key}: {value}", newline(source));
     // Reject duplicate keys such as an explicitly empty args list.
     let mut candidate = source.to_owned();
     candidate.insert_str(range.end, &edit);
-    Hooks::parse(path, &candidate).ok()?;
+    Hooks::parse(file.path, &candidate).ok()?;
     Some(edit)
 }

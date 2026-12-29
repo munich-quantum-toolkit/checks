@@ -46,11 +46,11 @@ pub const REQUIRED: Rule = rule!(
     },
 );
 
-fn required(inputs: &Analysis) -> Result<Vec<Violation>> {
-    let Some(cmake) = inputs.files.get(CMAKE_ROOT) else {
+fn required(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
+    if !inputs.files.contains_key(CMAKE_ROOT) {
         return Ok(vec![]);
-    };
-    let (path, text, message) = if let Some(text) = inputs.files.get(PATH) {
+    }
+    let message = if file.path == PATH {
         let presets = inputs.presets()?;
         if presets.includes_files() {
             return Ok(vec![]);
@@ -65,20 +65,12 @@ fn required(inputs: &Analysis) -> Result<Vec<Violation>> {
         if missing.is_empty() {
             return Ok(vec![]);
         }
-        (
-            PATH,
-            text,
-            format!("Missing visible CMake presets for {}", missing.join(", ")),
-        )
+        format!("Missing visible CMake presets for {}", missing.join(", "))
     } else {
-        (
-            CMAKE_ROOT,
-            cmake,
-            format!("This CMake project has no shared `{PATH}`"),
-        )
+        format!("This CMake project has no shared `{PATH}`")
     };
     Ok(vec![Violation {
-        primary: Source::new(path, text).span(0..0),
+        primary: file.span(0..0),
         related: None,
         message,
         help: format!("Define debug, release, coverage and lint presets in `{PATH}`"),

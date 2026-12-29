@@ -18,7 +18,7 @@
 use super::{Analysis, CMAKE_ROOT, Check, Fix, Project, Rule, package::PATH};
 use crate::{
     HOOK_CONFIGS,
-    diagnostic::{Span, Violation},
+    diagnostic::{Source, Violation},
 };
 use anyhow::{Context, Result};
 use std::ops::Range;
@@ -127,26 +127,22 @@ fn has_renovate(inputs: &Analysis) -> Result<bool> {
     Ok(false)
 }
 
-fn renovate(inputs: &Analysis) -> Result<Vec<Violation>> {
+fn renovate(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let project = inputs.project()?;
     if has_renovate(inputs)? {
         return Ok(project.missing_waiver("GH200", "We use Renovate instead of Dependabot"));
     }
-    let (path, source) = PROJECT_FILES
-        .iter()
-        .find_map(|&p| inputs.files.get_key_value(p))
-        .unwrap();
     let range = project.waiver("GH200").map_or(0..0, |(range, _)| range);
     Ok(vec![Violation {
         message: "Missing local Renovate configuration".into(),
-        primary: Span::new(path, source, range),
+        primary: file.span(range),
         related: None,
         help: "Add `.github/renovate.json5` and enable Renovate for this repository".into(),
         replacement: None,
     }])
 }
 
-fn typos(inputs: &Analysis) -> Result<Vec<Violation>> {
+fn typos(_: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let project = inputs.project()?;
     let Some((range, reason)) = project.waiver("PC160") else {
         return Ok(vec![]);

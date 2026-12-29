@@ -15,7 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Span, Value, Violation, field_range};
+use super::{
+    Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Source, Value, Violation, field_range,
+};
 use crate::rules::package::PATH;
 use anyhow::Result;
 use globset::Glob;
@@ -75,16 +77,15 @@ fn validates(hook: &Hook, defaults: &[String]) -> bool {
         && includes(hook.files.as_ref(), hook.exclude.as_ref())
 }
 
-fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
+fn check(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     if !inputs.files.contains_key(PATH) {
         return Ok(vec![]);
     }
-    let path = inputs.hook_config().unwrap();
-    let source = &inputs.files[path];
+    let source = file.text;
     let hooks = inputs.hooks()?;
     let global = includes(hooks.files.as_ref(), hooks.exclude.as_ref());
     let mut range = None;
-    for (repo, hook, item) in hooks.entries(inputs.toml_hooks(path)?) {
+    for (repo, hook, item) in hooks.entries(inputs.toml_hooks(file.path)?) {
         if hook.id.value != "validate-pyproject" {
             continue;
         }
@@ -100,7 +101,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         range = Some(field_range(item, "id", &hook.id, source)?);
     }
     Ok(vec![Violation {
-        primary: Span::new(path, source, range.unwrap_or_default()),
+        primary: file.span(range.unwrap_or_default()),
         related: None,
         message: "Expected the shared `validate-pyproject` hook to check `pyproject.toml`".into(),
         help: "Run the schema-store hook at pre-commit with its default dependencies and file selection".into(),

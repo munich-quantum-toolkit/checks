@@ -25,7 +25,7 @@ pub(super) mod ty;
 use super::{Analysis, Check, Fix, Rule, bind::STUBS};
 use crate::{
     HOOK_CONFIGS,
-    diagnostic::{Span, Violation},
+    diagnostic::{Source, Span, Violation},
 };
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -133,7 +133,7 @@ impl Analysis<'_> {
         })
     }
 
-    fn toml_hooks(&self, path: &'static str) -> Result<Option<&Item>> {
+    fn toml_hooks(&self, path: &str) -> Result<Option<&Item>> {
         if !path.ends_with(".toml") {
             return Ok(None);
         }
@@ -234,7 +234,7 @@ pub const MISSING: Rule = rule!(
     Check::Configured {
         primary: &["noxfile.py"],
         configs: &HOOK_CONFIGS,
-        run: |inputs| check(inputs, &MISSING),
+        run: |_, inputs| check(inputs, &MISSING),
     },
 );
 
@@ -245,7 +245,7 @@ pub const FILTERED: Rule = rule!(
     Check::Configured {
         primary: &["noxfile.py"],
         configs: &HOOK_CONFIGS,
-        run: |inputs| check(inputs, &FILTERED),
+        run: |_, inputs| check(inputs, &FILTERED),
     },
 );
 

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Violation, field_range};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Source, Violation, field_range};
 use crate::rules::{ci::yaml_range, package::PATH, selectors, unquote};
 use anyhow::Result;
 
@@ -36,7 +36,7 @@ pub const SELECTOR: Rule = rule!(
     Check::Configured {
         primary: &HOOK_CONFIGS,
         configs: &[PATH],
-        run: |inputs| check(inputs, &SELECTOR),
+        run: |file, inputs| check(file, inputs, &SELECTOR),
     },
 );
 
@@ -47,22 +47,18 @@ pub const FILENAMES: Rule = rule!(
     Check::Configured {
         primary: &HOOK_CONFIGS,
         configs: &[],
-        run: |inputs| check(inputs, &FILENAMES),
+        run: |file, inputs| check(file, inputs, &FILENAMES),
     },
 );
 
-fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
-    let Some(path) = inputs.hook_config() else {
-        return Ok(vec![]);
-    };
-    let source = &inputs.files[path];
+fn check(file: &Source, inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
+    let source = file.text;
     if !source.contains(REPO) || (rule.code == SELECTOR.code && !inputs.files.contains_key(PATH)) {
         return Ok(vec![]);
     }
     let hooks = inputs.hooks()?;
-    let file = crate::diagnostic::Source::new(path, source);
     let mut findings = Vec::new();
-    for (repo, hook, item) in hooks.entries(inputs.toml_hooks(path)?) {
+    for (repo, hook, item) in hooks.entries(inputs.toml_hooks(file.path)?) {
         if !repo.is_ty()
             || hook.id.value != "ty"
             || hook.entry.is_some()
@@ -106,7 +102,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
             })
             .collect::<Option<Vec<_>>>();
         if let Some(args) = args {
-            let mut found = selectors::check(&file, "uv check", &args, inputs)?;
+            let mut found = selectors::check(file, "uv check", &args, inputs)?;
             if hooks.has_anchors {
                 for finding in &mut found {
                     finding.replacement = None;

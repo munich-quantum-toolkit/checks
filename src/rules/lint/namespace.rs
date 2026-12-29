@@ -16,6 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, PATH, Project, RUFF_CONFIGS, Rule, Violation};
+use crate::diagnostic::Source;
 use crate::rules::{
     Analysis,
     package::{module_name, valid_name},
@@ -33,10 +34,8 @@ pub const RULE: Rule = rule!(
     },
 );
 
-fn run(inputs: &Analysis) -> Result<Vec<Violation>> {
-    let Some(config) = inputs.first_toml(RUFF_CONFIGS)? else {
-        return Ok(vec![]);
-    };
+fn run(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
+    let config = inputs.toml(file.path)?;
     Ok(check(config, inputs.project()?).into_iter().collect())
 }
 

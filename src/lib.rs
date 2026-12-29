@@ -426,7 +426,7 @@ impl Plan {
                     Check::Release(check) => {
                         check(release.get_or_init(|| Release::parse(path, source)))
                     }
-                    Check::Configured { run, .. } => run(&inputs)?,
+                    Check::Configured { run, .. } => run(&file, &inputs)?,
                     Check::Tool { run: check, .. }
                     | Check::Project(check)
                     | Check::MarkdownProject(check) => check(inputs.toml(path)?),
