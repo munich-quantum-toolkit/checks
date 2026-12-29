@@ -186,6 +186,8 @@ minimum versions of development tools in dependency groups.
 [PKG112](rules/PKG112.md) flags deprecated license classifiers and can remove
 them once the project declares a license expression. [PKG113](rules/PKG113.md)
 finds broad coverage patterns that can hide entire functions.
+[PKG114](rules/PKG114.md) checks that uv watches native build inputs for
+editable scikit-build-core installs.
 
 ### PREK · Git hooks
 
