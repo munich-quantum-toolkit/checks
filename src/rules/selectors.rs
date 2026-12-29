@@ -16,22 +16,23 @@
 // limitations under the License.
 
 use super::{
-    Project,
+    Analysis,
     package::{canonical, unique, valid_name},
     unquote,
 };
 use crate::diagnostic::{Source, Violation};
+use anyhow::Result;
+
+const SELECTORS: &[&str] = &[
+    "--group",
+    "--only-group",
+    "--no-group",
+    "--extra",
+    "--no-extra",
+];
 
 pub(super) fn candidate(text: &str) -> bool {
-    [
-        "--group",
-        "--only-group",
-        "--no-group",
-        "--extra",
-        "--no-extra",
-    ]
-    .iter()
-    .any(|flag| text.contains(flag))
+    SELECTORS.iter().any(|flag| text.contains(flag))
 }
 
 fn command(line: &str) -> Option<(&str, Vec<&str>)> {
@@ -76,12 +77,7 @@ fn command(line: &str) -> Option<(&str, Vec<&str>)> {
                 | "--with-editable"
                 | "--with-requirements"
                 | "--env-file"
-                | "--group"
-                | "--only-group"
-                | "--no-group"
-                | "--extra"
-                | "--no-extra"
-        );
+        ) || SELECTORS.contains(&word);
         if word.contains(['$', '`', '\\', ';', '|', '&', '<', '>', '\'', '"']) {
             return None;
         }
@@ -90,13 +86,13 @@ fn command(line: &str) -> Option<(&str, Vec<&str>)> {
     Some((command, args))
 }
 
-pub(super) fn shell(file: &Source, line: &str, project: &Project) -> Vec<Violation> {
+pub(super) fn shell(file: &Source, line: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
     if candidate(line)
         && let Some((command, args)) = command(line)
     {
-        return check(file, command, &args, project);
+        return check(file, command, &args, inputs);
     }
-    vec![]
+    Ok(vec![])
 }
 
 /// Keep source slices so a flag and its value can share one edit without reformatting.
@@ -104,12 +100,8 @@ pub(super) fn check(
     file: &Source,
     command: &str,
     args: &[&str],
-    project: &Project,
-) -> Vec<Violation> {
-    let extras = project.extras().map(|(_, names)| names);
-    if project.get(&["tool", "uv", "workspace"]).is_some() {
-        return vec![];
-    }
+    inputs: &Analysis,
+) -> Result<Vec<Violation>> {
     let pip = command.ends_with("install");
     let mut findings = Vec::new();
     let mut flags = args
@@ -128,8 +120,9 @@ pub(super) fn check(
                 | "--"
         )
     }) {
-        return vec![];
+        return Ok(vec![]);
     }
+
     let mixed = flags.any(|flag| {
         matches!(
             flag,
@@ -145,16 +138,20 @@ pub(super) fn check(
         let (flag, name) = arg
             .split_once('=')
             .unwrap_or((arg, args.get(i + 1).copied().unwrap_or_default()));
-        if !valid_name(name) || (pip && flag != "--group") {
+        if !SELECTORS.contains(&flag) || (pip && flag != "--group") || !valid_name(name) {
             continue;
         }
+        let project = inputs.project()?;
+        if project.get(&["tool", "uv", "workspace"]).is_some() {
+            return Ok(vec![]);
+        }
+        let extras = project.extras().map(|(_, names)| names);
         let key = canonical(name);
-        let (kind, expected, other) = match flag {
-            "--extra" | "--no-extra" => ("extra", extras, Some(&project.groups)),
-            "--group" | "--only-group" | "--no-group" => {
-                ("dependency group", Some(&project.groups), extras)
-            }
-            _ => continue,
+        let group = flag.ends_with("group");
+        let (kind, expected, other) = if group {
+            ("dependency group", Some(&project.groups), extras)
+        } else {
+            ("extra", extras, Some(&project.groups))
         };
         let Some(expected) = expected else { continue };
         let range = |token| file.text.substr_range(token).unwrap();
@@ -163,10 +160,7 @@ pub(super) fn check(
             continue;
         }
         let dev = key == "dev";
-        if flag.ends_with("group")
-            && dev
-            && project.get(&["tool", "uv", "dev-dependencies"]).is_some()
-        {
+        if group && dev && project.get(&["tool", "uv", "dev-dependencies"]).is_some() {
             continue;
         }
         let alternate = other.and_then(|table| unique(table, name));
@@ -203,5 +197,5 @@ pub(super) fn check(
             replacement,
         });
     }
-    findings
+    Ok(findings)
 }

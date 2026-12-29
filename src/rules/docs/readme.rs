@@ -29,7 +29,7 @@ pub const RULE: Rule = rule!(
     Check::ProjectDocs {
         applies: |path| path == "README.md",
         metadata: package::PATH,
-        run: |path, source, inputs| Ok(check(path, source, inputs.project()?)),
+        run: |doc, inputs| Ok(check(doc.file, inputs.project()?)),
     },
 );
 
@@ -57,7 +57,7 @@ pub(super) fn target(repo: &str, url: &str, image: bool) -> Option<String> {
     }
 }
 
-fn check(path: &str, source: &str, project: &Project) -> Vec<Violation> {
+fn check(file: &Source, project: &Project) -> Vec<Violation> {
     let Some(readme) = project.get(&["project", "readme"]) else {
         return vec![];
     };
@@ -73,7 +73,7 @@ fn check(path: &str, source: &str, project: &Project) -> Vec<Violation> {
     }
     static ABSOLUTE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^(?:[A-Za-z][A-Za-z0-9+.\-]*:|//|#|$)").unwrap());
-    let file = Source::new(path, source);
+    let source = file.text;
     let repo = super::urls::github(project);
     let mut findings = Vec::new();
     links(source, |url, image, span| {

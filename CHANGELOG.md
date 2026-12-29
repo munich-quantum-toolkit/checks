@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- `--isolated` no longer parses unrelated `pyproject.toml` metadata for
+  installation examples or dependency selectors in docs, workflows, Nox sessions
+  and ty hooks. ([#184]) ([**@burgholzer**])
 - `CI115` recognizes mixed-case workflow pins accepted by `CI102`. `CI117` keeps
   the original spelling of the artifact path key when adding the missing input.
   ([#183]) ([**@burgholzer**])
@@ -663,6 +666,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#184]: https://github.com/munich-quantum-toolkit/checks/pull/184
 [#183]: https://github.com/munich-quantum-toolkit/checks/pull/183
 [#182]: https://github.com/munich-quantum-toolkit/checks/pull/182
 [#180]: https://github.com/munich-quantum-toolkit/checks/pull/180

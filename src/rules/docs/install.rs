@@ -15,11 +15,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Project, Rule, Source, Violation};
+use super::{Check, Fix, Markdown, Rule, Violation};
 use crate::rules::{
+    Analysis,
     package::{PATH, canonical, valid_name},
     selectors,
 };
+use anyhow::Result;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -36,8 +38,8 @@ pub const MISSING: Rule = rule!(
     Fix::None,
     Check::ProjectDocs {
         applies: |_| true,
-        metadata: "pyproject.toml",
-        run: |path, source, inputs| Ok(missing(path, source, inputs.project()?)),
+        metadata: PATH,
+        run: missing,
     },
 );
 
@@ -48,20 +50,19 @@ pub const SELECTOR: Rule = rule!(
     Check::ProjectDocs {
         applies: |_| true,
         metadata: PATH,
-        run: |path, source, inputs| {
-            if !selectors::candidate(source) {
-                return Ok(vec![]);
+        run: |doc, inputs| {
+            let mut findings = Vec::new();
+            if selectors::candidate(doc.file.text) {
+                for line in doc.commands() {
+                    findings.extend(selectors::shell(doc.file, line, inputs)?);
+                }
             }
-            let project = inputs.project()?;
-            let file = Source::new(path, source);
-            Ok(super::commands(source)
-                .flat_map(|line| selectors::shell(&file, line, project))
-                .collect())
+            Ok(findings)
         },
     },
 );
 
-struct Requirement<'a> {
+pub(super) struct Requirement<'a> {
     raw: &'a str,
     package: &'a str,
     extras: &'a str,
@@ -101,24 +102,28 @@ fn requirement(raw: &str) -> Option<Requirement<'_>> {
     )
 }
 
-fn examples(source: &str) -> Vec<Requirement<'_>> {
-    let mut found = Vec::new();
-    if !source.contains('[') || !(source.contains("install") || source.contains("uv add")) {
-        return found;
+impl<'a> Markdown<'a> {
+    fn requirements(&self) -> &[Requirement<'a>] {
+        self.requirements.get_or_init(|| {
+            let source = self.file.text;
+            let mut found = Vec::new();
+            if source.contains('[') && (source.contains("install") || source.contains("uv add")) {
+                for line in self.commands() {
+                    command(line, &mut found);
+                }
+            }
+            found
+        })
     }
-    for line in super::commands(source) {
-        command(line, &mut found);
-    }
-    found
 }
 
-fn quotes(path: &str, source: &str) -> Vec<Violation> {
-    if matches!(path, "CHANGELOG.md" | "UPGRADING.md") {
+fn quotes(doc: &Markdown) -> Vec<Violation> {
+    let file = doc.file;
+    if matches!(file.path, "CHANGELOG.md" | "UPGRADING.md") {
         return vec![];
     }
-    let file = Source::new(path, source);
-    examples(source)
-        .into_iter()
+    doc.requirements()
+        .iter()
         .filter(|r| !r.quoted)
         .map(|r| Violation {
             primary: file.span_of(r.raw),
@@ -130,17 +135,17 @@ fn quotes(path: &str, source: &str) -> Vec<Violation> {
         .collect()
 }
 
-fn missing(path: &str, source: &str, project: &Project) -> Vec<Violation> {
+fn missing(doc: &Markdown, inputs: &Analysis) -> Result<Vec<Violation>> {
     let mut findings = Vec::new();
-    let requirements = examples(source);
+    let requirements = doc.requirements();
     if requirements.is_empty() {
-        return findings;
+        return Ok(findings);
     }
-    let Some((name, known)) = project.extras() else {
-        return findings;
+    let Some((name, known)) = inputs.project()?.extras() else {
+        return Ok(findings);
     };
     let package = canonical(name);
-    let file = Source::new(path, source);
+    let file = doc.file;
     for req in requirements {
         if canonical(req.package) != package {
             continue;
@@ -158,5 +163,5 @@ fn missing(path: &str, source: &str, project: &Project) -> Vec<Violation> {
             }
         }
     }
-    findings
+    Ok(findings)
 }

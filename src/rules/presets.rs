@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, CMAKE_ROOT, Check, Fix, Rule, docs::commands};
+use super::{Analysis, CMAKE_ROOT, Check, Fix, Markdown, Rule};
 use crate::diagnostic::{Source, Violation};
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -195,17 +195,17 @@ fn command<'a, 'b>(
     Some((stage, entries, name))
 }
 
-fn check(path: &str, source: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
-    if !source.contains("--preset") {
+fn check(doc: &Markdown, inputs: &Analysis) -> Result<Vec<Violation>> {
+    let file = doc.file;
+    if !file.text.contains("--preset") {
         return Ok(vec![]);
     }
-    let file = Source::new(path, source);
     let presets = inputs.presets()?;
     if presets.includes_files() {
         return Ok(vec![]);
     }
     let mut findings = Vec::new();
-    for (stage, entries, name) in commands(source).filter_map(|line| command(line, presets)) {
+    for (stage, entries, name) in doc.commands().filter_map(|line| command(line, presets)) {
         if !entries.has(name) {
             findings.push(Violation {
                 primary: file.span_of(name),

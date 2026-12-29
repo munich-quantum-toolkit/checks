@@ -49,6 +49,7 @@ mod cpp;
 pub use cpp::CppFile;
 mod devcontainer;
 mod docs;
+pub use docs::Markdown;
 mod gtest;
 mod handles;
 mod includes;
@@ -336,13 +337,13 @@ pub enum Check {
     Cmake(fn(&Dependencies) -> Vec<Violation>),
     CmakeProject(fn(&Dependencies, &Project) -> Vec<Violation>),
     Release(fn(&Release) -> Vec<Violation>),
-    Markdown(fn(&str, &str) -> Vec<Violation>),
+    Markdown(fn(&Markdown) -> Vec<Violation>),
     ProjectDocs {
         applies: fn(&str) -> bool,
         metadata: &'static str,
-        run: fn(&str, &str, &Analysis) -> Result<Vec<Violation>>,
+        run: fn(&Markdown, &Analysis) -> Result<Vec<Violation>>,
     },
-    Rst(fn(&str, &str) -> Vec<Violation>),
+    Rst(fn(&Source) -> Vec<Violation>),
     MarkdownProject(fn(&Project) -> Vec<Violation>),
     Tool {
         configs: &'static [&'static str],
@@ -353,7 +354,7 @@ pub enum Check {
     StubPatterns(fn(&NoxFile, &str, &str) -> Vec<Violation>),
     StubLayout(fn(&NoxFile, &Project, &BTreeSet<String>) -> Vec<Violation>),
     NoxProject(fn(&Project, &NoxFile) -> Result<Vec<Violation>>),
-    Nox(fn(&NoxFile, &Project, &mut Vec<String>) -> Vec<Violation>),
+    Nox(fn(&NoxFile, &Analysis, &mut Vec<String>) -> Result<Vec<Violation>>),
     Script(fn(&NoxFile) -> Result<Vec<Violation>>),
 }
 
