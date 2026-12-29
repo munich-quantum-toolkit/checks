@@ -367,24 +367,24 @@ impl<'a> Project<'a> {
         Some((name, self.get(&["dependency-groups", name])?.as_array()?))
     }
 
-    pub(super) fn group_contains(&self, group: &str, package: &str) -> Option<bool> {
-        let mut pending = vec![group];
-        let mut seen = BTreeSet::new();
+    pub(super) fn expanded_groups<'p>(
+        &'p self,
+        groups: impl IntoIterator<Item = &'p str>,
+    ) -> Option<BTreeMap<&'p str, &'p toml_edit::Array>> {
+        let mut pending: Vec<_> = groups.into_iter().collect();
+        let mut expanded = BTreeMap::new();
         while let Some(name) = pending.pop() {
             let (name, dependencies) = self.group(name)?;
-            if !seen.insert(name) {
+            if expanded.insert(name, dependencies).is_some() {
                 continue;
             }
             for item in dependencies {
-                if requires(item, package) {
-                    return Some(true);
-                }
                 if !item.is_str() {
                     pending.push(item.as_inline_table()?.get("include-group")?.as_str()?);
                 }
             }
         }
-        Some(false)
+        Some(expanded)
     }
 
     pub(super) fn add_requirement(
@@ -392,33 +392,30 @@ impl<'a> Project<'a> {
         group: &toml_edit::Array,
         name: &str,
         literal: &str,
-    ) -> Option<String> {
+    ) -> Option<(std::ops::Range<usize>, String)> {
         let source = self.doc.raw();
         let span = group.span()?;
-        let mut array = source[span.clone()].to_owned();
-        if array.contains('#') || group.iter().any(|entry| !entry.is_str()) {
+        if source[span.clone()].contains('#') || group.iter().any(|entry| !entry.is_str()) {
             return None;
         }
+        let start = span.start + 1;
         if group.is_empty() {
-            return Some(format!("[{literal}]"));
+            return Some((start..start, literal.to_owned()));
         }
-        let gap = &source[span.start + 1..group.get(0)?.span()?.start];
+        let gap = &source[start..group.get(0)?.span()?.start];
         let separator = if gap.is_empty() { " " } else { gap };
-        if let Some(next) = group
+        let (at, insertion) = if let Some(next) = group
             .iter()
             .find(|item| canonical(distribution(item.as_str().unwrap())).as_str() > name)
         {
-            array.insert_str(
-                next.span()?.start - span.start,
-                &format!("{literal},{separator}"),
-            );
+            (next.span()?.start, format!("{literal},{separator}"))
         } else {
-            array.insert_str(
-                group.iter().last()?.span()?.end - span.start,
-                &format!(",{separator}{literal}"),
-            );
-        }
-        Some(array)
+            (
+                group.iter().last()?.span()?.end,
+                format!(",{separator}{literal}"),
+            )
+        };
+        Some((at..at, insertion))
     }
 
     pub(super) fn group_table(&self) -> Option<Span> {

@@ -397,8 +397,23 @@ plugins = ["Pytest.Cov>=7.1"]
         "--allow-migration",
         "NOX108",
     ];
+    fs::write(&path, project).unwrap();
+    let issue = check_json(root, &["--select", "NOX108", "--fix"], 1);
+    let issue = &issue["diagnostics"][0];
+    assert_eq!(issue["primary"]["line"], 3);
+    assert_eq!(
+        issue["primary"]["bytes"]["start"],
+        issue["primary"]["bytes"]["end"]
+    );
+    assert_eq!(issue["replacement"], r#", "pytest-cov>=7.1""#);
+    check(root, &args, 0);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        project.replace("\"pytest>=9\"", "\"pytest>=9\", \"pytest-cov>=7.1\"")
+    );
     for manual in [
-        project.to_owned(),
+        project.replace("\"pytest>=9\"", "\"pytest>=9\", # reason\n"),
         project.replace(
             r#"{include-group = "test_base"}"#,
             r#""pytest; sys_platform == 'darwin'""#,
@@ -420,6 +435,54 @@ plugins = ["Pytest.Cov>=7.1"]
         let out = check_json(root, &args, 0);
         assert_eq!(out["diagnostics"], serde_json::json!([]));
     }
+}
+
+#[test]
+fn shared_coverage_fix_prefers_an_unconditional_pytest_group() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let file = root.join("pyproject.toml");
+    let source = "[dependency-groups]\na=[\"pytest; os_name=='posix'\"]\nb=[\"pytest\"]\n";
+    fs::write(&file, source).unwrap();
+    fs::write(
+        root.join("noxfile.py"),
+        "mqt.nox.tests(s, groups=['a','b'])\nmqt.nox.tests(s, groups=['b'])\n",
+    )
+    .unwrap();
+    check(
+        root,
+        &["--select", "NOX108", "--fix", "--allow-migration", "NOX108"],
+        0,
+    );
+    assert_eq!(
+        fs::read_to_string(file).unwrap(),
+        source.replace("[\"pytest\"]", "[\"pytest\", \"pytest-cov>=7.1\"]")
+    );
+}
+
+#[test]
+fn coverage_checks_install_options_that_cannot_provide_the_plugin() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let project = "[project]\nname='demo'\n[project.optional-dependencies]\nparser=['qasm']\n[dependency-groups]\ntest=['pytest']\n";
+    fs::write(root.join("pyproject.toml"), project).unwrap();
+    let file = root.join("noxfile.py");
+    for (args, status) in [
+        ("'--no-editable'", 1),
+        ("'--all-extras'", 1),
+        ("'--group=test-extra'", 0),
+        ("custom", 0),
+    ] {
+        fs::write(&file, format!("mqt.nox.tests(s,install_args=[{args}])")).unwrap();
+        check(root, &["--select", "NOX108"], status);
+    }
+    fs::write(
+        root.join("pyproject.toml"),
+        project.replace("'qasm'", "'pytest-cov'"),
+    )
+    .unwrap();
+    fs::write(&file, "mqt.nox.tests(s,install_args=['--all-extras'])").unwrap();
+    check(root, &["--select", "NOX108"], 0);
 }
 
 #[test]

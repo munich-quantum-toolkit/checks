@@ -67,13 +67,18 @@ pub const OUTPUT: Rule = rule!(
 fn dependency(project: &Project, file: &NoxFile) -> Option<Finding> {
     let call = file.calls(STUBS).next()?;
     let (_, build) = project.group("build")?;
-    if project.group_contains("build", "nanobind")? {
+    if project
+        .expanded_groups(["build"])?
+        .values()
+        .any(|deps| deps.iter().any(|v| requires(v, "nanobind")))
+    {
         return None;
     }
+    let (at, replacement) = add_requirement(project, build).unzip();
     Some(Finding {
         code: DEPENDENCY.code,
         severity: Default::default(),
-        primary: Span::new(PATH, project.doc.raw(), build.span()?),
+        primary: Span::new(PATH, project.doc.raw(), at.unwrap_or(build.span()?)),
         related: Some(Span::new(
             "noxfile.py",
             file.source,
@@ -81,11 +86,11 @@ fn dependency(project: &Project, file: &NoxFile) -> Option<Finding> {
         )),
         message: "The build group for stub generation omits nanobind".into(),
         help: "Include nanobind in the build group and refresh the uv lockfile".into(),
-        replacement: add_requirement(project, build),
+        replacement,
     })
 }
 
-fn add_requirement(project: &Project, build: &Array) -> Option<String> {
+fn add_requirement(project: &Project, build: &Array) -> Option<(std::ops::Range<usize>, String)> {
     let source = project.doc.raw();
     let mut requirements = project
         .doc
