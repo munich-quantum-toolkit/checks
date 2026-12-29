@@ -156,6 +156,7 @@ select = ["ALL"]
 "#,
     )
     .unwrap();
+    fs::write(root.join("renovate.json"), "{}").unwrap();
     fs::write(root.join(".pre-commit-config.yml"), "invalid: [").unwrap();
     check(root, &["--strict", ".pre-commit-config.yml"], 0);
 }

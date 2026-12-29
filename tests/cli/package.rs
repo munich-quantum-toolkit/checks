@@ -152,6 +152,7 @@ test-groups = []
         .replace("\"dev\", \"TEST.BASE\"", "\"dev\", \"Test-Base\"")
         .replace("test-base  ", "Test-Base  ")
         .replace("TEST_base", "Test-Base");
+    fs::write(root.join("renovate.json"), "{}").unwrap();
     let after = check(
         root,
         &["--select", "ALL", "--fix", "--json", "pyproject.toml"],
@@ -323,6 +324,7 @@ test-groups = ["unrelated"]
         "[per-file-ignores]\n'pyproject.toml' = ['PKG']",
     )
     .unwrap();
+    fs::write(dir.path().join("renovate.json"), "{}").unwrap();
     let report = check_json(dir.path(), &["--select", "ALL"], 1);
     let diagnostics = report["diagnostics"].as_array().unwrap();
     assert_eq!(diagnostics.len(), 2);

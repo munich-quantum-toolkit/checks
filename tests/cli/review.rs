@@ -70,14 +70,14 @@ fn checks_named_replacements_on_either_input_and_honors_severity() {
 }
 
 #[test]
-fn ignores_unrelated_waivers_and_handles_embedded_prek() {
+fn ignores_unrelated_typos_waivers_and_handles_embedded_prek() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let project = root.join("pyproject.toml");
     let other = "[tool.repo-review.ignore]\nGH200='no bot'\nPC160='custom-typoscript'\n";
     fs::write(&project, other).unwrap();
     fs::write(root.join("package.json"), "invalid").unwrap();
-    let parsed = check_json(root, &["--select", "REV"], 0);
+    let parsed = check_json(root, &["--select", "REV102"], 0);
     assert_eq!(parsed["diagnostics"], serde_json::json!([]));
     fs::write(
         &project,
@@ -85,4 +85,87 @@ fn ignores_unrelated_waivers_and_handles_embedded_prek() {
     )
     .unwrap();
     check(root, &["--select", "REV102"], 0);
+}
+
+#[test]
+fn renovate_is_required_without_a_repo_review_waiver() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let args = ["--select", "REV101"];
+    for (name, data) in [
+        ("README.md", "# Project"),
+        ("CMakeLists.txt", "project(example)"),
+        ("package.json", "{}"),
+        (
+            "pyproject.toml",
+            "[tool.repo-review.ignore]\nGH200 = 'no bot'",
+        ),
+    ] {
+        fs::write(root.join(name), data).unwrap();
+        let report = check_json(root, &args, 1);
+        assert_eq!(report["diagnostics"][0]["primary"]["path"], name);
+        assert!(report["diagnostics"][0]["replacement"].is_null());
+        fs::write(root.join("renovate.json"), "{}").unwrap();
+        check(root, &args, 0);
+        fs::remove_file(root.join("renovate.json")).unwrap();
+        fs::remove_file(root.join(name)).unwrap();
+    }
+}
+
+#[test]
+fn add_waivers_only_for_configured_tools() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let project = root.join("pyproject.toml");
+    let args = [
+        "--select",
+        "REV101,DOC101",
+        "--fix",
+        "--allow-migration",
+        "REV101,DOC101",
+    ];
+    fs::write(&project, "[tool.repo-review.ignore]\n").unwrap();
+    check(
+        root,
+        &["--select", "REV101", "--fix", "--allow-migration", "REV101"],
+        1,
+    );
+    assert_eq!(
+        fs::read_to_string(&project).unwrap(),
+        "[tool.repo-review.ignore]\n"
+    );
+    fs::write(
+        root.join(".renovaterc.json5"),
+        "{extends: ['config:recommended']}",
+    )
+    .unwrap();
+    for config in [
+        "[tool.repo-review.ignore]",
+        "[tool.repo-review]",
+        "[tool.repo-review]\nignore.X='other'",
+    ] {
+        fs::write(&project, config).unwrap();
+        check(root, &args, 0);
+        let got = fs::read_to_string(&project).unwrap();
+        assert!(got.contains("GH200 = \"We use Renovate instead of Dependabot\""));
+        assert!(got.contains("PC170 = \"Documentation uses MyST Markdown\""));
+        check(root, &args, 0);
+        assert_eq!(fs::read_to_string(&project).unwrap(), got);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn profile_readme_links_need_no_file_access() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("profile")).unwrap();
+    fs::write(root.join("profile/README.md"), "# Profile").unwrap();
+    std::os::unix::fs::symlink("profile/README.md", root.join("README.md")).unwrap();
+    fs::write(root.join(".pre-commit-config.yaml"), "repos: []").unwrap();
+    let output = check_json(root, &["--select", "REV101"], 1);
+    assert_eq!(
+        output["inputs"],
+        serde_json::json!([".pre-commit-config.yaml"])
+    );
 }

@@ -14,6 +14,12 @@ metadata. `DOC101` now checks Markdown projects with repo-review configuration
 for the missing `PC170` waiver. Review other sources before applying
 `--fix --allow-migration DOC101`. ([#128]) ([**@burgholzer**])
 
+`REV101` now checks repositories with a root hook configuration,
+`pyproject.toml`, `README.md`, `CMakeLists.txt` or `package.json`. Enable
+Renovate before using `--fix --allow-migration REV101` to record the repo-review
+waiver. ([#129])
+([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -140,6 +146,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#129]: https://github.com/munich-quantum-toolkit/checks/pull/129
 [#128]: https://github.com/munich-quantum-toolkit/checks/pull/128
 [#122]: https://github.com/munich-quantum-toolkit/checks/pull/122
 [#118]: https://github.com/munich-quantum-toolkit/checks/pull/118

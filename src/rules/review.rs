@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Project, Rule, package::PATH};
+use super::{Analysis, CMAKE_ROOT, Check, Fix, Project, Rule, package::PATH};
 use crate::{
     HOOK_CONFIGS,
     diagnostic::{Finding, Span},
@@ -41,14 +41,28 @@ pub(super) const RENOVATE_CONFIGS: &[&str] = &[
     "package.json",
 ];
 
+// Prefer dependency files. A profile repository may link its root README.
+const PROJECT_FILES: &[&str] = &{
+    let [prek, yaml, yml, pyproject] = HOOK_CONFIGS;
+    [
+        pyproject,
+        CMAKE_ROOT,
+        "package.json",
+        prek,
+        yaml,
+        yml,
+        "README.md",
+    ]
+};
+
 pub const RENOVATE: Rule = rule!(
     "REV101",
     "missing-renovate-config",
-    Fix::None,
+    Fix::Migration,
     Check::Configured {
-        primary: &[PATH],
+        primary: PROJECT_FILES,
         configs: RENOVATE_CONFIGS,
-        run: |inputs| check(inputs.project()?, inputs, &RENOVATE),
+        run: renovate,
     },
 );
 
@@ -59,7 +73,7 @@ pub const TYPOS: Rule = rule!(
     Check::Configured {
         primary: &[PATH],
         configs: &HOOK_CONFIGS,
-        run: |inputs| check(inputs.project()?, inputs, &TYPOS),
+        run: typos,
     },
 );
 
@@ -124,36 +138,50 @@ fn has_renovate(inputs: &Analysis) -> Result<bool> {
     Ok(false)
 }
 
-fn check(project: &Project, inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
-    let (waiver, tool, evidence) = if rule.code == RENOVATE.code {
-        ("GH200", "Renovate", "Renovate configuration")
-    } else {
-        ("PC160", "typos", "`typos` hook")
-    };
-    let Some((range, reason)) = project.waiver(waiver) else {
+fn renovate(inputs: &Analysis) -> Result<Vec<Finding>> {
+    let project = inputs.project()?;
+    if has_renovate(inputs)? {
+        return Ok(project.missing_waiver(
+            &RENOVATE,
+            "GH200",
+            "We use Renovate instead of Dependabot",
+        ));
+    }
+    let (path, source) = PROJECT_FILES
+        .iter()
+        .find_map(|&p| inputs.files.get_key_value(p))
+        .unwrap();
+    let range = project.waiver("GH200").map_or(0..0, |(range, _)| range);
+    Ok(vec![Finding {
+        code: RENOVATE.code,
+        severity: Default::default(),
+        message: "Missing local Renovate configuration".into(),
+        primary: Span::new(path, source, range),
+        related: None,
+        help: "Add `.github/renovate.json5` and enable Renovate for this repository".into(),
+        replacement: None,
+    }])
+}
+
+fn typos(inputs: &Analysis) -> Result<Vec<Finding>> {
+    let project = inputs.project()?;
+    let Some((range, reason)) = project.waiver("PC160") else {
         return Ok(vec![]);
     };
     if !reason.as_str().is_some_and(|s| {
         s.split(|c: char| !c.is_ascii_alphanumeric())
-            .any(|word| word.eq_ignore_ascii_case(tool))
-    }) {
-        return Ok(vec![]);
-    }
-    let present = if rule.code == RENOVATE.code {
-        has_renovate(inputs)?
-    } else {
-        inputs.select_hook(tool, None)?.first.is_some()
-    };
-    if present {
+            .any(|word| word.eq_ignore_ascii_case("typos"))
+    }) || inputs.select_hook("typos", None)?.first.is_some()
+    {
         return Ok(vec![]);
     }
     Ok(vec![Finding {
-        code: rule.code,
+        code: TYPOS.code,
         severity: Default::default(),
-        message: format!("{waiver} mentions {tool} but no local {evidence} was found"),
+        message: "PC160 mentions typos but no local `typos` hook was found".into(),
         primary: Span::new(PATH, project.doc.raw(), range),
         related: None,
-        help: format!("Check the {evidence} or update the repo-review waiver"),
+        help: "Check the `typos` hook or update the repo-review waiver".into(),
         replacement: None,
     }])
 }

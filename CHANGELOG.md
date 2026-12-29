@@ -21,6 +21,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- [REV101] requires local Renovate configuration even without a waiver. Once
+  configured, it can add a missing `GH200` waiver for repo-review. ([#129])
+  ([**@burgholzer**])
 - [DOC101] checks for the `PC170` waiver after the last reStructuredText page is
   gone and can add it on request. ([#128]) ([**@burgholzer**])
 - Extend [CPP106] to Qt-style `/*!` documentation. Preserve the separation
@@ -501,6 +504,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#129]: https://github.com/munich-quantum-toolkit/checks/pull/129
 [#128]: https://github.com/munich-quantum-toolkit/checks/pull/128
 [#127]: https://github.com/munich-quantum-toolkit/checks/pull/127
 [#126]: https://github.com/munich-quantum-toolkit/checks/pull/126
