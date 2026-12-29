@@ -86,7 +86,7 @@ impl Settings {
         }
         for key in config.severity.keys() {
             ensure!(
-                RULES.iter().any(|r| r.code == key),
+                Rule::by_code(key).is_some(),
                 "Unknown severity rule {key:?}"
             );
         }

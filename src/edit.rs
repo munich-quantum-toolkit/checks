@@ -39,6 +39,17 @@ fn encloses(outer: &Finding, inner: &Finding) -> bool {
         && b.bytes.end < a.bytes.end
 }
 
+// Reports are sorted by path, then start byte.
+fn overlaps<'a>(
+    outer: &'a Finding,
+    following: impl Iterator<Item = &'a Finding>,
+) -> impl Iterator<Item = &'a Finding> {
+    following.take_while(move |inner| {
+        inner.primary.path == outer.primary.path
+            && inner.primary.bytes.start < outer.primary.bytes.end
+    })
+}
+
 fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
     let mut next = String::with_capacity(source.len());
     let mut offset = 0;
@@ -62,10 +73,7 @@ fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
             location(edit)
         );
         if deferred.contains(edit.code)
-            && edits[i + 1..]
-                .iter()
-                .take_while(|e| e.primary.bytes.start < range.end)
-                .all(|inner| encloses(edit, inner))
+            && overlaps(edit, edits[i + 1..].iter().copied()).all(|inner| encloses(edit, inner))
         {
             continue;
         }
@@ -98,17 +106,15 @@ fn check_preserved(
         "Recheck failed: edits changed the skipped inputs"
     );
     let unaffected = |f: &&Finding| !eligible(f);
-    let mut before = report.diagnostics.iter().filter(unaffected);
+    let mut before = report.diagnostics.iter();
     let mut remaining = next.diagnostics.iter().filter(unaffected);
     loop {
-        match (before.next(), remaining.next()) {
+        match (before.find(unaffected), remaining.next()) {
             (None, None) => return Ok(()),
             (Some(a), Some(b))
                 if identity(a) == identity(b)
                     && (a.replacement == b.replacement
-                        || report
-                            .diagnostics
-                            .iter()
+                        || overlaps(a, before.clone())
                             .any(|inner| encloses(a, inner) && eligible(inner))) => {}
             (Some(a), Some(b)) => bail!(
                 "Recheck failed: expected {}, found {}",

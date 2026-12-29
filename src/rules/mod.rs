@@ -242,7 +242,7 @@ impl crate::diagnostic::Finding {
         if self.replacement.is_none() {
             return Fix::None;
         }
-        RULES.iter().find(|r| r.code == self.code).unwrap().fix
+        Rule::by_code(self.code).unwrap().fix
     }
 }
 
@@ -363,6 +363,13 @@ pub enum Check {
 }
 
 impl Rule {
+    pub(crate) fn by_code(code: &str) -> Option<&'static Self> {
+        RULES
+            .binary_search_by_key(&code, |r| r.code)
+            .ok()
+            .map(|index| &RULES[index])
+    }
+
     pub fn matches(&self, selector: &str) -> bool {
         selector.eq_ignore_ascii_case("ALL")
             || self.code == selector
