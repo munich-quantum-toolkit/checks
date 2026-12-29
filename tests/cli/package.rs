@@ -778,3 +778,50 @@ fn native_build_directories_separate_tags_and_configurations() {
     let report = check_json(root, &args, 1);
     assert!(report["changed"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn resolve_wheel_build_groups_in_the_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = r#"[dependency-groups]
+build-base = []
+[tool.cibuildwheel]
+before-build = "uv pip install --group Build_Base" # compile
+before-test = "uv pip install --group build-base"
+[tool.cibuildwheel.windows]
+before-build = ["cd native", "uv pip install --group build-base"]
+[tool.cibuildwheel.macos]
+before-build = "uv pip install --project native --group local"
+[[tool.cibuildwheel.overrides]]
+select="cp*"
+before-build = ['uv pip install --only-binary=:all: --group="build-base"']
+"#;
+    fs::write(&path, source).unwrap();
+    let args = [
+        "--select",
+        "PKG102,PKG118",
+        "--fix",
+        "--allow-migration",
+        "PKG118",
+    ];
+    let result = check_json(dir.path(), &args[..3], 1);
+    let issues = result["diagnostics"].as_array().unwrap();
+    assert_eq!(issues.len(), 2);
+    assert_eq!(issues[0]["related"]["line"], 1);
+    let spelled = source.replace("Build_Base", "build-base");
+    assert_eq!(fs::read_to_string(&path).unwrap(), spelled);
+    let expected = spelled
+        .replace(
+            r#""uv pip install --group build-base" # compile"#,
+            r#"'uv pip install --project "{package}" --group build-base' # compile"#,
+        )
+        .replace(
+            "install --only-binary",
+            r#"install --project "{package}" --only-binary"#,
+        );
+    for original in [&spelled, source] {
+        fs::write(&path, original).unwrap();
+        check(dir.path(), &args, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    }
+}
