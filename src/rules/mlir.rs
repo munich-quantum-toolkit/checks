@@ -77,7 +77,7 @@ pub const VERIFY: Rule = rule!(
     "redundant-parse-verification",
     Fix::Migration,
     Check::Cpp {
-        applies: |_, source| {
+        input_end: |_, source| {
             static PAIR: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(concat!(
                     // A direct context argument or a literal ParserConfig around it.
@@ -88,8 +88,9 @@ pub const VERIFY: Rule = rule!(
                 ))
                 .unwrap()
             });
-            (source.contains("parseSourceString") || source.contains("parseSourceFile"))
-                && PAIR.is_match(source)
+            ((source.contains("parseSourceString") || source.contains("parseSourceFile"))
+                && PAIR.is_match(source))
+            .then_some(source.len())
         },
         run: |file| {
             nodes(&file.tree)

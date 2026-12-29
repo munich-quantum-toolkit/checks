@@ -104,7 +104,7 @@ fn filters_generated_dependencies_and_ignored_paths() {
     fs::write(root.join("legacy.cu"), [0xff]).unwrap();
     fs::write(
         root.join("schema.inc"),
-        "// Generated. Do not edit.\n// NOLINT\n",
+        "// NOLINT\n// Generated. Do not edit.\n",
     )
     .unwrap();
     fs::write(root.join("other.rs"), "// NOLINT\n").unwrap();
@@ -189,10 +189,15 @@ auto literal = R"(
 fn include_prefix_preserves_comment_and_continuation_boundaries() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("example.cpp");
-    fs::write(&path, "/** File. */\n#include \"../a.h\"\nint i;\n").unwrap();
+    fs::write(
+        &path,
+        "/** File. */\n#include \"../a.h\"\n// NOLINT\nint i;\n",
+    )
+    .unwrap();
     let report = check_json(dir.path(), &["--select", "CPP"], 1);
     assert_eq!(report["diagnostics"][0]["code"], "CPP106");
     assert_eq!(report["diagnostics"][1]["code"], "CPP104");
+    assert_eq!(report["diagnostics"][2]["code"], "CPP101");
 
     fs::write(&path, "#include \\\n  \"../a.h\"\nint i;\n").unwrap();
     check(dir.path(), &["--select", "CPP104"], 1);

@@ -24,7 +24,8 @@ pub const PARENT: Rule = rule!(
     "parent-relative-include",
     Fix::None,
     Check::Cpp {
-        applies: |_, source| source.contains("../") || source.contains("..\\"),
+        input_end: |_, source| (source.contains("../") || source.contains("..\\"))
+            .then(|| preamble_end(source).unwrap_or(source.len())),
         run: |file| check(file, &PARENT),
     },
 );
@@ -34,8 +35,9 @@ pub const TEST: Rule = rule!(
     "test-framework-include",
     Fix::None,
     Check::Cpp {
-        applies: |path, source| {
-            (source.contains("gtest/") || source.contains("gmock/")) && production(path)
+        input_end: |path, source| {
+            ((source.contains("gtest/") || source.contains("gmock/")) && production(path))
+                .then(|| preamble_end(source).unwrap_or(source.len()))
         },
         run: |file| check(file, &TEST),
     },
@@ -46,8 +48,9 @@ pub const QISKIT: Rule = rule!(
     "quoted-qiskit-c-header",
     Fix::Migration,
     Check::Cpp {
-        applies: |_, source| {
-            source.contains("\"qiskit.h\"") || source.contains("\"qiskit/funcs_py.h\"")
+        input_end: |_, source| {
+            (source.contains("\"qiskit.h\"") || source.contains("\"qiskit/funcs_py.h\""))
+                .then_some(source.len())
         },
         run: |file| check(file, &QISKIT),
     },
@@ -58,9 +61,11 @@ pub const ORDER: Rule = rule!(
     "qiskit-function-table-order",
     Fix::Migration,
     Check::Cpp {
-        applies: |_, s| {
-            s.split_once("<qiskit/funcs")
-                .is_some_and(|(_, tail)| tail.contains("<qiskit.h>"))
+        input_end: |_, s| {
+            (s.contains("<qiskit")
+                && s.split_once("<qiskit/funcs")
+                    .is_some_and(|(_, tail)| tail.contains("<qiskit.h>")))
+            .then_some(s.len())
         },
         run: order,
     },
@@ -92,7 +97,7 @@ pub(super) fn test_path(path: &str) -> bool {
 }
 
 /// Include diagnostics can stop at the last directive in a simple file header.
-pub(super) fn preamble_end(source: &str) -> Option<usize> {
+fn preamble_end(source: &str) -> Option<usize> {
     let last = source.rfind('#')?;
     let end = last + source[last..].find('\n')? + 1;
     let head = source[..end].trim_ascii_start();

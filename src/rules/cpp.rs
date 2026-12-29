@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule, includes};
+use super::{Check, Fix, Rule};
 use crate::diagnostic::{Source, Violation};
 use anyhow::{Context, Result};
 use regex::Regex;
@@ -23,7 +23,17 @@ use std::{cell::OnceCell, ops::Range, path::Path, sync::LazyLock};
 
 const fn suppression(run: fn(&CppFile) -> Vec<Violation>) -> Check {
     Check::Cpp {
-        applies: |_, source| candidates(source).next().is_some(),
+        input_end: |_, source| {
+            if !source.contains("NOLINT") {
+                return None;
+            }
+            let start = candidates(source).last()?;
+            // A later terminator may put the apparent directive inside a block comment.
+            let cut = source[start..]
+                .split_once('\n')
+                .filter(|(line, rest)| !splice(line) && !rest.contains("*/"));
+            Some(cut.map_or(source.len(), |(_, rest)| source.len() - rest.len()))
+        },
         run,
     }
 }
@@ -105,7 +115,8 @@ pub const COMMAND: Rule = rule!(
     "doxygen-command-spelling",
     Fix::Safe,
     Check::Cpp {
-        applies: |_, source| source.contains("///") && COMMANDS.is_match(source),
+        input_end: |_, source| (source.contains("///") && COMMANDS.is_match(source))
+            .then_some(source.len()),
         run: commands,
     },
 );
@@ -215,7 +226,7 @@ pub const BRIEF: Rule = rule!(
     "redundant-doxygen-brief",
     Fix::Safe,
     Check::Cpp {
-        applies: |_, source| source.contains("/// @brief "),
+        input_end: |_, source| source.contains("/// @brief ").then_some(source.len()),
         run: implicit_briefs,
     },
 );
@@ -254,7 +265,14 @@ pub const BLOCK: Rule = rule!(
     "block-doc-comment",
     Fix::Migration,
     Check::Cpp {
-        applies: |_, source| blocks(source).next().is_some(),
+        input_end: |_, source| {
+            if !source.contains("/**") && !source.contains("/*!") {
+                return None;
+            }
+            let start = blocks(source).last()?;
+            let cut = source[start + 2..].split_once("*/");
+            Some(cut.map_or(source.len(), |(_, rest)| source.len() - rest.len()))
+        },
         run: |file| blocks(file.source.text)
             .filter_map(|start| doc_block(file, start))
             .collect(),
@@ -415,39 +433,6 @@ fn banner_end(source: &str) -> usize {
     }
 }
 
-/// Comment and include checks need lexical context up to the last candidate.
-fn parse_input(source: &str, rules: impl Iterator<Item = &'static Rule>) -> &str {
-    let mut end = 0;
-    let mut nolint = false;
-    for rule in rules {
-        if rule.code == BLOCK.code {
-            if let Some(start) = blocks(source).last() {
-                let Some((_, rest)) = source[start + 2..].split_once("*/") else {
-                    return source;
-                };
-                end = end.max(source.len() - rest.len());
-            }
-        } else if [BLANKET.code, SPACING.code, DOC_COMMENT.code].contains(&rule.code) {
-            nolint = true;
-        } else if [includes::PARENT.code, includes::TEST.code].contains(&rule.code) {
-            end = end.max(includes::preamble_end(source).unwrap_or(source.len()));
-        } else {
-            return source;
-        }
-    }
-    if nolint && let Some(start) = candidates(source).last() {
-        let Some((line, rest)) = source[start..].split_once('\n') else {
-            return source;
-        };
-        // A later terminator may put the apparent directive inside a block comment.
-        if splice(line) || rest.contains("*/") {
-            return source;
-        }
-        end = end.max(source.len() - rest.len());
-    }
-    &source[..end]
-}
-
 pub struct CppFile<'a> {
     pub(super) source: Source<'a>,
     pub(super) tree: tree_sitter::Tree,
@@ -485,11 +470,7 @@ impl<'a> CppFile<'a> {
             .any(|s| SKIP.contains(&s))
     }
 
-    pub(crate) fn parse(
-        path: &'a str,
-        source: &'a str,
-        rules: impl Iterator<Item = &'static Rule>,
-    ) -> Result<Option<Self>> {
+    pub(crate) fn parse(path: &'a str, source: &'a str, input_end: usize) -> Result<Option<Self>> {
         let banner = source[..banner_end(source)].to_ascii_lowercase();
         if banner.contains("@generated")
             || banner.contains("do not edit")
@@ -499,7 +480,7 @@ impl<'a> CppFile<'a> {
         }
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_cpp::LANGUAGE.into())?;
-        let input = parse_input(source, rules);
+        let input = &source[..input_end];
         let mut tree = parser.parse(input, None).context("Failed to parse C++")?;
         let mut comments = Suppressions::default();
         let root = tree.root_node();

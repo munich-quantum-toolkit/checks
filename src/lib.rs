@@ -493,16 +493,17 @@ impl Plan {
             let mut active = Vec::new();
             while let Some(&(path, source, rules)) = jobs.get(next.fetch_add(1, Ordering::Relaxed))
             {
+                let mut end = 0;
                 for &rule in rules {
-                    if let Check::Cpp { applies, run } = rule.check
-                        && applies(path, source)
+                    if let Check::Cpp { input_end, run } = rule.check
+                        && let Some(limit) = input_end(path, source)
                     {
+                        end = end.max(limit);
                         active.push((rule, run));
                     }
                 }
                 if !active.is_empty()
-                    && let Some(file) =
-                        CppFile::parse(path, source, active.iter().map(|(rule, _)| *rule))?
+                    && let Some(file) = CppFile::parse(path, source, end)?
                 {
                     for &(rule, run) in &active {
                         self.record(&mut out, path, rule, run(&file))?;

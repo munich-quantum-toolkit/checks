@@ -43,14 +43,15 @@ pub const CONST: Rule = rule!(
     "const-mlir-handle",
     Fix::Migration,
     Check::Cpp {
-        applies: |_, source| {
+        input_end: |_, source| {
             static CANDIDATE: LazyLock<Regex> = LazyLock::new(|| {
                 let handles = HANDLES.join("|");
                 Regex::new(&format!(
                     r"(?-u)\bconst\b\s*(?:::)?\s*(?:mlir\s*::\s*)?(?:(?:{handles})\b|/)|\b(?:{handles})\s+const\b|\bTypedValue\b|\*/\s*const\b"
                 )).unwrap()
             });
-            source.contains("mlir") && source.contains("const") && CANDIDATE.is_match(source)
+            (source.contains("mlir") && source.contains("const") && CANDIDATE.is_match(source))
+                .then_some(source.len())
         },
         run: |file| {
             let mut scopes = Scopes::default();
@@ -69,14 +70,15 @@ pub const MODULE: Rule = rule!(
     "module-handle-name",
     Fix::Migration,
     Check::Cpp {
-        applies: |_, source| {
+        input_end: |_, source| {
             static NAME: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(r"(?-u)\bModuleOp\b(?:\s|const\b|[&*])*(?:mod(?:ule)?\b|/)").unwrap()
             });
-            source.contains("mlir")
+            (source.contains("mlir")
                 && source.contains("ModuleOp")
                 && source.contains("mod")
-                && NAME.is_match(source)
+                && NAME.is_match(source))
+            .then_some(source.len())
         },
         run: |file| {
             // Macro expansion and Doxygen references can depend on the old spelling.
@@ -105,7 +107,9 @@ pub const PRESENT: Rule = rule!(
     "llvm-present-cast",
     Fix::Migration,
     Check::Cpp {
-        applies: |_, source| source.contains("cast_or_null") || source.contains("isa_and_nonnull"),
+        input_end: |_, source| (source.contains("cast_or_null")
+            || source.contains("isa_and_nonnull"))
+        .then_some(source.len()),
         run: |file| {
             let mut scopes = Scopes::default();
             file.nodes_at("cast_or_null")
