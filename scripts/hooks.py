@@ -33,7 +33,12 @@ def main(directory: Path) -> None:
     (wheel,) = directory.glob("*.whl")
     version = wheel.name.split("-")[1]
     if ".dev" in version:
-        hook = re.sub(r"mqt-checks@\S+", f"mqt-checks@{version}", hook)
+        changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+        release = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.MULTILINE)
+        assert release, "Missing release in CHANGELOG.md"
+        command = f"uvx mqt-checks@{release[1]} check"
+        assert command in hook, command
+        hook = hook.replace(command, f"uvx mqt-checks@{version} check")
     for runner in ("prek", "pre-commit"):
         check_runner(runner, hook, directory)
 

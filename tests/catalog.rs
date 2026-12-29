@@ -220,6 +220,45 @@ fn each_rule_is_linked_and_has_one_attributed_changelog_entry() {
     }
 }
 
+fn release_labels(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix("## ["))
+        .map(|heading| heading.split_once(']').unwrap().0)
+}
+
+#[test]
+fn public_commands_pin_the_latest_release() {
+    let release = release_labels(include_str!("../CHANGELOG.md"))
+        .find(|label| label.starts_with(char::is_numeric))
+        .unwrap();
+    let version = env!("MQT_CHECKS_VERSION");
+    assert!(
+        version.contains(".dev") || version == release,
+        "{version} vs {release}"
+    );
+
+    let readme = include_str!("../README.md");
+    let usage = include_str!("../docs/usage.md")
+        .split("- repo: ")
+        .find(|repo| repo.starts_with("https://github.com/munich-quantum-toolkit/checks"))
+        .unwrap();
+    let hook = include_str!("../.pre-commit-hooks.yaml");
+    for (text, prefix, marker) in [
+        (hook, "entry: uvx mqt-checks", "@"),
+        (readme, "uvx mqt-checks", "@"),
+        (readme, "uv tool install mqt-checks", "=="),
+        (usage, "rev: ", "v"),
+    ] {
+        let pins: BTreeSet<_> = text
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix(prefix))
+            .map(|rest| rest.split(' ').next().unwrap())
+            .collect();
+        let expected = format!("{marker}{release}");
+        assert_eq!(pins, BTreeSet::from([expected.as_str()]), "{prefix}");
+    }
+}
+
 // rumdl's MD052 ignores dotted shortcut labels such as [0.0.1].
 #[test]
 fn release_headings_link_to_a_definition() {
@@ -228,8 +267,7 @@ fn release_headings_link_to_a_definition() {
         include_str!("../UPGRADING.md"),
     ] {
         let parser = pulldown_cmark::Parser::new(text);
-        for heading in text.lines().filter_map(|s| s.strip_prefix("## [")) {
-            let (label, _) = heading.split_once(']').unwrap();
+        for label in release_labels(text) {
             assert!(
                 parser.reference_definitions().get(label).is_some(),
                 "Missing release link for [{label}]"
