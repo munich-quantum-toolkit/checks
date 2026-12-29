@@ -57,41 +57,38 @@ def guide(markdown: str, rules: dict[str, Any]) -> str:
     return html
 
 
-def example(root: Path, sources: dict[Path, bytes], finding: dict[str, Any]) -> dict[str, Any]:
-    """Expand byte ranges to complete lines for both sides of an edit.
+def snippet(root: Path, sources: dict[Path, bytes], span: dict[str, Any]) -> dict[str, Any]:
+    """Split the affected lines at the diagnostic byte offsets.
 
     Returns:
-        One occurrence with its original and proposed text.
+        The location, selected text and surrounding line fragments.
 
     Raises:
         ValueError: A finding leaves the checkout or its byte offsets are invalid.
     """
-    primary = finding["primary"]
-    path = (root / primary["path"]).resolve(strict=True)
+    path = (root / span["path"]).resolve(strict=True)
     if not path.is_relative_to(root):
         msg = f"Finding outside snapshot: {path}"
         raise ValueError(msg)
     if path not in sources:
         sources[path] = path.read_bytes()
     source = sources[path]
-    start, end = primary["bytes"]["start"], primary["bytes"]["end"]
+    start, end = span["bytes"]["start"], span["bytes"]["end"]
     if not 0 <= start <= end <= len(source):
         msg = f"Invalid finding range in {path}"
         raise ValueError(msg)
     left = source.rfind(b"\n", 0, start) + 1
     right = source.find(b"\n", max(start, end - 1))
     right = len(source) if right < 0 else right + 1
-    replacement = finding["replacement"]
-    after = None if replacement is None else source[left:start].decode() + replacement + source[end:right].decode()
+    prefix = source[left:start].decode()
+    assert len(prefix) + 1 == span["column"], path
     return {
-        "path": primary["path"],
-        "line": primary["line"],
-        "column": primary["column"],
-        "message": finding["message"],
-        "help": finding["help"],
-        "related": finding["related"],
-        "before": source[left:right].decode(),
-        "after": after,
+        "path": span["path"],
+        "line": span["line"],
+        "column": span["column"],
+        "prefix": prefix,
+        "text": source[start:end].decode(),
+        "suffix": source[end:right].decode(),
     }
 
 
@@ -120,7 +117,15 @@ def render(corpus: Path, out: Path, data: dict[str, Any]) -> None:
         for finding in findings:
             rule = rules[finding["code"]]
             assert finding["replacement"] is None or rule["fix"] != "none"
-            rule["examples"].append({"project": name, **example(root, sources, finding)})
+            related = finding["related"]
+            rule["examples"].append({
+                "project": name,
+                "message": finding["message"],
+                "help": finding["help"],
+                "primary": snippet(root, sources, finding["primary"]),
+                "related": snippet(root, sources, related) if related is not None else None,
+                "replacement": finding["replacement"],
+            })
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     page = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
     for brand in ("mqt", "mqsc"):

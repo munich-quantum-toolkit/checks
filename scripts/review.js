@@ -53,7 +53,7 @@ if (!baseline) {
 for (const r of rows) {
   r.family = r.code.slice(0, -3);
   r.projects = Map.groupBy(r.examples, (e) => e.project);
-  r.edits = r.examples.filter((e) => e.after !== null).length;
+  r.edits = r.examples.filter((e) => e.replacement !== null).length;
   r.hits = r.examples.length;
   r.recent = baseline
     ? !Object.hasOwn(previous, r.code)
@@ -211,8 +211,13 @@ function findings(r) {
   const link = (pos) =>
     `<a href="https://github.com/${esc(repo.slug)}/blob/${esc(repo.revision)}/${pos.path.split("/").map(encodeURIComponent).join("/")}#L${pos.line}" target="_blank" rel="noreferrer">${esc(pos.path)}:${pos.line}:${pos.column}</a>`;
   const inline = (s) => esc(s).replace(/`([^`\n]+)`/g, "<code>$1</code>");
-  const text = (source) =>
-    source === "" ? "<em>Empty</em>" : `<code>${esc(source)}</code>`;
+  const block = (style, pos, value = pos.text) => {
+    const body =
+      pos.prefix || value || pos.suffix
+        ? `<code>${esc(pos.prefix)}<mark>${esc(value)}</mark>${esc(pos.suffix)}</code>`
+        : "<em>Empty</em>";
+    return `<pre class="${style}">${body}</pre>`;
+  };
   return `<select id="project" aria-label="Project"><option value="">All projects</option>
  ${[...r.projects.keys()]
    .sort()
@@ -225,9 +230,10 @@ function findings(r) {
  ${fmt(hit + 1)} / ${fmt(results.length)}
  <button id="more" ${hit === results.length - 1 ? "disabled" : ""}>Next →</button></div>
  <h2>${inline(e.message)}</h2><p>${inline(e.help)}</p>
- <p class="fine">${esc(e.project)} · ${link(e)}${e.related ? " · Related " + link(e.related) : ""}</p>
- Current<pre class="before">${text(e.before)}</pre>
- ${e.after === null ? "No automatic edit here." : `Proposed<pre class="after">${text(e.after)}</pre>`}`;
+ <p class="fine">${esc(e.project)} · ${link(e.primary)}</p>
+ Current${block("before", e.primary)}
+ ${e.replacement === null ? "No automatic edit here." : `Proposed${block("after", e.primary, e.replacement)}`}
+ ${e.related ? `<p class="fine">Related · ${link(e.related)}</p>${block("related", e.related)}` : ""}`;
 }
 function corpus(r) {
   const count = (name) => r.projects.get(name)?.length ?? 0;
