@@ -78,6 +78,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Check independent C++ files in parallel and look up MLIR handles directly in
+  the syntax tree. Single-file checks stay on the calling thread. ([#154])
+  ([**@burgholzer**])
 - Recognize the standard project URL aliases in DOC107 and withhold automatic
   README edits for conflicting repository links. ([#152]) ([**@burgholzer**])
 - [PKG102] fixes the spelling of extras as well as groups. [NOX107] and
@@ -591,6 +594,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#154]: https://github.com/munich-quantum-toolkit/checks/pull/154
 [#153]: https://github.com/munich-quantum-toolkit/checks/pull/153
 [#152]: https://github.com/munich-quantum-toolkit/checks/pull/152
 [#151]: https://github.com/munich-quantum-toolkit/checks/pull/151
