@@ -320,6 +320,18 @@ fn check_literal_session_arguments_before_wrapping_them() {
     )
     .unwrap();
     let source = "mqt.nox.tests(s, groups='test_base', install_args='--frozen')\n";
+    fs::write(&script, source.repeat(2)).unwrap();
+    let pending = check_json(root, &["--select", "NOX103,NOX106", "--fix"], 1);
+    let diagnostics = pending["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 4);
+    for [groups, args] in diagnostics.as_chunks::<2>().0 {
+        assert_eq!(groups["replacement"], "['Test-Base']");
+        assert_eq!(args["replacement"], "['--frozen']");
+    }
+    assert_eq!(
+        fs::read_to_string(&script).unwrap(),
+        source.replace("test_base", "Test-Base").repeat(2)
+    );
     fs::write(&script, source).unwrap();
     let fix = [
         "--select",
