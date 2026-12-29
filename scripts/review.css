@@ -309,10 +309,25 @@ pre code {
   padding: 0;
 }
 .before {
-  border-left: 3px solid var(--red);
+  --accent: var(--red);
 }
 .after {
-  border-left: 3px solid var(--green);
+  --accent: var(--green);
+}
+.related {
+  --accent: var(--blue);
+}
+.before,
+.after,
+.related {
+  border-left: 3px solid var(--accent);
+}
+mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+mark:empty {
+  border-left: 2px solid var(--accent);
 }
 table {
   display: block;

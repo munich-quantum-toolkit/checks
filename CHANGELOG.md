@@ -102,6 +102,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Added
 
+- Highlight the exact source range and proposed edit in the offline rule review.
+  Show related declarations alongside the finding. ([#193]) ([**@burgholzer**])
 - Filter the offline rule review by repeated findings, affected projects or a
   single repository. Open a rule's findings from the project comparison.
   ([#166]) ([**@burgholzer**])
@@ -677,6 +679,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#193]: https://github.com/munich-quantum-toolkit/checks/pull/193
 [#192]: https://github.com/munich-quantum-toolkit/checks/pull/192
 [#190]: https://github.com/munich-quantum-toolkit/checks/pull/190
 [#188]: https://github.com/munich-quantum-toolkit/checks/pull/188
