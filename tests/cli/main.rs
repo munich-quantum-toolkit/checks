@@ -97,7 +97,7 @@ fn migration_approval_requires_a_write() {
     for option in ["--diff", "--show-plan"] {
         check(
             dir.path(),
-            &["--select", "DOC102", option, "--allow-migration", "DOC102"],
+            &["--select", "CPP106", option, "--allow-migration", "CPP106"],
             2,
         );
     }
@@ -138,7 +138,7 @@ fn a_read_only_destination_prevents_the_entire_batch() {
     fs::set_permissions(&last, readonly).unwrap();
     let patch = check(root, &["--select", "DOC102", "--diff"], 1);
     assert!(patch.contains("a.md") && patch.contains("b.md"));
-    let fix = ["--select", "DOC102", "--fix", "--allow-migration", "DOC102"];
+    let fix = ["--select", "DOC102", "--fix"];
     check(root, &fix, 2);
     fs::set_permissions(&last, original).unwrap();
     assert_eq!(fs::read_to_string(&first).unwrap(), source);
@@ -161,18 +161,7 @@ fn refuses_symlink_writes() {
     let path = dir.path().join("target");
     fs::write(&path, source).unwrap();
     std::os::unix::fs::symlink(&path, dir.path().join("link.md")).unwrap();
-    check(
-        dir.path(),
-        &[
-            "--select",
-            "DOC102",
-            "--fix",
-            "--allow-migration",
-            "DOC102",
-            "link.md",
-        ],
-        2,
-    );
+    check(dir.path(), &["--select", "DOC102", "--fix", "link.md"], 2);
     assert_eq!(fs::read_to_string(path).unwrap(), source);
 }
 
@@ -235,18 +224,7 @@ fn strict_skips_prevent_writes() {
         "mqt.nox.tests(session, groups=names)",
     )
     .unwrap();
-    check(
-        root,
-        &[
-            "--strict",
-            "--select",
-            "DOC,NOX",
-            "--fix",
-            "--allow-migration",
-            "DOC102",
-        ],
-        2,
-    );
+    check(root, &["--strict", "--select", "DOC,NOX", "--fix"], 2);
     assert_eq!(fs::read_to_string(root.join("note.md")).unwrap(), note);
 }
 
@@ -358,7 +336,7 @@ FetchContent_Declare(dep GIT_TAG ${DEP_REV})
     assert!(text.contains("op.cpp:5:5"));
     assert!(text.contains("ASSERT_TRUE(succeeded(verify(*ir)));"));
     assert!(!text.contains("checkBody"));
-    assert!(text.contains("Replace with https://arxiv.org/abs/2311.03454"));
+    assert!(text.contains("Apply automatically with --fix"));
     assert!(text.contains("Remove the highlighted text with --fix --allow-migration MLIR102"));
     assert!(text.contains("Preview with --diff and apply with --fix --allow-migration CPP106"));
     assert_eq!(text.matches("Keep this text.").count(), 1);
@@ -431,14 +409,10 @@ CPP106="warning""#,
         [
             "CPP106 0 2 0 1 block-doc-comment",
             "CPP102 1 0 1 0 spaced-nolint",
-            "DOC102 1 0 0 1 arxiv-abstract",
+            "DOC102 1 0 1 0 arxiv-abstract",
         ]
     );
-    let after = check(
-        root,
-        &["--statistics", "--fix", "--allow-migration", "DOC102"],
-        0,
-    );
+    let after = check(root, &["--statistics", "--fix"], 0);
     assert_eq!(rows(after), summary[..1]);
     for option in ["--json", "--show-plan", "--diff"] {
         check(root, &["--statistics", option], 2);

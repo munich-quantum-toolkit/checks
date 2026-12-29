@@ -23,7 +23,7 @@ use std::ops::Range;
 pub const REDUNDANT: Rule = rule!(
     "CI115",
     "redundant-cpp-workflow-input",
-    Fix::Migration,
+    Fix::Safe,
     Check::Workflow {
         configs: &[],
         run: |wf, path, inputs, _| check(wf, path, inputs),
@@ -73,9 +73,16 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
     for (job, call) in &wf.jobs {
-        let Some((workflow, _)) = call.cpp_workflow() else {
+        let Some((workflow, uses)) = call.cpp_workflow() else {
             continue;
         };
+        // Changing a different release's inputs can change its behavior.
+        if !matches!(
+            uses.value.rsplit_once('@'),
+            Some((_, super::MINIMUM | super::PIN))
+        ) {
+            continue;
+        }
         let start = findings.len();
         for (key, input) in &call.with {
             if !inherited(workflow, key, &input.value) {

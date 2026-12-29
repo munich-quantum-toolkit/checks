@@ -49,7 +49,7 @@ fn candidates(source: &str) -> impl Iterator<Item = usize> + '_ {
 pub const BLANKET: Rule = rule!(
     "CPP101",
     "unscoped-nolint",
-    Fix::Migration,
+    Fix::Safe,
     suppression(|file| {
         file.findings(
             BLANKET.code,

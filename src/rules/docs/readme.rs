@@ -25,7 +25,7 @@ use std::{ops::Range, sync::LazyLock};
 pub const RULE: Rule = rule!(
     "DOC107",
     "relative-package-readme-link",
-    Fix::Migration,
+    Fix::Safe,
     Check::ProjectDocs {
         applies: |path| path == "README.md",
         metadata: package::PATH,
