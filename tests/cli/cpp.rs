@@ -334,10 +334,14 @@ int x;
 int y;
 const char* text=R"(
 /// @returns Inside a string
+/// @code
 )";
 /*
 /// \param Inside an ordinary comment
+//! @verbatim
 */
+/// @returns A real value.
+int result();
 /// @code
 
 /// @returns Unterminated example
@@ -350,7 +354,7 @@ int z;
     let args = ["--select", "CPP107", "--fix"];
     let result = check_json(dir.path(), &args[..2], 1);
     let diagnostics = result["diagnostics"].as_array().unwrap();
-    assert_eq!(diagnostics.len(), 6);
+    assert_eq!(diagnostics.len(), 7);
     assert_eq!(diagnostics[0]["primary"]["column"], 5);
     check(dir.path(), &args, 0);
     assert_eq!(
@@ -360,6 +364,7 @@ int z;
             .replace(r"\tparam T", "@tparam T")
             .replace(r"\param[in]", "@param[in]")
             .replace("@returns Its", "@return Its")
+            .replace("@returns A real", "@return A real")
             .replace("@throw Failure", "@throws Failure")
             .replace(r"\returns A value", "@return A value")
     );
@@ -391,14 +396,18 @@ int joined();
 int example();
 const char* text=R"(
 /// @brief Literal.
-)";
+/// @code )";
+  /// @brief Actual summary.
+int actual();
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
     check(dir.path(), &["--select", "CPP108", "--fix"], 0);
     assert_eq!(
         fs::read_to_string(path).unwrap(),
-        source.replacen("@brief ", "", 1)
+        source
+            .replacen("@brief ", "", 1)
+            .replace("@brief Actual", "Actual")
     );
 }
 
