@@ -366,6 +366,43 @@ int z;
 }
 
 #[test]
+fn omit_brief_only_when_the_line_is_already_a_summary() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("brief.hpp");
+    let source = r#"/// @brief Width in π units.
+int width();
+/// @brief With details.
+/// @return The angle.
+int angle();
+/// Text
+/// @brief Part of a group.
+int group();
+/// @brief One. Two.
+int two();
+/// @brief - List item
+int list();
+/// @brief A splice \
+more text.
+int joined();
+/// @brief For example:
+/// ```
+/// @brief An example
+/// ```
+int example();
+const char* text=R"(
+/// @brief Literal.
+)";
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    check(dir.path(), &["--select", "CPP108", "--fix"], 0);
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        source.replacen("@brief ", "", 1)
+    );
+}
+
+#[test]
 fn migrate_standalone_doc_blocks_without_absorbing_tokens_or_neighboring_docs() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("docs.hpp");
@@ -439,10 +476,7 @@ struct S {
             "  /**\n   * @brief Fetch π.\n   *\n   *     sample();\n   * @return The value.\n   */",
             "  /// @brief Fetch π.\n  ///\n  ///     sample();\n  /// @return The value.",
         )
-        .replace(
-            r"/** \brief A single summary. */",
-            "/// @brief A single summary.",
-        )
+        .replace(r"/** \brief A single summary. */", "/// A single summary.")
         .replace(
             "/** A description, not necessarily a summary. */",
             "/// A description, not necessarily a summary.\n  ///",
@@ -453,14 +487,14 @@ struct S {
             "/** A wrapped\n     description. */",
             "/// A wrapped\n  /// description.",
         )
-        .replace("  /** @brief Height. */", "\n  /// @brief Height.")
+        .replace("  /** @brief Height. */", "\n  /// Height.")
         .replace(
             "/** @name Operators\n   * @brief Combine values.\n   */",
             "/// @name Operators\n  /// @brief Combine values.",
         )
         .replace(
             "/** @brief Build from a value. */",
-            "/// @brief Build from a value.",
+            "/// Build from a value.",
         )
         .replace("/// NOLINT", "// NOLINT");
     assert_eq!(fs::read_to_string(&path).unwrap(), crlf(&updated));

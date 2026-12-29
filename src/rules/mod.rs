@@ -117,6 +117,7 @@ pub const RULES: &[Rule] = &[
     includes::TEST,
     cpp::BLOCK,
     cpp::COMMAND,
+    cpp::BRIEF,
     docs::WAIVER,
     docs::RULE,
     docs::install::QUOTES,

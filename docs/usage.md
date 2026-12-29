@@ -110,10 +110,11 @@ a colon followed by check names to a scoped list with `--fix`.
 [CPP104](rules/CPP104.md) detects parent-relative includes and
 [CPP105](rules/CPP105.md) flags test framework headers in production code.
 [CPP106](rules/CPP106.md) migrates standalone Doxygen blocks to `///`.
-[CPP107](rules/CPP107.md) standardizes Doxygen command names. These checks run
-without a compilation database. They skip generated files marked in leading
-comments and dependency trees such as `extern/` and `vendor/`. Add other
-generated and third-party paths to `exclude`.
+[CPP107](rules/CPP107.md) standardizes Doxygen command names.
+[CPP108](rules/CPP108.md) removes redundant `@brief` commands from single-line
+summaries. These checks run without a compilation database. They skip generated
+files marked in leading comments and dependency trees such as `extern/` and
+`vendor/`. Add other generated and third-party paths to `exclude`.
 
 ### DOC · Documentation
 
