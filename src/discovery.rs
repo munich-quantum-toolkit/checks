@@ -63,7 +63,7 @@ pub(super) fn discover(
     Ok(())
 }
 
-pub(super) fn rst_source(path: &str) -> bool {
+fn rst_source(path: &str) -> bool {
     const SKIP: &[&str] = &[
         "_build",
         "build",
@@ -74,7 +74,6 @@ pub(super) fn rst_source(path: &str) -> bool {
         "generated",
     ];
     (path.starts_with("docs/") || path.starts_with("doc/"))
-        && path.ends_with(".rst")
         && !path.split('/').any(|part| SKIP.contains(&part))
 }
 
@@ -104,7 +103,8 @@ impl Tree {
             matches!(r.check,
             Check::ProjectDocs {metadata,..} if selected(metadata))
         });
-        let rst = wants(|c| matches!(c, Check::RstPolicy(_)));
+        let rst = wants(|c| matches!(c, Check::Rst(_)));
+        let waiver = project && wants(|c| matches!(c, Check::MarkdownProject(_)));
         let cpp = wants(|c| matches!(c, Check::Cpp { .. }));
         let patterns = patterns
             && wants(|c| matches!(c, Check::StubPatterns(_) | Check::PatternPaths(_)))
@@ -132,7 +132,7 @@ impl Tree {
                         tree.markdown.insert(name);
                     }
                 }
-                Some("rst") if rst && (project || selected) => {
+                Some(s) if (waiver || (rst && selected)) && s.eq_ignore_ascii_case("rst") => {
                     let name = relative(path)?;
                     if rst_source(&name) && path.is_file() && !path.is_symlink() {
                         tree.rst.insert(name);
@@ -157,9 +157,9 @@ impl Tree {
                 }
             }
         }
-        let all = dirs.iter().any(|p| p.as_os_str().is_empty());
+        let all = selected("");
         let mut scan = dirs.clone();
-        if (project && rst) || all_docs {
+        if (all && rst) || waiver || all_docs {
             scan.extend([PathBuf::from("docs"), PathBuf::from("doc")]);
             if all_docs {
                 scan.extend([PathBuf::from("README.md"), PathBuf::from("AGENTS.md")]);

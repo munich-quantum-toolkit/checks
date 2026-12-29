@@ -153,6 +153,16 @@ fn ty(path: &str, project: &Project) -> Option<Finding> {
     })
 }
 
+pub(super) fn after_header(
+    source: &str,
+    range: Range<usize>,
+    setting: &str,
+) -> (Range<usize>, Option<String>) {
+    let line = source[range.start..].lines().next().unwrap_or_default();
+    let at = range.start + line.len();
+    (at..at, Some(format!("{}{setting}", newline(source))))
+}
+
 fn missing(
     path: &str,
     project: &Project,
@@ -173,8 +183,7 @@ fn missing(
             return Some((range, None));
         }
         if table.is_some_and(|t| !t.is_implicit()) {
-            let at = range.start + source[range.start..].lines().next()?.len();
-            return Some((at..at, Some(format!("{nl}{setting}"))));
+            return Some(after_header(source, range, setting));
         }
     }
     if let Some(item) = root.or_else(|| project.get(&["tool"]))

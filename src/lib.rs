@@ -24,7 +24,7 @@ pub mod rules;
 use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::Report;
-use discovery::{Tree, rst_source};
+use discovery::Tree;
 use rules::{
     Analysis, Check, CppFile, DEPENDENCIES, Dependencies, INSTALL, Release, Rule, SETUP, Sdk,
     Workflow,
@@ -224,14 +224,18 @@ impl Plan {
                 Check::Cmake(_) => configured(&[DEPENDENCIES], &[])?,
                 Check::Script(_) => configured(&["noxfile.py"], &[])?,
                 Check::Nox(_) => configured(&["noxfile.py"], &["pyproject.toml"])?,
-                Check::RstPolicy(_) => {
-                    let path = "pyproject.toml";
-                    if allowed(path)
-                        && let Some(example) = tree.rst.iter().find(|f| allowed(f))
-                        && Path::new(path).try_exists()?
-                    {
-                        tasks.entry(example.clone()).or_default();
-                        tasks.entry(path.into()).or_default().push(rule);
+                Check::MarkdownProject(_) => {
+                    if tree.rst.is_empty() {
+                        configured(&["pyproject.toml"], &[])?;
+                    } else if project && allowed("pyproject.toml") {
+                        filenames.extend(tree.rst.iter().filter(|path| allowed(path)).cloned());
+                    }
+                }
+                Check::Rst(_) => {
+                    for path in &tree.rst {
+                        if allowed(path) && touched(&[path]) {
+                            tasks.entry(path.clone()).or_default().push(rule);
+                        }
                     }
                 }
                 Check::Sdk { target, .. } => pair(&mut tasks, target, SETUP)?,
@@ -418,18 +422,16 @@ impl Plan {
                     Check::CmakeProject(check) => {
                         check(inputs.dependencies.as_ref().unwrap(), inputs.project()?)
                     }
-                    Check::Markdown(check) => check(path, source),
+                    Check::Markdown(check) | Check::Rst(check) => check(path, source),
                     Check::ProjectDocs { run, .. } => run(path, source, &inputs)?,
                     Check::Release(check) => {
                         check(release.get_or_init(|| Release::parse(path, source)))
                     }
-                    Check::RstPolicy(check) => {
-                        let example = files.keys().find(|name| rst_source(name)).unwrap();
-                        check(inputs.project()?, example)
-                    }
                     Check::Configured { run, .. } => run(&inputs)?,
                     Check::Tool { run, .. } => run(path, inputs.toml(path)?).into_iter().collect(),
-                    Check::Project(check) => check(inputs.project()?),
+                    Check::Project(check) | Check::MarkdownProject(check) => {
+                        check(inputs.project()?)
+                    }
                     Check::PatternPaths(check) => check(nox()?, &self.filenames, settings),
                     Check::StubPatterns(check) => check(nox()?, path, source),
                     Check::StubLayout(check) => check(nox()?, inputs.project()?, &self.filenames),

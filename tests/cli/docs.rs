@@ -19,12 +19,9 @@ use super::{check, check_json};
 use std::fs;
 
 #[test]
-fn doc101_reports_once_and_obeys_both_file_selections() {
+fn rst_pages_are_independent_of_waivers_and_project_metadata() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    let config = "pyproject.toml";
-    let source = "# π\r\n[tool.repo-review.ignore]\r\nPC170 = 'Handled elsewhere'\r\n";
-    fs::write(root.join(config), source).unwrap();
     for path in [
         "docs/fixtures",
         "docs/_build",
@@ -37,39 +34,72 @@ fn doc101_reports_once_and_obeys_both_file_selections() {
         fs::write(folder.join("example.rst"), "Example").unwrap();
     }
     check(root, &["--select", "DOC", "--strict"], 0);
-    for name in ["docs/b.rst", "docs/a.rst"] {
+    for name in ["docs/b.rst", "doc/a.RST"] {
         fs::write(root.join(name), "Title\n=====\n").unwrap();
     }
-    for path in [".", config, "docs", "./docs/a.rst"] {
-        let report = check_json(root, &["--select", "ALL", "--fix", "--strict", path], 1);
-        assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
-        let d = &report["diagnostics"][0];
-        assert_eq!(d["code"], "DOC101");
-        assert_eq!(d["severity"], "error");
-        assert_eq!(d["primary"]["path"], config);
-        assert_eq!(
-            d["primary"]["bytes"]["start"],
-            source.find("PC170").unwrap()
+    for (path, count) in [(".", 2), ("docs", 1), ("./doc/a.RST", 1)] {
+        let report = check_json(root, &["--select", "DOC", "--fix", "--strict", path], 1);
+        let found = report["diagnostics"].as_array().unwrap();
+        assert_eq!(found.len(), count);
+        assert!(
+            found
+                .iter()
+                .all(|d| d["code"] == "DOC108" && d["replacement"].is_null())
         );
-        assert!(d["help"].as_str().unwrap().contains("docs/a.rst"));
-        assert!(d["replacement"].is_null());
-        assert_eq!(fs::read_to_string(root.join(config)).unwrap(), source);
     }
     fs::write(
         root.join("mqt-checks.toml"),
-        "exclude=['docs/a.rst']\n[severity]\nDOC101='warning'",
+        "exclude=['doc/a.RST']\n[severity]\nDOC108='warning'",
     )
     .unwrap();
-    let output = check(root, &["--select", "DOC101", "--json"], 0);
-    assert!(output.contains("docs/b.rst"));
+    let report = check_json(root, &["--select", "DOC108"], 0);
+    let [item] = report["diagnostics"].as_array().unwrap().as_slice() else {
+        panic!()
+    };
+    assert_eq!(item["primary"]["path"], "docs/b.rst");
+    assert_eq!(item["severity"], "warning");
+}
+
+#[test]
+fn waive_pc170_only_after_the_last_rst_page_is_converted() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let project = root.join("pyproject.toml");
+    let source = "# π\r\n[tool.repo-review.ignore]  # plugins\r\nPC160 = 'mirror'\r\n";
+    fs::write(&project, source).unwrap();
+    fs::create_dir(root.join("docs")).unwrap();
+    let page = root.join("docs/page.rst");
+    fs::write(&page, "Example").unwrap();
+    let args = [
+        "--select",
+        "DOC101",
+        "--fix",
+        "--allow-migration",
+        "DOC101",
+        "pyproject.toml",
+    ];
+    check(root, &args, 0);
+    assert_eq!(fs::read_to_string(&project).unwrap(), source);
+    fs::rename(&page, page.with_extension("md")).unwrap();
+    check(root, &args, 0);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&project).unwrap(),
+        source.replace(
+            "PC160",
+            "PC170 = \"Documentation uses MyST Markdown\"\r\nPC160"
+        )
+    );
     fs::write(
-        root.join("mqt-checks.toml"),
-        "[per-file-ignores]\n'pyproject.toml'=['DOC101']",
+        &project,
+        "[tool.repo-review]\nignore = { PC160 = 'mirror' }\n",
     )
     .unwrap();
-    assert!(!check(root, &["--select", "DOC101", "--json"], 0).contains("PC170"));
-    fs::write(root.join(config), source.replace("PC170", "PC160")).unwrap();
-    check(root, &["--select", "DOC101", "--isolated", "--fix"], 0);
+    let report = check_json(root, &args, 1);
+    assert!(report["diagnostics"][0]["replacement"].is_null());
+    fs::write(&project, "[tool.unrelated]\n").unwrap();
+    check(root, &args, 0);
+    assert_eq!(fs::read_to_string(&project).unwrap(), "[tool.unrelated]\n");
 }
 
 #[test]
