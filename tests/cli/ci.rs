@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, parse_json};
+use super::{assert_contains, check, check_json};
 use std::fs;
 
 const PIN: &str = "13350d1839a72acdcc87c1b12a9239faf5899b5d";
@@ -109,10 +109,10 @@ repos:
     hooks: [{id: types, alias: ty, stages: [commit-msg]}]
 ";
     fs::write(root.join(hooks), config).unwrap();
-    let result = check(root, &["--select", "CI101", "--json", hooks], 1);
-    let json = parse_json(&result);
-    assert_eq!(json["diagnostics"][0]["related"]["line"], 5);
-    assert!(result.contains("manual stage"));
+    let report = check_json(root, &["--select", "CI101", hooks], 1);
+    let issue = &report["diagnostics"][0];
+    assert_eq!(issue["related"]["line"], 5);
+    assert_contains(&issue["message"], "manual stage");
     for stage in ["manual", "pre-commit", "commit"] {
         fs::write(root.join(hooks), config.replace("commit-msg", stage)).unwrap();
         check(root, &["--select", "CI101", path], 0);
@@ -149,10 +149,11 @@ jobs:
     let missing = "ci: {skip: [ty]}\nrepos: [{repo: local, hooks: [{id: typos}]}]\n";
     fs::write(root.join(hooks), missing).unwrap();
     check(root, &[], 1);
-    let from_hooks = check(root, &["--select", "CI101", "--json", hooks], 1);
-    let from_job = check(root, &["--select", "CI101", "--json", path, path], 1);
-    assert_eq!(from_hooks, from_job);
-    let report = parse_json(&from_job);
+    let report = check_json(root, &["--select", "CI101", hooks], 1);
+    assert_eq!(
+        report,
+        check_json(root, &["--select", "CI101", path, path], 1)
+    );
     let diagnostics = report["diagnostics"].as_array().unwrap();
     assert_eq!(diagnostics.len(), 2);
     for (i, finding) in diagnostics.iter().enumerate() {
@@ -411,17 +412,8 @@ fn ci103_tracks_stubs_session_declarations_without_running_python() {
             format!("raise RuntimeError('never execute')\n{source}\n"),
         )
         .unwrap();
-        let by_nox = check(
-            root,
-            &["--select", "CI103", "--json", "--strict", "./noxfile.py"],
-            status,
-        );
-        let by_job = check(
-            root,
-            &["--select", "CI103", "--json", "--strict", workflow],
-            status,
-        );
-        assert_eq!(by_nox, by_job);
+        let report = |path| check_json(root, &["--select", "CI103", "--strict", path], status);
+        assert_eq!(report("./noxfile.py"), report(workflow));
     }
     fs::write(nox, "bad(").unwrap();
     let dynamic = "${{ inputs.generate }}";
@@ -430,8 +422,8 @@ fn ci103_tracks_stubs_session_declarations_without_running_python() {
         format!("jobs:\n  lint:\n    uses: {uses}\n    with:\n      check-stubs: {dynamic}\n"),
     )
     .unwrap();
-    let result = check(root, &["--select", "CI103", "--strict", "--json"], 2);
-    assert!(result.contains("dynamic check-stubs"));
+    let result = check_json(root, &["--select", "CI103", "--strict"], 2);
+    assert_contains(&result["skipped"][0], "dynamic check-stubs");
     check(root, &["--select", "CI102", "--strict"], 0);
 }
 

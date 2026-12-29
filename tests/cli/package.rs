@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, parse_json};
+use super::{assert_contains, check, check_json};
 use std::fs;
 
 #[test]
@@ -232,13 +232,8 @@ test-groups = []
         .replace("\"dev\", \"TEST.BASE\"", "\"dev\", \"Test-Base\"")
         .replace("test-base  ", "Test-Base  ")
         .replace("TEST_base", "Test-Base");
-    let after = check(
-        root,
-        &["--select", "ALL", "--fix", "--json", "pyproject.toml"],
-        1,
-    );
+    let report = check_json(root, &["--select", "ALL", "--fix", "pyproject.toml"], 1);
     assert_eq!(fs::read_to_string(&path).unwrap(), expected);
-    let report = parse_json(&after);
     let missing = report["diagnostics"]
         .as_array()
         .unwrap()
@@ -277,7 +272,7 @@ before-test = "uv pip install --only-binary cryptography --group TEST.BASE"
     let issues = parsed["diagnostics"].as_array().unwrap();
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0]["code"], "PKG101");
-    assert!(issues[0]["message"].as_str().unwrap().contains("`missing`"));
+    assert_contains(&issues[0]["message"], "`missing`");
     let expected = source
         .replace("\"TEST_BASE\"", "\"test-base\"")
         .replace("TEST.BASE", "test-base");
@@ -435,15 +430,14 @@ overrides = [{select = "*", test-groups = ["unlisted"]}]
 test-groups = ["unrelated"]
 "#;
     fs::write(&path, source).unwrap();
-    let result = check(dir.path(), &["--select", "PKG", "--fix", "--json"], 1);
-    let report = parse_json(&result);
+    let report = check_json(dir.path(), &["--select", "PKG", "--fix"], 1);
     let diagnostics = report["diagnostics"].as_array().unwrap();
     assert_eq!(diagnostics.len(), 2);
     assert_eq!(diagnostics[0]["code"], "PKG104");
     assert_eq!(diagnostics[0]["primary"]["line"], 4);
     assert_eq!(diagnostics[0]["related"]["line"], 3);
     assert_eq!(diagnostics[1]["code"], "PKG101");
-    assert!(result.contains("unlisted"));
+    assert_contains(&diagnostics[1]["message"], "unlisted");
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     fs::write(
         dir.path().join("mqt-checks.toml"),

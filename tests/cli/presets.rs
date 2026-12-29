@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{assert_contains, check, check_json};
 use serde_json::json;
 use std::fs;
 
@@ -62,7 +62,7 @@ fn projects_need_shared_presets_even_without_workflows() {
         let report = check_json(root, &["--select", "CMAKE105", path], 1);
         let finding = &report["diagnostics"][0];
         assert_eq!(finding["primary"]["path"], PRESETS);
-        assert!(finding["message"].as_str().unwrap().contains("release"));
+        assert_contains(&finding["message"], "release");
     }
     presets["include"] = json!(["platform.json"]);
     fs::write(root.join(PRESETS), presets.to_string()).unwrap();
@@ -107,18 +107,8 @@ fn uses_each_workflows_stages_and_literal_matrix_entries() {
         let report = check_json(root, &["--select", "CI110", input], 1);
         let hits = report["diagnostics"].as_array().unwrap();
         assert_eq!(hits.len(), 2);
-        assert!(
-            hits[0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("`debug` for test")
-        );
-        assert!(
-            hits[1]["message"]
-                .as_str()
-                .unwrap()
-                .contains("`coverage` for configure, build, test")
-        );
+        assert_contains(&hits[0]["message"], "`debug` for test");
+        assert_contains(&hits[1]["message"], "`coverage` for configure, build, test");
         assert!(hits.iter().all(|h| h["replacement"].is_null()));
     }
 }
@@ -189,7 +179,7 @@ fn empty_test_policy_respects_overrides_and_fixes_a_shared_preset_once() {
     let warnings = report["diagnostics"].as_array().unwrap();
     assert_eq!(warnings.len(), 3);
     assert_eq!(warnings[0]["primary"]["line"], 2);
-    assert!(warnings[0]["message"].as_str().unwrap().contains("release"));
+    assert_contains(&warnings[0]["message"], "release");
     assert_eq!(fs::read_to_string(&file).unwrap(), source);
     check(
         root,

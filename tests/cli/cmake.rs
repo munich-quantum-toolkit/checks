@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, parse_json};
+use super::{assert_contains, check, check_json};
 use std::fs;
 
 const PATH: &str = "cmake/ExternalDependencies.cmake";
@@ -208,7 +208,7 @@ fn follows_the_sdk_pin_from_either_cmake_file() {
     fs::create_dir(root.join("cmake")).unwrap();
     fs::write(root.join(setup), format!("{series}\n{include}")).unwrap();
     let incomplete = check_json(root, &["--select", "CORE104", setup], 0);
-    assert!(incomplete["skipped"][0].as_str().unwrap().contains(install));
+    assert_contains(&incomplete["skipped"][0], install);
     fs::write(root.join(install), pin).unwrap();
     for target in [setup, install] {
         let report = check_json(root, &["--select", "CORE104", "--strict", target], 1);
@@ -351,12 +351,11 @@ set(OTHER_TAG main)
     .replace('\n', "\r\n");
     fs::write(&file, &input).unwrap();
     let run = |arg, status| {
-        check(
+        check_json(
             root,
             &[
                 "--select",
                 "REN101",
-                "--json",
                 "--fix",
                 "--allow-migration",
                 "REN101",
@@ -367,7 +366,7 @@ set(OTHER_TAG main)
     };
     run(".", 0);
     fs::write(root.join("renovate.json5"), r#"{extends: ["config:recommended", "github>munich-quantum-toolkit/templates//renovate/cmake"]}"#).unwrap();
-    let report = parse_json(&run("renovate.json5", 1));
+    let report = run("renovate.json5", 1);
     let remaining = report["diagnostics"].as_array().unwrap();
     assert_eq!(remaining.len(), 1);
     assert!(remaining[0]["replacement"].is_null());

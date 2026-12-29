@@ -108,6 +108,7 @@ fn rule_pages_match_the_executable() {
             code,
         ]);
         let result = report(&mut cli);
+        assert_eq!(result["changed"], json!([]), "{code}");
         let found = result["diagnostics"].as_array().unwrap();
         match found.as_slice() {
             [_] => {}
@@ -134,10 +135,22 @@ fn rule_pages_match_the_executable() {
         if rule.fix == Fix::None {
             fs::write(&file, corrected).unwrap();
         } else {
+            // Independently replay the public JSON edit that the offline review displays.
+            let mut preview = fs::read_to_string(&file).unwrap();
+            for issue in found.iter().rev() {
+                assert_eq!(issue["primary"]["path"], path, "{code}");
+                let bytes: std::ops::Range<usize> =
+                    serde_json::from_value(issue["primary"]["bytes"].clone()).unwrap();
+                preview.replace_range(bytes, issue["replacement"].as_str().unwrap());
+            }
+            assert_eq!(preview, corrected, "{code}");
             cli.arg("--fix");
             if rule.fix == Fix::Migration {
+                // Refusing an unapproved migration leaves its report intact.
+                assert_eq!(report(&mut cli), result, "{code}");
                 cli.args(["--allow-migration", code]);
             }
+            cli.arg(path);
         }
         let result = report(&mut cli);
         assert_eq!(result["diagnostics"], json!([]), "{code}");

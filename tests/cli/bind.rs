@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, migrate_in_both_orders};
+use super::{assert_contains, check, check_json, migrate_in_both_orders};
 use std::fs;
 
 #[test]
@@ -198,12 +198,7 @@ mqt.nox.stubs(session, modules=["skip.args"], stubgen_args=options)
         let parsed = check_json(root, &["--select", "BIND104", path], 1);
         let found = parsed["diagnostics"].as_array().unwrap();
         assert_eq!(found.len(), 1);
-        assert!(
-            found[0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("mqt.demo._native")
-        );
+        assert_contains(&found[0]["message"], "mqt.demo._native");
         assert_eq!(parsed["inputs"].as_array().unwrap().len(), 4);
     }
     fs::write(
@@ -211,7 +206,10 @@ mqt.nox.stubs(session, modules=["skip.args"], stubgen_args=options)
         "[per-file-ignores]\n'noxfile.py'=['BIND104']",
     )
     .unwrap();
-    assert!(check(root, &["--select", "BIND104", "--show-plan"], 0).contains("\"inputs\": []"));
+    assert_eq!(
+        check_json(root, &["--select", "BIND104", "--show-plan"], 0)["inputs"],
+        serde_json::json!([])
+    );
 }
 
 #[test]
@@ -409,26 +407,20 @@ fn recheck_names_a_newly_exposed_rule_and_keeps_both_files() {
     fs::create_dir(root.join("bindings")).unwrap();
     fs::write(&script, source).unwrap();
     fs::write(&path, rules).unwrap();
-    let mut cli = std::process::Command::new(env!("CARGO_BIN_EXE_mqt-checks"));
-    cli.current_dir(root).args([
-        "check",
+    let args = [
         "--select",
         "BIND105,BIND107",
         "--fix",
         "--allow-migration",
         "BIND107",
-    ]);
-    let blocked = cli.output().unwrap();
-    assert_eq!(blocked.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&blocked.stderr).contains("BIND105 at bindings/rules.txt:3:1"));
+    ];
+    super::check_error(root, &args, "BIND105 at bindings/rules.txt:3:1");
     assert_eq!(fs::read_to_string(&script).unwrap(), source);
     assert_eq!(fs::read_to_string(&path).unwrap(), rules);
-    assert!(
-        cli.args(["--allow-migration", "BIND105"])
-            .output()
-            .unwrap()
-            .status
-            .success()
+    check(
+        root,
+        &[&args[..], &["--allow-migration", "BIND105"]].concat(),
+        0,
     );
     assert_eq!(
         fs::read_to_string(&script).unwrap(),

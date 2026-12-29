@@ -91,8 +91,9 @@ fn compares_path_segments_and_reports_both_sources() {
     );
     for path in ["π", "π/data/../lib", "{wheel.platlib}/π", "/lib"] {
         fs::write(&file, source.replace("π/π", path)).unwrap();
-        assert!(
-            check(dir.path(), &["--select", "QDMI102", "--json"], 0).contains("\"diagnostics\":[]")
+        assert_eq!(
+            check_json(dir.path(), &["--select", "QDMI102"], 0)["diagnostics"],
+            serde_json::json!([])
         );
     }
 }
