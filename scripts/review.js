@@ -146,22 +146,25 @@ function list() {
   $("#next").disabled = !next;
   return visible[0];
 }
-function decision() {
+function refreshNotes() {
+  const { choice, text = "" } = note(current);
+  $("#note").value = text;
   for (const b of $("#choose").children)
-    b.setAttribute("aria-pressed", b.textContent === note(current).choice);
+    b.setAttribute("aria-pressed", b.textContent === choice);
+  list();
 }
-function save(changes) {
-  const hadText = Boolean(note(current).text);
-  drafts[current] = { ...note(current), ...changes };
+function persist() {
   try {
     localStorage.setItem(key, JSON.stringify(drafts));
   } catch {
     $("#saved").textContent = "Storage unavailable. Export before closing.";
   }
-  if ("choice" in changes || hadText !== Boolean(changes.text)) {
-    decision();
-    list();
-  }
+}
+function save(changes) {
+  const hadText = Boolean(note(current).text);
+  drafts[current] = { ...note(current), ...changes };
+  persist();
+  if ("choice" in changes || hadText !== Boolean(changes.text)) refreshNotes();
 }
 function show(code) {
   current = code;
@@ -181,9 +184,7 @@ function show(code) {
    <div id="stats">${stat(r.projects.size, "Projects")}${stat(r.hits, "Findings")}${stat(r.edits, "Edits")}</div>
    <div class="fine">${diff}</div>`;
   $("#feedback").textContent = "Review " + code;
-  $("#note").value = note(code).text || "";
-  decision();
-  list();
+  refreshNotes();
   content();
   $("#rail").classList.remove("open");
   $("#browse").setAttribute("aria-expanded", "false");
@@ -331,15 +332,54 @@ function selectAll() {
   output.select();
   output.scrollTop = 0;
 }
-$("#export").onclick = () => {
+function markdown(entries) {
   const text = [`# MQT Checks ${version} feedback`, ""];
   for (const { code, name } of rows) {
-    const { choice, text: notes } = note(code);
+    const { choice, text: notes } = entries[code] ?? {};
     if (!choice && !notes) continue;
     text.push(`## ${code} · ${name} · ${choice || "Undecided"}`, "");
     if (notes) text.push(notes, "");
   }
-  output.value = text.join("\n");
+  return text.join("\n");
+}
+function parseFeedback(text) {
+  const [, ...parts] = text.split(/\n\n(?=## [A-Z]+\d{3}\b)/);
+  const entries = {};
+  for (const part of parts) {
+    const [heading, ...paragraphs] = part.split("\n\n");
+    const fields =
+      /^## ([A-Z]+\d{3}) · .+ · (Keep|Revise|Drop|Undecided)$/.exec(heading);
+    if (!fields) return null;
+    const [, code, choice] = fields;
+    entries[code] = {
+      choice: choice === "Undecided" ? "" : choice,
+      text: paragraphs.join("\n\n"),
+    };
+  }
+  // Round-trip before saving to verify the version, names, order and uniqueness.
+  return parts.length && markdown(entries) === text + "\n" ? entries : null;
+}
+$("#restore").onclick = () => {
+  const input = $("#paste");
+  const status = $("#restored");
+  const entries = parseFeedback(input.value.replace(/\n$/, ""));
+  if (!entries) {
+    status.textContent = `Paste a complete feedback export for ${version}. No changes made.`;
+    return;
+  }
+  let added = 0;
+  for (const [code, entry] of Object.entries(entries)) {
+    if (note(code).choice || note(code).text) continue;
+    drafts[code] = entry;
+    added++;
+  }
+  persist();
+  refreshNotes();
+  input.value = "";
+  status.textContent = `Restored ${added} of ${Object.keys(entries).length}. Existing feedback kept.`;
+};
+$("#export").onclick = () => {
+  output.value = markdown(drafts);
   $("#notice").textContent = "";
   $("dialog").showModal();
   selectAll();

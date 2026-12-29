@@ -61,7 +61,9 @@ works offline. Filter new or changed rules by repeated findings, affected
 projects or a single repository. In **Corpus**, select a rule's count to inspect
 the proposed edits for that project. Keep decisions and notes in the browser.
 Use **Export feedback** to copy them into chat. When clipboard access or
-downloads are blocked, copy the selected text manually.
+downloads are blocked, copy the selected text manually. To continue in a new
+review of the same version, paste the export under **Resume from export**.
+Existing notes and decisions take precedence.
 
 The CI job summary and `changes.txt` in the `impact` artifact show rule changes,
 added and removed findings per project, and how many offer fixes. A changed
