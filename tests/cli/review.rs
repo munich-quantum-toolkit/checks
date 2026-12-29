@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{check, check_json, migration_args};
 use std::fs;
 
 const WAIVERS: &str = r#"[tool.repo-review.ignore]
@@ -117,19 +117,9 @@ fn add_waivers_only_for_configured_tools() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let project = root.join("pyproject.toml");
-    let args = [
-        "--select",
-        "REV101,DOC101",
-        "--fix",
-        "--allow-migration",
-        "REV101,DOC101",
-    ];
+    let args = migration_args("REV101,DOC101", &[]);
     fs::write(&project, "[tool.repo-review.ignore]\n").unwrap();
-    check(
-        root,
-        &["--select", "REV101", "--fix", "--allow-migration", "REV101"],
-        1,
-    );
+    check(root, &migration_args("REV101", &[]), 1);
     assert_eq!(
         fs::read_to_string(&project).unwrap(),
         "[tool.repo-review.ignore]\n"

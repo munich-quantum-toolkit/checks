@@ -93,6 +93,11 @@ fn check_error(root: &Path, args: &[&str], reason: &str) {
     assert!(error.contains(reason), "Expected {reason:?} in {error}");
 }
 
+fn migration_args<'a>(codes: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
+    let args = ["--select", codes, "--fix", "--allow-migration", codes];
+    [&args, extra].concat()
+}
+
 #[track_caller]
 fn migrate_in_both_orders(path: &Path, source: &str, a: &str, b: &str) -> String {
     let both = format!("{a},{b}");

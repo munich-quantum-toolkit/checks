@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{check, check_json, migration_args};
 use std::fs;
 
 #[test]
@@ -253,7 +253,7 @@ fn qiskit_migration_leaves_local_headers_macros_and_comments_alone() {
 fn recognizes_doxygen_openers_without_requiring_a_space() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("docs.hpp");
-    let args = ["--select", "CPP106", "--fix", "--allow-migration", "CPP106"];
+    let args = migration_args("CPP106", &[]);
     fs::write(
         &path,
         "//////////\n/**Size.\n * @return Number of wires.\n */\nint size();\n",
@@ -356,12 +356,12 @@ int z;
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "CPP107", "--fix"];
-    let result = check_json(dir.path(), &args[..2], 1);
+    let codes = "CPP107";
+    let result = check_json(dir.path(), &["--select", codes], 1);
     let diagnostics = result["diagnostics"].as_array().unwrap();
     assert_eq!(diagnostics.len(), 7);
     assert_eq!(diagnostics[0]["primary"]["column"], 5);
-    check(dir.path(), &args, 0);
+    check(dir.path(), &["--select", codes, "--fix"], 0);
     assert_eq!(
         fs::read_to_string(path).unwrap(),
         source
@@ -606,17 +606,7 @@ fn qiskit_declarations_and_tables_must_share_a_branch_to_move() {
     let api = "#include <qiskit.h> // π declarations\r\n";
     let apply = |input: &str, status| {
         fs::write(&file, input).unwrap();
-        check_json(
-            dir.path(),
-            &[
-                "--select",
-                "QISKIT105",
-                "--fix",
-                "--allow-migration",
-                "QISKIT105",
-            ],
-            status,
-        )
+        check_json(dir.path(), &migration_args("QISKIT105", &[]), status)
     };
     let allowed = apply(&format!("{table}{api}"), 0);
     assert_eq!(allowed["changed"], serde_json::json!(["adapter.h"]));
@@ -732,11 +722,11 @@ void check() {
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "CPP109", "--fix", "--allow-migration", "CPP109"];
-    let result = check_json(dir.path(), &args[..3], 1);
+    let codes = "CPP109";
+    let result = check_json(dir.path(), &["--select", codes, "--fix"], 1);
     assert_eq!(result["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    check(dir.path(), &args, 0);
+    check(dir.path(), &migration_args(codes, &[]), 0);
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         source
@@ -752,7 +742,7 @@ void check() {
             .replace("{ EXPECT_TRUE(a == b);", "{ EXPECT_EQ(a, b);")
     );
     fs::write(dir.path().join("gates.cpp"), source).unwrap();
-    check(dir.path(), &args[..2], 0);
+    check(dir.path(), &["--select", codes], 0);
 }
 
 #[test]

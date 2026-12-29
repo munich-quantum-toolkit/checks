@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{check, check_json, migration_args};
 use std::fs;
 
 const TEST: &str = r#"TEST_F(Parse, Module) {
@@ -91,17 +91,7 @@ fn recognizes_default_file_and_string_parsers_and_success_predicates() {
         source.push_str(&format!("{start}  {assertion}\n}}\n"));
     }
     fs::write(&path, source).unwrap();
-    check(
-        dir.path(),
-        &[
-            "--select",
-            "MLIR101",
-            "--fix",
-            "--allow-migration",
-            "MLIR101",
-        ],
-        0,
-    );
+    check(dir.path(), &migration_args("MLIR101", &[]), 0);
     assert_eq!(fs::read_to_string(path).unwrap(), fixed);
 }
 
@@ -179,17 +169,7 @@ void f(const ::mlir::Value &input, mlir::Operation const *op) {
         .replace("const Value local", "Value local")
         .replace("IntegerType> const value", "IntegerType> value");
     for _ in 0..2 {
-        let parsed = check_json(
-            dir.path(),
-            &[
-                "--select",
-                "MLIR102",
-                "--fix",
-                "--allow-migration",
-                "MLIR102",
-            ],
-            1,
-        );
+        let parsed = check_json(dir.path(), &migration_args("MLIR102", &[]), 1);
         assert_eq!(parsed["diagnostics"].as_array().unwrap().len(), 7);
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     }
@@ -389,17 +369,11 @@ void test(Op op) {
 "#;
     let source = format!("{controls}{code}");
     fs::write(&path, &source).unwrap();
-    let args = [
-        "--select",
-        "MLIR105",
-        "--fix",
-        "--allow-migration",
-        "MLIR105",
-    ];
-    let result = check_json(dir.path(), &args[..3], 1);
+    let codes = "MLIR105";
+    let result = check_json(dir.path(), &["--select", codes, "--fix"], 1);
     assert_eq!(result["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    check(dir.path(), &args, 0);
+    check(dir.path(), &migration_args(codes, &[]), 0);
     let revised = code
         .replace("isa_and_nonnull", "isa_and_present")
         .replace("cast_or_null", "cast_if_present");

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{assert_contains, check, check_json};
+use super::{assert_contains, check, check_json, migration_args};
 use std::fs;
 
 const PIN: &str = "13350d1839a72acdcc87c1b12a9239faf5899b5d";
@@ -59,15 +59,8 @@ fn workflow_selectors_use_root_shell_commands_only() {
         "[project]\nname='demo'\n[dependency-groups]\nbuild=[]\ntest=[]\n",
     )
     .unwrap();
-    let args = [
-        "--select",
-        "CI116",
-        "--strict",
-        "--fix",
-        "--allow-migration",
-        "CI116",
-    ];
-    let result = check_json(root, &[&args[..3], &["pyproject.toml"]].concat(), 1);
+    let codes = "CI116";
+    let result = check_json(root, &["--select", codes, "--strict", "pyproject.toml"], 1);
     let lines: Vec<_> = result["diagnostics"]
         .as_array()
         .unwrap()
@@ -75,7 +68,7 @@ fn workflow_selectors_use_root_shell_commands_only() {
         .map(|d| d["primary"]["line"].as_u64().unwrap())
         .collect();
     assert_eq!(lines, [5, 8, 11, 13]);
-    let remaining = check_json(root, &[&args[..], &[path]].concat(), 1);
+    let remaining = check_json(root, &migration_args(codes, &["--strict", path]), 1);
     assert_eq!(remaining["diagnostics"].as_array().unwrap().len(), 1);
     assert_eq!(
         fs::read_to_string(root.join(path)).unwrap(),
@@ -89,7 +82,7 @@ fn workflow_selectors_use_root_shell_commands_only() {
         format!("defaults:\n  run:\n    working-directory: other\n{source}"),
     )
     .unwrap();
-    check_json(root, &args, 0);
+    check_json(root, &migration_args(codes, &["--strict"]), 0);
 }
 
 #[test]
@@ -291,11 +284,7 @@ fn ci102_checks_reusable_workflows_independently_of_the_ty_hook() {
 
     check(root, &["--select", "CI102", "--fix"], 1);
     assert_eq!(fs::read_to_string(root.join(path)).unwrap(), source);
-    check(
-        root,
-        &["--select", "CI102", "--fix", "--allow-migration", "CI102"],
-        0,
-    );
+    check(root, &migration_args("CI102", &[]), 0);
     assert_eq!(
         fs::read_to_string(root.join(path)).unwrap(),
         source
@@ -334,11 +323,7 @@ fn ci102_checks_action_steps_and_reports_unverifiable_revisions_without_strict()
     let findings = report["diagnostics"].as_array().unwrap();
     assert_eq!(findings.len(), 5);
     assert!(findings[1..].iter().all(|f| f["replacement"].is_null()));
-    check(
-        root,
-        &["--select", "CI102", "--fix", "--allow-migration", "CI102"],
-        1,
-    );
+    check(root, &migration_args("CI102", &[]), 1);
     assert_eq!(
         fs::read_to_string(root.join(path)).unwrap(),
         source.replacen(
@@ -463,11 +448,11 @@ fn ci115_inherits_cpp_defaults_and_keeps_project_choices() {
     )
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "CI102,CI115", "--fix"];
-    let result = check_json(root, &args[..2], 1);
+    let codes = "CI102,CI115";
+    let result = check_json(root, &["--select", codes], 1);
     assert_eq!(result["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    check(root, &args, 0);
+    check(root, &["--select", codes, "--fix"], 0);
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         source
@@ -533,8 +518,9 @@ fn required_artifact_uploads_fail_when_the_path_matches_nothing() {
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "CI117", "--fix", "--allow-migration", "CI117"];
-    let result = check_json(root, &args[..3], 1);
+    let codes = "CI117";
+    let args = migration_args(codes, &[]);
+    let result = check_json(root, &["--select", codes, "--fix"], 1);
     assert_eq!(result["diagnostics"].as_array().unwrap().len(), 2);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     check(root, &args, 0);

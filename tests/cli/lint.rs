@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, migrate_in_both_orders};
+use super::{check, check_json, migrate_in_both_orders, migration_args};
 use std::{fs, path::Path};
 
 fn migrate(root: &Path, codes: &str, status: i32) {
@@ -195,14 +195,9 @@ fn format_ruff_docstring_examples_and_preserve_unrelated_options() {
     let path = dir.path().join("pyproject.toml");
     let source = "[tool.ruff.format]\r\ndocstring-code-format = false # examples\r\nquote-style = 'single'\r\n";
     fs::write(&path, source).unwrap();
-    let args = [
-        "--select",
-        "LINT103",
-        "--fix",
-        "--allow-migration",
-        "LINT103",
-    ];
-    check(dir.path(), &args[..3], 1);
+    let codes = "LINT103";
+    let args = migration_args(codes, &[]);
+    check(dir.path(), &["--select", codes, "--fix"], 1);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     check(dir.path(), &args, 0);
     assert_eq!(
@@ -265,17 +260,7 @@ fn shared_ruff_preview_respects_overrides_and_independent_migrations() {
     }
     let manual = "preview=false\nlint={preview=false}\n[format]\npreview=false # keep separate\n";
     fs::write(&cfg, manual).unwrap();
-    let result = check_json(
-        dir.path(),
-        &[
-            "--select",
-            "LINT104",
-            "--fix",
-            "--allow-migration",
-            "LINT104",
-        ],
-        1,
-    );
+    let result = check_json(dir.path(), &migration_args("LINT104", &[]), 1);
     let issues = result["diagnostics"].as_array().unwrap();
     assert_eq!(issues.len(), 2);
     assert!(issues.iter().all(|issue| issue["replacement"].is_null()));
@@ -297,18 +282,7 @@ fn ruff_namespace_uses_build_layout_and_the_active_config() {
     assert_eq!(issue["primary"]["path"], ".ruff.toml");
     assert_eq!(issue["related"]["line"], 2);
     assert_eq!(fs::read_to_string(&cfg).unwrap(), source);
-    check(
-        root,
-        &[
-            "--select",
-            "LINT105",
-            "--fix",
-            "--allow-migration",
-            "LINT105",
-            ".ruff.toml",
-        ],
-        0,
-    );
+    check(root, &migration_args("LINT105", &[".ruff.toml"]), 0);
     assert_eq!(
         fs::read_to_string(&cfg).unwrap(),
         source.replace("'demo'", "'python/demo'")

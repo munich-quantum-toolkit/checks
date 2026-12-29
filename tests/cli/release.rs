@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{check, check_json, migration_args};
 use std::fs;
 
 const PEOPLE: &str = "<!-- Contributor links (sorted alphabetically) -->";
@@ -357,8 +357,9 @@ fn single_tag_comparisons_require_a_matching_version_and_explicit_migration() {
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "REL108", "--fix", "--allow-migration", "REL108"];
-    let result = check_json(dir.path(), &args[..3], 1);
+    let codes = "REL108";
+    let args = migration_args(codes, &[]);
+    let result = check_json(dir.path(), &["--select", codes, "--fix"], 1);
     assert_eq!(result["diagnostics"].as_array().unwrap().len(), 1);
     assert_eq!(result["diagnostics"][0]["primary"]["line"], 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);

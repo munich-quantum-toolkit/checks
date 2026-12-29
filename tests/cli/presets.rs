@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{assert_contains, check, check_json};
+use super::{assert_contains, check, check_json, migration_args};
 use serde_json::json;
 use std::fs;
 
@@ -143,18 +143,7 @@ fn never_guesses_ambiguous_names_or_edits_shared_inputs() {
             .unwrap()
             .extend(extra.as_object().unwrap().clone());
         fs::write(root.join(PRESETS), presets.to_string()).unwrap();
-        check(
-            root,
-            &[
-                "--strict",
-                "--select",
-                "CI110",
-                "--fix",
-                "--allow-migration",
-                "CI110",
-            ],
-            status,
-        );
+        check(root, &migration_args("CI110", &["--strict"]), status);
         assert_eq!(fs::read_to_string(root.join(WORKFLOW)).unwrap(), source);
     }
 }
@@ -181,17 +170,7 @@ fn empty_test_policy_respects_overrides_and_fixes_a_shared_preset_once() {
     assert_eq!(warnings[0]["primary"]["line"], 2);
     assert_contains(&warnings[0]["message"], "release");
     assert_eq!(fs::read_to_string(&file).unwrap(), source);
-    check(
-        root,
-        &[
-            "--select",
-            "CMAKE106",
-            "--fix",
-            "--allow-migration",
-            "CMAKE106",
-        ],
-        0,
-    );
+    check(root, &migration_args("CMAKE106", &[]), 0);
     let mut expected = serde_json::from_str::<serde_json::Value>(source).unwrap();
     for index in [0, 4, 6] {
         expected["testPresets"][index]["execution"]["noTestsAction"] = json!("error");
@@ -234,17 +213,7 @@ fn ctest_retries_and_empty_selections_converge_in_both_orders() {
     assert!(fixed.contains("until-fail") && fixed.contains("after-timeout"));
     let documented = r#"{"version":10,"testPresets":[{"name":"tests","execution":{"repeat":{"mode":"until-pass","count":2,"$comment":"rationale"}}}]}"#;
     fs::write(&file, documented).unwrap();
-    let result = check_json(
-        root,
-        &[
-            "--select",
-            "CMAKE107",
-            "--fix",
-            "--allow-migration",
-            "CMAKE107",
-        ],
-        1,
-    );
+    let result = check_json(root, &migration_args("CMAKE107", &[]), 1);
     assert!(result["diagnostics"][0]["replacement"].is_null());
     assert_eq!(fs::read_to_string(&file).unwrap(), documented);
     fs::write(

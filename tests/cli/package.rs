@@ -15,14 +15,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{assert_contains, check, check_json};
+use super::{assert_contains, check, check_json, migration_args};
 use std::fs;
 
 #[test]
 fn coverage_options_follow_their_section() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pyproject.toml");
-    let args = ["--select", "PKG109", "--fix", "--allow-migration", "PKG109"];
+    let codes = "PKG109";
+    let args = migration_args(codes, &[]);
     let top = "[tool.coverage]\n";
     let options = "precision = 1\nshow_missing = true\n";
     let run = "[tool.coverage.run]\nsource = ['mqt']\n\n";
@@ -53,7 +54,7 @@ fn coverage_options_follow_their_section() {
     ] {
         let before = before.replace('\n', "\r\n");
         fs::write(&path, &before).unwrap();
-        check(dir.path(), &args[..3], 1);
+        check(dir.path(), &["--select", codes, "--fix"], 1);
         assert_eq!(fs::read_to_string(&path).unwrap(), before);
         check(dir.path(), &args, 0);
         assert_eq!(
@@ -95,7 +96,8 @@ fn coverage_options_follow_their_section() {
 fn keep_coverage_of_real_code_that_mentions_stub_syntax() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pyproject.toml");
-    let args = ["--select", "PKG113", "--fix", "--allow-migration", "PKG113"];
+    let codes = "PKG113";
+    let args = migration_args(codes, &[]);
     let source = r#"[tool.coverage.report]
 exclude_also = [
   '\.\.\.',
@@ -106,7 +108,7 @@ exclude_also = [
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let report = check_json(dir.path(), &args[..3], 1);
+    let report = check_json(dir.path(), &["--select", codes, "--fix"], 1);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     check(dir.path(), &args, 0);
@@ -139,11 +141,7 @@ tool.coverage.fail_under = 80
 tool.coverage.omit = ['tests']
 ";
     fs::write(&path, mixed).unwrap();
-    let data = check_json(
-        dir.path(),
-        &["--select", codes, "--fix", "--allow-migration", codes],
-        1,
-    );
+    let data = check_json(dir.path(), &migration_args(codes, &[]), 1);
     let remaining = data["diagnostics"].as_array().unwrap();
     assert_eq!(remaining.len(), 1);
     assert_eq!(remaining[0]["primary"]["line"], 4);
@@ -160,7 +158,8 @@ tool.coverage.omit = ['tests']
 fn editable_native_builds_track_shared_inputs_and_keep_custom_keys() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pyproject.toml");
-    let args = ["--select", "PKG114", "--fix", "--allow-migration", "PKG114"];
+    let codes = "PKG114";
+    let args = migration_args(codes, &[]);
     let config = r#"[build-system]
 build-backend = "scikit_build_core.build"
 
@@ -175,7 +174,7 @@ cache-keys = [
 "#
     .replace('\n', "\r\n");
     fs::write(&path, &config).unwrap();
-    check(dir.path(), &args[..3], 1);
+    check(dir.path(), &["--select", codes, "--fix"], 1);
     assert_eq!(fs::read_to_string(&path).unwrap(), config);
     check(dir.path(), &args, 0);
     let expected = config.replace(
@@ -292,9 +291,10 @@ classifiers = [
     'Topic :: Software Development',
 ]
 ";
-    let args = ["--select", "PKG112", "--fix", "--allow-migration", "PKG112"];
+    let codes = "PKG112";
+    let args = migration_args(codes, &[]);
     fs::write(&path, source).unwrap();
-    let result = check_json(dir.path(), &args[..3], 1);
+    let result = check_json(dir.path(), &["--select", codes, "--fix"], 1);
     assert_eq!(result["diagnostics"].as_array().unwrap().len(), 2);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     let result = check_json(dir.path(), &args, 1);
@@ -330,7 +330,7 @@ classifiers = [
 "
     .replace('\n', "\r\n");
     fs::write(&path, &source).unwrap();
-    let args = ["--select", "PKG107", "--fix", "--allow-migration", "PKG107"];
+    let args = migration_args("PKG107", &[]);
     let parsed = check_json(dir.path(), &args, 1);
     let issues = parsed["diagnostics"].as_array().unwrap();
     assert_eq!(issues.len(), 1);
@@ -461,14 +461,7 @@ fn shared_uv_floor_preserves_newer_constraints_and_standalone_precedence() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let path = root.join("pyproject.toml");
-    let args = [
-        "--select",
-        "PKG110",
-        "--fix",
-        "--allow-migration",
-        "PKG110",
-        "pyproject.toml",
-    ];
+    let args = migration_args("PKG110", &["pyproject.toml"]);
     let setting = format!("required-version = \">={UV}\"");
     let absent = "[project]\r\nname='demo'\r\n";
     fs::write(&path, absent).unwrap();
@@ -538,14 +531,7 @@ fn update_uv_and_devcontainer_in_one_pass() {
     let report = check_json(root, &["--select", pair, "--fix", "pyproject.toml"], 1);
     assert_eq!(report["changed"], serde_json::json!([]));
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
-    let args = [
-        "--select",
-        pair,
-        "--fix",
-        "--allow-migration",
-        pair,
-        "pyproject.toml",
-    ];
+    let args = migration_args(pair, &["pyproject.toml"]);
     check(root, &args, 0);
     check(root, &args, 0);
     assert_eq!(
@@ -626,7 +612,7 @@ dev=[{include-group="checks"}, "pytest>=10", "pytest>=9.2,<10", "pytest==9.2.*"]
     let before = check_json(dir.path(), &["--select", "PKG111", "--fix"], 1);
     assert_eq!(before["diagnostics"].as_array().unwrap().len(), 4);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
-    let args = ["--select", "PKG111", "--fix", "--allow-migration", "PKG111"];
+    let args = migration_args("PKG111", &[]);
     check(dir.path(), &args, 0);
     check(dir.path(), &args, 0);
     let expected = source
@@ -707,11 +693,7 @@ fn package_urls_follow_the_readme_and_changelog() {
         format!("<a href='{doc}/latest/'>Guide</a> [Docs]({doc})\n"),
     )
     .unwrap();
-    let result = check_json(
-        root,
-        &["--select", "PKG115", "--fix", "--allow-migration", "PKG115"],
-        1,
-    );
+    let result = check_json(root, &migration_args("PKG115", &[]), 1);
     assert_eq!(
         result["diagnostics"][0]["replacement"],
         serde_json::Value::Null
@@ -725,7 +707,8 @@ fn native_build_directories_separate_tags_and_configurations() {
     let root = dir.path();
     let path = root.join("pyproject.toml");
     let source = "[build-system]\nbuild-backend='scikit_build_core.build'\n[tool.scikit-build]\n";
-    let args = ["--select", "PKG117", "--fix", "--allow-migration", "PKG117"];
+    let codes = "PKG117";
+    let args = migration_args(codes, &[]);
     for template in [
         "build/python/{build_type}",
         "build/python/{wheel_tag}",
@@ -733,7 +716,7 @@ fn native_build_directories_separate_tags_and_configurations() {
     ] {
         let config = format!("{source}build-dir = '{template}' # cache\n");
         fs::write(&path, &config).unwrap();
-        check(root, &args[..3], 1);
+        check(root, &["--select", codes, "--fix"], 1);
         assert_eq!(fs::read_to_string(&path).unwrap(), config);
         check(root, &args, 0);
         assert_eq!(
@@ -747,7 +730,7 @@ fn native_build_directories_separate_tags_and_configurations() {
         "build-dir='build/{build_type}-{wheel_tag}'",
     ] {
         fs::write(&path, format!("{source}{key}")).unwrap();
-        check(root, &args[..2], 0);
+        check(root, &["--select", codes], 0);
     }
     fs::write(
         &path,
@@ -776,14 +759,9 @@ select="cp*"
 before-build = ['uv pip install --only-binary=:all: --group="build-base"']
 "#;
     fs::write(&path, source).unwrap();
-    let args = [
-        "--select",
-        "PKG102,PKG118",
-        "--fix",
-        "--allow-migration",
-        "PKG118",
-    ];
-    let result = check_json(dir.path(), &args[..3], 1);
+    let codes = "PKG102,PKG118";
+    let args = ["--select", codes, "--fix", "--allow-migration", "PKG118"];
+    let result = check_json(dir.path(), &["--select", codes, "--fix"], 1);
     let issues = result["diagnostics"].as_array().unwrap();
     assert_eq!(issues.len(), 2);
     assert_eq!(issues[0]["related"]["line"], 1);
@@ -863,7 +841,7 @@ before-test = ["uv pip install --group=test-base"]
 fn pytest_minimum_applies_to_the_runner_and_the_resolver() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pyproject.toml");
-    let args = ["--select", "PKG111", "--fix", "--allow-migration", "PKG111"];
+    let args = migration_args("PKG111", &[]);
     for config in ["tool.pytest", "tool.pytest.ini_options"] {
         let project = format!(
             "[dependency-groups]\r\ntest = ['pytest>=9.1']\r\n[{config}]\r\nminversion = '9.0.1' # local"

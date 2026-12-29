@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{assert_contains, check, check_json, migrate_in_both_orders};
+use super::{assert_contains, check, check_json, migrate_in_both_orders, migration_args};
 use std::fs;
 
 #[test]
@@ -245,14 +245,7 @@ fn shadowed_patterns_require_a_literal_nox_reference_and_review() {
         }
         assert_eq!(fs::read_to_string(root.join(path)).unwrap(), source);
     }
-    let apply = [
-        "--select",
-        "BIND105",
-        "--fix",
-        "--allow-migration",
-        "BIND105",
-        path,
-    ];
+    let apply = migration_args("BIND105", &[path]);
     check(root, &apply, 0);
     assert_eq!(
         fs::read_to_string(root.join(path)).unwrap(),
@@ -359,15 +352,7 @@ fn moved_pattern_files_need_one_reference_and_one_candidate() {
     let run = |file: &str, status| {
         check_json(
             root,
-            &[
-                "--select",
-                "BIND107",
-                "--strict",
-                "--fix",
-                "--allow-migration",
-                "BIND107",
-                file,
-            ],
+            &migration_args("BIND107", &["--strict", file]),
             status,
         )
     };

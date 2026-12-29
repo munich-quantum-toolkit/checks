@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{check, check_json, migration_args};
 use std::fs;
 
 #[test]
@@ -70,14 +70,7 @@ fn waive_pc170_only_after_the_last_rst_page_is_converted() {
     fs::create_dir(root.join("docs")).unwrap();
     let page = root.join("docs/page.rst");
     fs::write(&page, "Example").unwrap();
-    let args = [
-        "--select",
-        "DOC101",
-        "--fix",
-        "--allow-migration",
-        "DOC101",
-        "pyproject.toml",
-    ];
+    let args = migration_args("DOC101", &["pyproject.toml"]);
     check(root, &args, 0);
     assert_eq!(fs::read_to_string(&project).unwrap(), source);
     fs::rename(&page, page.with_extension("md")).unwrap();
@@ -214,18 +207,11 @@ echo "uv sync --group unrelated"
     .replace('\n', "\r\n");
     fs::write(&page, &source).unwrap();
     fs::write(root.join("pyproject.toml"),"[project]\nname='demo'\n[project.optional-dependencies]\nsim=[]\n[dependency-groups]\ntest-base=[]\n").unwrap();
-    let args = [
-        "--select",
-        "DOC109",
-        "--strict",
-        "--fix",
-        "--allow-migration",
-        "DOC109",
-    ];
-    let result = check_json(root, &[&args[..3], &["pyproject.toml"]].concat(), 1);
+    let codes = "DOC109";
+    let result = check_json(root, &["--select", codes, "--strict", "pyproject.toml"], 1);
     let diagnostics = result["diagnostics"].as_array().unwrap();
     assert_eq!(diagnostics.len(), 6);
-    let report = check_json(root, &[&args[..], &["AGENTS.md"]].concat(), 1);
+    let report = check_json(root, &migration_args(codes, &["--strict", "AGENTS.md"]), 1);
     let remaining = report["diagnostics"].as_array().unwrap();
     assert_eq!(remaining.len(), 2);
     assert!(remaining.iter().all(|d| d["replacement"].is_null()));
@@ -281,18 +267,7 @@ cmake --preset other
         let report = check_json(root, &["--select", "DOC104,CMAKE103", input], 1);
         assert_eq!(report["diagnostics"].as_array().unwrap().len(), total);
     }
-    check(
-        root,
-        &[
-            "--select",
-            "CMAKE103",
-            "--fix",
-            "--allow-migration",
-            "CMAKE103",
-            presets,
-        ],
-        1,
-    );
+    check(root, &migration_args("CMAKE103", &[presets]), 1);
     assert_eq!(
         fs::read_to_string(&instructions).unwrap(),
         text.replace("'Release'", "'release'")
@@ -343,18 +318,11 @@ Python 3.7 or later
 "#
     .replace('\n', "\r\n");
     fs::write(&readme, &source).unwrap();
-    let args = [
-        "--select",
-        "CMAKE104,DOC105",
-        "--strict",
-        "--fix",
-        "--allow-migration",
-        "CMAKE104,DOC105",
-    ];
-    check(root, &[args.as_slice(), &[python]].concat(), 0);
+    let codes = "CMAKE104,DOC105";
+    check(root, &migration_args(codes, &["--strict", python]), 0);
     let aligned = source.replace("3.11 or", "3.11.5 or");
     assert_eq!(fs::read_to_string(&readme).unwrap(), aligned);
-    check(root, &[args.as_slice(), &[cmake]].concat(), 0);
+    check(root, &migration_args(codes, &["--strict", cmake]), 0);
     assert_eq!(
         fs::read_to_string(&readme).unwrap(),
         aligned.replace("3.24", "3.28")
@@ -371,7 +339,7 @@ Python 3.7 or later
         "if(BUILD)\ncmake_minimum_required(VERSION 3.28)\nendif()\n",
     )
     .unwrap();
-    check(root, &args, 0);
+    check(root, &migration_args(codes, &["--strict"]), 0);
     assert_eq!(fs::read_to_string(&readme).unwrap(), source);
 }
 
@@ -385,18 +353,12 @@ fn readthedocs_badges_need_the_matching_package_and_subproject() {
     let other = badge.replace("/projects/demo/", "/projects/other/");
     let quoted = format!("\r\n\r\n```markdown\r\n{badge}\r\n```\r\n{other}");
     fs::write(&readme, format!("π {badge}{quoted}")).unwrap();
-    let args = [
-        "--select",
-        "DOC106",
-        "--fix",
-        "--allow-migration",
-        "DOC106",
-        "pyproject.toml",
-    ];
+    let codes = "DOC106";
+    let args = migration_args(codes, &["pyproject.toml"]);
     fs::write(&project, "[project]\nname = 'demo-docs'").unwrap();
     check(root, &args, 0);
     fs::write(&project, "[project]\nname = 'mqt.demo'").unwrap();
-    let report = check_json(root, &args[..3], 1);
+    let report = check_json(root, &["--select", codes, "--fix"], 1);
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
     assert_eq!(report["diagnostics"][0]["primary"]["path"], "README.md");
     check(root, &args, 0);
@@ -416,11 +378,7 @@ fn badges_follow_the_linked_project_even_when_copied_from_another_repo() {
     let readme = root.join("README.md");
     let source = "[![Docs](https://img.shields.io/readthedocs/mqtdemo.svg)](https://mqt.readthedocs.io/projects/demo/en/latest/)\n[![Device](https://img.shields.io/readthedocs/other/stable?logo=docs)](https://demo-device.readthedocs.io/stable/)\n";
     fs::write(&readme, source).unwrap();
-    check(
-        root,
-        &["--select", "DOC106", "--fix", "--allow-migration", "DOC106"],
-        0,
-    );
+    check(root, &migration_args("DOC106", &[]), 0);
     assert_eq!(
         fs::read_to_string(readme).unwrap(),
         source
