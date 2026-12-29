@@ -164,7 +164,7 @@ pub const RULES: &[Rule] = &[
     release::TARGET,
     release::PULL_REQUESTS,
     release::CONTRIBUTORS,
-    release::MISSING_USER,
+    release::EMPHASIS,
     release::PR_PATH,
     release::SINGLE_TAG,
     cmake::renovate::ANNOTATION,

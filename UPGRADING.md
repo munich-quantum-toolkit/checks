@@ -26,6 +26,10 @@ can update an existing configuration. For version numbers, rumdl can skip dotted
 shortcuts like `[0.0.1]`. Use `[0.0.1][]` or verify release links in a project
 test. ([#130]) ([**@burgholzer**])
 
+Use `--fix` to put author names in bold in both release files. `REL105` now
+enforces `[**@login**]`. Check missing or shared definitions manually. ([#132])
+([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -152,6 +156,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#132]: https://github.com/munich-quantum-toolkit/checks/pull/132
 [#130]: https://github.com/munich-quantum-toolkit/checks/pull/130
 [#129]: https://github.com/munich-quantum-toolkit/checks/pull/129
 [#128]: https://github.com/munich-quantum-toolkit/checks/pull/128

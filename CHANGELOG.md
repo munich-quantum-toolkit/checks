@@ -24,6 +24,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- [REL105] requires bold contributor credits and updates the matching GitHub
+  profile definitions with them. ([#132]) ([**@burgholzer**])
 - [REL103] labels contributor link sections as sorted alphabetically. `--fix`
   can add the marker even for the first contributor. ([#131])
   ([**@burgholzer**])
@@ -515,6 +517,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#132]: https://github.com/munich-quantum-toolkit/checks/pull/132
 [#131]: https://github.com/munich-quantum-toolkit/checks/pull/131
 [#130]: https://github.com/munich-quantum-toolkit/checks/pull/130
 [#129]: https://github.com/munich-quantum-toolkit/checks/pull/129
