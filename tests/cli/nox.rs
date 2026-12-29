@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, migrate_in_both_orders, parse_json};
+use super::{assert_contains, check, check_json, migrate_in_both_orders};
 use std::fs;
 
 #[test]
@@ -41,8 +41,8 @@ fn nox101_related_spans_without_executing_or_rewriting_python() {
     assert_eq!(data.as_array().unwrap().len(), 2);
     assert_eq!(data[0]["related"]["path"], "pyproject.toml");
     assert_eq!(data[0]["primary"]["line"], 5);
-    assert!(data[0]["message"].as_str().unwrap().contains("`test`"));
-    assert!(data[1]["message"].as_str().unwrap().contains("`build`"));
+    assert_contains(&data[0]["message"], "`test`");
+    assert_contains(&data[1]["message"], "`build`");
     check(
         dir.path(),
         &["--select", "NOX101", "--fix", "noxfile.py"],
@@ -57,14 +57,7 @@ fn nox102_checks_script_metadata_and_top_level_imports_only() {
     let root = dir.path();
     let nox = root.join("noxfile.py");
     fs::write(root.join("pyproject.toml"), "invalid = [").unwrap();
-    let args = [
-        "--isolated",
-        "--select",
-        "NOX102",
-        "--strict",
-        "--json",
-        "noxfile.py",
-    ];
+    let args = ["--isolated", "--select", "NOX102", "--strict", "noxfile.py"];
     let script = "# /// script\r\n# dependencies = ['mqt-nox-extra'] # mqt-nox\r\n# ///\r\n";
     for import in [
         "import os, mqt.nox as nx",
@@ -73,14 +66,14 @@ fn nox102_checks_script_metadata_and_top_level_imports_only() {
     ] {
         let source = format!("{script}{import}\nimport mqt.nox\n");
         fs::write(&nox, &source).unwrap();
-        let report = parse_json(&check(root, &args, 1));
+        let report = check_json(root, &args, 1);
         assert_eq!(report["inputs"], serde_json::json!(["noxfile.py"]));
         let findings = report["diagnostics"].as_array().unwrap();
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0]["primary"]["line"], 4);
         assert_eq!(findings[0]["related"]["line"], 1);
         fs::write(&nox, source.replace("mqt-nox-extra", "MqT._Nox[test]~=1.1")).unwrap();
-        check(root, &args, 0);
+        check_json(root, &args, 0);
     }
     for source in [
         "import mqt.nox".to_owned(),
@@ -90,10 +83,10 @@ fn nox102_checks_script_metadata_and_top_level_imports_only() {
         "# /// script\n# dependencies = []\nimport mqt.nox".to_owned(),
     ] {
         fs::write(&nox, source).unwrap();
-        check(root, &args, 0);
+        check_json(root, &args, 0);
     }
     fs::write(&nox, format!("{script}\n{script}import mqt.nox")).unwrap();
-    check(root, &args, 2);
+    super::check_error(root, &args, "Multiple script blocks");
     check(
         root,
         &["--isolated", "--select", "NOX102", "pyproject.toml"],
@@ -176,12 +169,7 @@ fn nox103_fixes_only_unambiguous_group_literals() {
     assert_eq!(issues.len(), 2);
     assert_eq!(issues[0]["code"], "NOX101");
     assert_eq!(issues[1]["code"], "NOX108");
-    assert!(
-        issues[1]["message"]
-            .as_str()
-            .unwrap()
-            .contains("`Test-Base`")
-    );
+    assert_contains(&issues[1]["message"], "`Test-Base`");
     assert_eq!(report["changed"], serde_json::json!(["noxfile.py"]));
     let expected = source
         .replace("'build'", "'BUILD'")

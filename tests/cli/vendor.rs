@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{assert_contains, check, check_json};
 use std::fs;
 
 const VERSION: &str = "vendor/demo/1.0";
@@ -73,8 +73,14 @@ fn selects_one_snapshot_and_reports_each_drift_at_its_digest() {
     .unwrap();
     check(root, &["--select", "VENDOR", MANIFEST], 0);
     fs::remove_file(root.join(HEADER)).unwrap();
-    let missing = check(root, &["--select", "VENDOR", "--json", HEADER], 1);
-    assert!(missing.contains("VENDOR102") && missing.contains("include/demo.h"));
+    missing_header(root);
+}
+
+fn missing_header(root: &std::path::Path) {
+    let report = check_json(root, &["--select", "VENDOR", HEADER], 1);
+    let issue = &report["diagnostics"][0];
+    assert_eq!(issue["code"], "VENDOR102");
+    assert_contains(&issue["message"], "include/demo.h");
 }
 
 #[cfg(unix)]
@@ -87,6 +93,5 @@ fn never_follows_a_symlink_in_the_recorded_inventory() {
     fs::write(files.join("LICENSE"), "Example notice\n").unwrap();
     std::os::unix::fs::symlink(files.join("LICENSE"), root.join(HEADER)).unwrap();
     fs::write(root.join(MANIFEST),format!(r#"{{"embedded_version":"1.0","files":{{"include/demo.h":"{NOTICE}","LICENSE":"{NOTICE}"}}}}"#)).unwrap();
-    let output = check(root, &["--select", "VENDOR", "--json", HEADER], 1);
-    assert!(output.contains("VENDOR102") && output.contains("include/demo.h"));
+    missing_header(root);
 }

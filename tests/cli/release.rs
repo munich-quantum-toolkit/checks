@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, parse_json};
+use super::{check, check_json};
 use std::fs;
 
 const PEOPLE: &str = "<!-- Contributor links (sorted alphabetically) -->";
@@ -73,14 +73,9 @@ fn rel101_leaves_ambiguous_pr_targets_for_review_after_other_edits() {
     let report = check_json(root, &["--select", "REL101"], 1);
     assert_eq!(report["inputs"], serde_json::json!(["CHANGELOG.md"]));
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
-    let result = check(
-        root,
-        &["--select", "ALL", "--fix", "--json", "CHANGELOG.md"],
-        1,
-    );
+    let after = check_json(root, &["--select", "ALL", "--fix", "CHANGELOG.md"], 1);
     let fixed = source.replace("pdf/2311.03454.pdf", "abs/2311.03454");
     assert_eq!(fs::read_to_string(path).unwrap(), fixed);
-    let after = parse_json(&result);
     let remaining = &after["diagnostics"][0];
     assert_eq!(remaining["code"], "REL101");
     assert!(remaining["replacement"].is_null());

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{assert_contains, check, check_json};
 use std::fs;
 
 #[test]
@@ -52,12 +52,7 @@ repos=[{repo="local",hooks=[
             related["bytes"]["start"],
             hooks.find("ruff-format").unwrap()
         );
-        assert!(
-            issues[0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("ruff-format")
-        );
+        assert_contains(&issues[0]["message"], "ruff-format");
     }
     fs::write(root.join(config), hooks.replace("pre-push", "manual")).unwrap();
     assert_eq!(result(config, 0)["diagnostics"], serde_json::json!([]));

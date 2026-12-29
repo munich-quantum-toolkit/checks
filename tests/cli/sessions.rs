@@ -15,15 +15,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json, parse_json};
+use super::{assert_contains, check, check_json};
 use std::fs;
 
 const PATH: &str = ".github/workflows/test.yml";
 const CALL: &str =
     "    uses: munich-quantum-toolkit/workflows/.github/workflows/reusable-python-tests.yml@v3.1.2";
 
-fn migrate(root: &std::path::Path, rules: &str, status: i32) -> String {
-    check(
+fn migrate(root: &std::path::Path, rules: &str, status: i32) -> serde_json::Value {
+    check_json(
         root,
         &[
             "--select",
@@ -32,7 +32,6 @@ fn migrate(root: &std::path::Path, rules: &str, status: i32) -> String {
             "--fix",
             "--allow-migration",
             "CI104",
-            "--json",
         ],
         status,
     )
@@ -78,7 +77,8 @@ fn wraps_only_direct_names_and_preserves_unrelated_diagnostics() {
         .replace("typo-3.14", "'[\"typo-3.14\"]'");
     for _ in 0..2 {
         let report = migrate(dir.path(), "CI104,CI105", 1);
-        assert!(report.contains("CI105") && report.contains("typo-3.14"));
+        assert_eq!(report["diagnostics"][0]["code"], "CI105");
+        assert_contains(&report["diagnostics"][0]["message"], "typo-3.14");
         assert_eq!(fs::read_to_string(&path).unwrap(), expected);
     }
 }
@@ -124,7 +124,7 @@ fn explicit_nulls_require_lists_instead_of_default_sessions() {
     let source =
         format!("jobs:\n  test:\n{CALL}\n    with:\n      sessions: null\n      draft-sessions:\n");
     fs::write(&path, &source).unwrap();
-    let report = parse_json(&migrate(dir.path(), "CI104,CI105", 1));
+    let report = migrate(dir.path(), "CI104,CI105", 1);
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 2);
     assert!(
@@ -144,17 +144,12 @@ fn checks_defaults_overrides_and_aliased_registrations_from_either_input() {
     let source = format!("jobs:\n  test:\n{CALL}\n");
     fs::write(&path, &source).unwrap();
     let run = |file: &str, status| {
-        check(
-            dir.path(),
-            &["--select", "CI105", "--strict", "--json", file],
-            status,
-        )
+        check_json(dir.path(), &["--select", "CI105", "--strict", file], status)
     };
-    let result = run(PATH, 1);
-    assert_eq!(result, run("noxfile.py", 1));
-    let report = parse_json(&result);
+    let report = run(PATH, 1);
+    assert_eq!(report, run("noxfile.py", 1));
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
-    assert!(result.contains("minimums"));
+    assert_contains(&report["diagnostics"][0]["message"], "minimums");
     fs::write(
         &path,
         format!("{source}    with:\n      sessions: '[\"run-model(x=1)\",\"tests-3.14\"]'\n"),
@@ -222,8 +217,11 @@ def minimums(s): pass
         "jobs:\n  test:\n{CALL}\n    with:\n      sessions: '[\"tests-3.12\"]'\n      draft-sessions: '[\"minimums-3.10\"]'\n"
     );
     fs::write(root.join(PATH), workflow).unwrap();
-    let args = ["--select", "CI105", "--strict", "--json"];
-    assert!(check(root, &args, 1).contains("minimums-3.10"));
+    let args = ["--select", "CI105", "--strict"];
+    assert_contains(
+        &check_json(root, &args, 1)["diagnostics"][0]["message"],
+        "minimums-3.10",
+    );
     for valid in [
         source.replace("'3.11'", "'3.10'"),
         source.replace("['3.11', '3.12']", "nox.project.python_versions(project)"),
@@ -231,7 +229,7 @@ def minimums(s): pass
         format!("PY = versions()\n{source}"),
     ] {
         fs::write(root.join("noxfile.py"), valid).unwrap();
-        check(root, &args, 0);
+        check_json(root, &args, 0);
     }
 }
 

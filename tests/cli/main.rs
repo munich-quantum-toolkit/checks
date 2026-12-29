@@ -15,7 +15,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output},
+};
 
 mod bind;
 mod ci;
@@ -61,7 +65,7 @@ repos=[
 }
 
 #[track_caller]
-fn check(root: &Path, args: &[&str], status: i32) -> String {
+fn run_check(root: &Path, args: &[&str], status: i32) -> Output {
     let output = Command::new(env!("CARGO_BIN_EXE_mqt-checks"))
         .current_dir(root)
         .arg("check")
@@ -73,25 +77,51 @@ fn check(root: &Path, args: &[&str], status: i32) -> String {
         Some(status),
         "check {args:?}: {output:?}"
     );
-    String::from_utf8(output.stdout).unwrap()
+    output
+}
+
+#[track_caller]
+fn check(root: &Path, args: &[&str], status: i32) -> String {
+    String::from_utf8(run_check(root, args, status).stdout).unwrap()
+}
+
+#[track_caller]
+fn check_error(root: &Path, args: &[&str], reason: &str) {
+    let output = run_check(root, args, 2);
+    assert!(output.stdout.is_empty(), "{args:?}");
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains(reason), "Expected {reason:?} in {error}");
 }
 
 #[track_caller]
 fn migrate_in_both_orders(path: &Path, source: &str, a: &str, b: &str) -> String {
     let both = format!("{a},{b}");
     let fix = |codes: &str, status| {
-        check(
+        let report = check_json(
             path.parent().unwrap(),
             &["--select", &both, "--fix", "--allow-migration", codes],
             status,
-        )
+        );
+        assert_eq!(
+            report["changed"],
+            serde_json::json!([path.file_name().unwrap().to_str().unwrap()]),
+            "{codes}"
+        );
+        report
     };
     fs::write(path, source).unwrap();
     fix(&both, 0);
     let expected = fs::read_to_string(path).unwrap();
     for (first, second) in [(a, b), (b, a)] {
         fs::write(path, source).unwrap();
-        fix(first, 1);
+        let report = fix(first, 1);
+        let remaining: std::collections::BTreeSet<_> = report["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["code"].as_str().unwrap())
+            .collect();
+        assert_eq!(remaining, second.split(',').collect(), "{first}");
         fix(second, 0);
         assert_eq!(
             fs::read_to_string(path).unwrap(),
@@ -105,7 +135,19 @@ fn migrate_in_both_orders(path: &Path, source: &str, a: &str, b: &str) -> String
 #[track_caller]
 fn check_json(root: &Path, args: &[&str], status: i32) -> serde_json::Value {
     let args = [&["--json"], args].concat();
-    parse_json(&check(root, &args, status))
+    let report = parse_json(&check(root, &args, status));
+    let incomplete =
+        args.contains(&"--strict") && !report["skipped"].as_array().unwrap().is_empty();
+    assert_eq!(status == 2, incomplete, "{args:?}");
+    report
+}
+
+#[track_caller]
+fn assert_contains(field: &serde_json::Value, text: &str) {
+    assert!(
+        field.as_str().is_some_and(|s| s.contains(text)),
+        "Expected {text:?} in {field}"
+    );
 }
 
 #[track_caller]
@@ -165,7 +207,7 @@ fn only_root_dependency_requests_need_project_metadata() {
         fs::write(root.join(path), other).unwrap();
         check_json(root, &args, 0);
         fs::write(root.join(path), local).unwrap();
-        check(root, &args, 2);
+        check_error(root, &args, "pyproject.toml: TOML parse error");
     }
 }
 
@@ -187,18 +229,26 @@ fn selection_precedes_input_reads() {
         ],
         0,
     );
-    check(dir.path(), &["--select", "NOX101", "noxfile.py"], 2);
-    check(dir.path(), &["--select", "DOCC102", "note.md"], 2);
+    check_error(
+        dir.path(),
+        &["--isolated", "--select", "NOX101", "noxfile.py"],
+        "Cannot parse noxfile.py",
+    );
+    check_error(
+        dir.path(),
+        &["--isolated", "--select", "DOCC102", "note.md"],
+        "Unknown rule or category",
+    );
 }
 
 #[test]
 fn migration_approval_requires_a_write() {
     let dir = tempfile::tempdir().unwrap();
     for option in ["--diff", "--show-plan"] {
-        check(
+        check_error(
             dir.path(),
             &["--select", "CPP106", option, "--allow-migration", "CPP106"],
-            2,
+            "--allow-migration",
         );
     }
 }
@@ -239,7 +289,7 @@ fn a_read_only_destination_prevents_the_entire_batch() {
     let patch = check(root, &["--select", "DOC102", "--diff"], 1);
     assert!(patch.contains("a.md") && patch.contains("b.md"));
     let fix = ["--select", "DOC102", "--fix"];
-    check(root, &fix, 2);
+    check_error(root, &fix, "Cannot safely update b.md");
     fs::set_permissions(&last, original).unwrap();
     assert_eq!(fs::read_to_string(&first).unwrap(), source);
     assert_eq!(fs::read_to_string(&last).unwrap(), source);
@@ -261,7 +311,11 @@ fn refuses_symlink_writes() {
     let path = dir.path().join("target");
     fs::write(&path, source).unwrap();
     std::os::unix::fs::symlink(&path, dir.path().join("link.md")).unwrap();
-    check(dir.path(), &["--select", "DOC102", "--fix", "link.md"], 2);
+    check_error(
+        dir.path(),
+        &["--select", "DOC102", "--fix", "link.md"],
+        "Expected a regular file",
+    );
     assert_eq!(fs::read_to_string(path).unwrap(), source);
 }
 
@@ -307,11 +361,10 @@ DOC102="warning"
         ),
     )
     .unwrap();
-    check(root, &[], 2);
+    check_error(root, &[], "Configure MQT Checks in one file only");
     fs::remove_file(root.join("mqt-checks.toml")).unwrap();
-    let pyproject = check(root, &["--json"], 0);
     report["inputs"] = serde_json::json!(["note.md", "pyproject.toml"]);
-    assert_eq!(report, parse_json(&pyproject));
+    assert_eq!(report, check_json(root, &[], 0));
 }
 
 #[test]
@@ -325,7 +378,8 @@ fn strict_skips_prevent_writes() {
         "mqt.nox.tests(session, groups=names)",
     )
     .unwrap();
-    check(root, &["--strict", "--select", "DOC,NOX", "--fix"], 2);
+    let report = check_json(root, &["--strict", "--select", "DOC,NOX", "--fix"], 2);
+    assert_eq!(report["changed"], serde_json::json!([]));
     assert_eq!(fs::read_to_string(root.join("note.md")).unwrap(), note);
 }
 
@@ -375,13 +429,10 @@ fn shared_inputs_can_be_required_or_optional() {
 fn all_selects_the_catalog_and_respects_exceptions() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    let all = parse_json(&check(root, &["--select", "ALL", "--show-plan"], 0));
+    let all = check_json(root, &["--select", "ALL", "--show-plan"], 0);
     let codes: Vec<_> = mqt_checks::rules::RULES.iter().map(|r| r.code).collect();
     assert_eq!(all["selected"], serde_json::json!(codes));
-    assert_eq!(
-        parse_json(&check(root, &["--isolated", "--show-plan"], 0)),
-        all
-    );
+    assert_eq!(check_json(root, &["--isolated", "--show-plan"], 0), all);
     fs::write(
         root.join("pyproject.toml"),
         "[tool.mqt-checks]\nselect = []",
@@ -440,19 +491,15 @@ set(DEP_REV main)
 FetchContent_Declare(dep GIT_TAG ${DEP_REV})
 "#;
     fs::write(root.join("cmake/ExternalDependencies.cmake"), dependencies).unwrap();
-    let mut cli = Command::new(env!("CARGO_BIN_EXE_mqt-checks"));
-    cli.current_dir(root).args([
-        "check",
+    let args = [
         "--select",
         "DOC102,MLIR101,MLIR102,CPP106,CMAKE101",
         "--diff",
-    ]);
-    let preview = cli.output().unwrap();
-    assert_eq!(preview.status.code(), Some(1));
+    ];
+    let preview = run_check(root, &args, 1);
     assert!(!preview.stdout.is_empty());
     assert!(!String::from_utf8_lossy(&preview.stderr).contains("error["));
-    let strict = cli.arg("--strict").output().unwrap();
-    assert_eq!(strict.status.code(), Some(2));
+    let strict = run_check(root, &[&args[..], &["--strict"]].concat(), 2);
     assert!(strict.stdout.is_empty());
     let text = String::from_utf8(strict.stderr).unwrap();
     assert!(text.contains("README.md:2:11"));
@@ -538,7 +585,7 @@ CPP106="warning""#,
     let after = check(root, &["--statistics", "--fix"], 0);
     assert_eq!(rows(after), summary[..1]);
     for option in ["--json", "--show-plan", "--diff"] {
-        check(root, &["--statistics", option], 2);
+        check_error(root, &["--statistics", option], "statistics");
     }
 }
 
@@ -555,8 +602,7 @@ fn nested_directory_checks_respect_parent_ignores_and_explicit_files() {
     }
     let inputs = |paths: &[&str]| {
         let args = [&["--select", "DOC103", "--show-plan"][..], paths].concat();
-        let report = parse_json(&check(root, &args, 0));
-        report["inputs"].clone()
+        check_json(root, &args, 0)["inputs"].clone()
     };
     for paths in [&["."][..], &["docs"], &["docs", "docs/api", "."]] {
         assert_eq!(inputs(paths), serde_json::json!(["docs/readme.md"]));

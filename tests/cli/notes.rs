@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{assert_contains, check_json};
 use std::fs;
 
 const JOB: &str = "jobs:
@@ -74,19 +74,24 @@ fn broken_links_and_inline_inputs_stay_manual() {
         "--select",
         "CI111,CI112",
         "--strict",
-        "--json",
         "--fix",
         "--allow-migration",
         "CI112",
     ];
-    let broken = check(root, &args, 1);
-    assert!(broken.contains("missing `CHANGELOG.md`"));
-    assert!(broken.contains("missing `UPGRADING.md`"));
+    let broken = check_json(root, &args, 1);
+    for (i, document) in ["CHANGELOG.md", "UPGRADING.md"].into_iter().enumerate() {
+        let issue = &broken["diagnostics"][i];
+        assert_contains(&issue["message"], &format!("missing `{document}`"));
+    }
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
     fs::write(root.join("UPGRADING.md"), "Guide").unwrap();
     fs::write(root.join("CHANGELOG.md"), "Notes").unwrap();
     let inline = format!("{JOB} {{version: 1.0.0}}\n");
     fs::write(&path, &inline).unwrap();
-    assert!(check(root, &args, 1).contains("omits the upgrade guide"));
+    let after = check_json(root, &args, 1);
+    assert_contains(
+        &after["diagnostics"][0]["message"],
+        "omits the upgrade guide",
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), inline);
 }
