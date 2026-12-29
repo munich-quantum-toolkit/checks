@@ -153,7 +153,8 @@ impl Analysis<'_> {
             }
             if selection.first.is_none() {
                 let range = field_range(item, "id", &hook.id, source)?;
-                selection.first = Some(super::ci::string_span(path, source, range, &hook.id.value));
+                let id = super::ci::string_range(source, range, &hook.id.value);
+                selection.first = Some(Span::new(path, source, id));
             }
             // Other remote manifests can supply stages that override the root defaults.
             let stages = if hook.stages.is_empty()

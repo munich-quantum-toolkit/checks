@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, Span, Violation, Workflow, yaml_range};
+use super::{Check, Fix, Rule, Source, Violation, Workflow, yaml_range};
 use anyhow::Result;
 use serde_json::Value;
 
@@ -25,7 +25,7 @@ pub const REDUNDANT: Rule = rule!(
     Fix::Safe,
     Check::Workflow {
         configs: &[],
-        run: |wf, path, inputs, _| check(wf, path, inputs),
+        run: |wf, file, _, _| check(wf, file),
     },
 );
 
@@ -53,8 +53,8 @@ fn inherited(workflow: &str, key: &str, value: &Value) -> bool {
     }
 }
 
-fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+fn check(wf: &Workflow, file: &Source) -> Result<Vec<Violation>> {
+    let source = file.text;
     let mut findings = Vec::new();
     for (job, call) in &wf.jobs {
         let Some((workflow, uses)) = call.cpp_workflow() else {
@@ -76,7 +76,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>>
             let line = crate::rules::setting_line(source, &span, key).filter(|_| !wf.has_anchors);
             let replacement = line.is_some().then(String::new);
             findings.push(Violation {
-                primary: Span::new(path, source, line.unwrap_or(span)),
+                primary: file.span(line.unwrap_or(span)),
                 related: None,
                 message: format!(
                     "Job `{job}` repeats the MQT Workflows {} default for `{key}`",
@@ -98,7 +98,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>>
             let before = source[..first.primary.bytes.start].trim_end();
             let start = crate::diagnostic::line_start(before);
             if before[start..].trim_start() == "with:" {
-                first.primary = Span::new(path, source, start..first.primary.bytes.end);
+                first.primary = file.span(start..first.primary.bytes.end);
             } else {
                 first.replacement = None;
             }

@@ -15,7 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, Span, Spanned, Violation, Workflow, location, yaml_range};
+use super::{
+    Analysis, Check, Fix, Rule, Source, Spanned, Violation, Workflow, uses_range, yaml_range,
+};
 use anyhow::Result;
 use serde_json::Value;
 
@@ -35,7 +37,7 @@ pub const BUILD: Rule = rule!(
     Fix::None,
     Check::Workflow {
         configs: &["noxfile.py"],
-        run: |wf, path, inputs, skipped| super::check_session(wf, path, inputs, skipped, &BUILD),
+        run: |wf, file, inputs, skipped| super::check_session(wf, file, inputs, skipped, &BUILD),
     },
 );
 
@@ -64,7 +66,7 @@ pub(super) fn builders(wf: &Workflow) -> Vec<(&str, &Spanned<String>)> {
 
 fn publish(
     wf: &Workflow,
-    path: &str,
+    file: &Source,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Violation>> {
@@ -72,7 +74,7 @@ fn publish(
     if !triggered(&wf.on, "workflow_run") {
         return Ok(findings);
     }
-    let source = &inputs.files[path];
+    let (path, source) = (file.path, file.text);
     for (job, call) in &wf.jobs {
         let Some(uses) = call.calls(DOCS) else {
             continue;
@@ -82,10 +84,7 @@ fn publish(
                 input.value.as_str().unwrap_or_default(),
                 yaml_range(input, source)?,
             ),
-            None => (
-                r#"[".github/workflows/ci.yml"]"#,
-                location(path, source, uses)?.bytes,
-            ),
+            None => (r#"[".github/workflows/ci.yml"]"#, uses_range(source, uses)?),
         };
         let Some(values) = call.choices(raw) else {
             skipped.push(format!(
@@ -96,7 +95,7 @@ fn publish(
         for text in values {
             let mut issue = |message, range| {
                 findings.push(Violation {
-                    primary: Span::new(path, source, range),
+                    primary: file.span(range),
                     related: None,
                     message,
                     help: "List only trusted builder paths as a JSON array in `build-workflows`"

@@ -111,14 +111,16 @@ fn follows_the_named_detection_job_and_skips_dynamic_filters() {
     if: >-
       contains(fromJSON(needs.one.outputs.matched-additional-filters), 'sdk') ||
       contains(fromJSON(needs.two.outputs.matched-additional-filters), 'sdk') ||
+      contains(fromJSON(needs.two.outputs.matched-additional-filters), 'sdk') ||
       contains(fromJSON(needs.three.outputs.matched-additional-filters), 'sdk')
 "#
     );
     let (after, report) = run(&source, 2);
     assert_eq!(after, source);
     let found = report["diagnostics"].as_array().unwrap();
-    assert_eq!(found.len(), 1);
+    assert_eq!(found.len(), 2);
     assert_eq!(found[0]["code"], "CI107");
+    assert_eq!(found[1]["primary"]["line"], 17);
     assert_eq!(found[0]["primary"]["line"], 16);
     assert_eq!(found[0]["related"]["line"], 7);
     assert_eq!(report["skipped"].as_array().unwrap().len(), 2);

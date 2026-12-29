@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, Span, Step, Violation, Workflow, yaml_range};
+use super::{Check, Fix, Rule, Source, Step, Violation, Workflow, yaml_range};
 use anyhow::Result;
 use regex::Regex;
 use std::{collections::BTreeSet, ops::Range, sync::LazyLock};
@@ -26,7 +26,7 @@ pub const CONDITION: Rule = rule!(
     Fix::Migration,
     Check::Workflow {
         configs: &[],
-        run: |wf, path, inputs, _| check(wf, path, inputs, &CONDITION),
+        run: |wf, file, _, _| check(wf, file, &CONDITION),
     },
 );
 
@@ -36,7 +36,7 @@ pub const EXCEPTIONS: Rule = rule!(
     Fix::None,
     Check::Workflow {
         configs: &[],
-        run: |wf, path, inputs, _| check(wf, path, inputs, &EXCEPTIONS),
+        run: |wf, file, _, _| check(wf, file, &EXCEPTIONS),
     },
 );
 
@@ -114,8 +114,8 @@ fn exception_span(source: &str, bytes: Range<usize>, name: &str) -> Range<usize>
     }
 }
 
-fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+fn check(wf: &Workflow, file: &Source, rule: &Rule) -> Result<Vec<Violation>> {
+    let source = file.text;
     let mut findings = Vec::new();
     for (job, call) in &wf.jobs {
         let Some(needs) = &call.needs else { continue };
@@ -131,7 +131,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                         wf.has_anchors,
                     );
                     findings.push(Violation {
-                        primary: Span::new(path, source, span),
+                        primary: file.span(span),
                         related: None,
                         message: format!(
                             "Gate `{job}` skips evaluation when a dependency fails or is skipped"
@@ -161,8 +161,8 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                     let bytes = yaml_range(input, source)?;
                     let span = exception_span(source, bytes, &name);
                     findings.push(Violation {
-                        primary: Span::new(path, source, span),
-                        related: Some(Span::new(path, source, range.clone())),
+                        primary: file.span(span),
+                        related: Some(file.span(range.clone())),
                         message: format!(
                             "Gate `{job}` lists `{name}` in `{field}` outside its `needs` list"
                         ),

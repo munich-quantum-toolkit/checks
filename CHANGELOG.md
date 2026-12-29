@@ -159,6 +159,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- `CI107` points to each repeated filter expression in a workflow condition.
+  ([#182]) ([**@burgholzer**])
 - `REL105` preserves links whose one-sided emphasis already resolves to a
   destination. ([#180]) ([**@burgholzer**])
 - `CPP107` and `CPP108` ignore example markers inside C++ strings and ordinary
@@ -658,6 +660,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#182]: https://github.com/munich-quantum-toolkit/checks/pull/182
 [#180]: https://github.com/munich-quantum-toolkit/checks/pull/180
 [#179]: https://github.com/munich-quantum-toolkit/checks/pull/179
 [#176]: https://github.com/munich-quantum-toolkit/checks/pull/176

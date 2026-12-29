@@ -27,7 +27,7 @@ pub(super) mod sessions;
 use super::{Analysis, Check, Fix, Rule, package::PATH, selectors};
 use crate::{
     HOOK_CONFIGS,
-    diagnostic::{Span, Violation},
+    diagnostic::{Source, Span, Violation},
 };
 use anyhow::{Context, Result};
 use regex::Regex;
@@ -68,7 +68,7 @@ pub const STUBS: Rule = rule!(
     Fix::None,
     Check::Workflow {
         configs: &["noxfile.py"],
-        run: |wf, path, inputs, skipped| check_session(wf, path, inputs, skipped, &STUBS),
+        run: |wf, file, inputs, skipped| check_session(wf, file, inputs, skipped, &STUBS),
     },
 );
 
@@ -279,12 +279,12 @@ pub const SELECTOR: Rule = rule!(
     Fix::Migration,
     Check::Workflow {
         configs: &[PATH],
-        run: |wf, path, inputs, _| shell(wf, path, inputs),
+        run: |wf, file, inputs, _| shell(wf, file, inputs),
     },
 );
 
-fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+fn shell(workflow: &Workflow, file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
+    let source = file.text;
     let redirected = |defaults: &Option<Value>| {
         defaults
             .as_ref()
@@ -298,7 +298,6 @@ fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Viola
         return Ok(vec![]);
     }
     let project = inputs.project()?;
-    let file = crate::diagnostic::Source::new(path, source);
     let mut findings = Vec::new();
     for job in workflow.jobs.values().filter(|j| !redirected(&j.defaults)) {
         for step in &job.steps {
@@ -311,7 +310,7 @@ fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Viola
                 continue;
             };
             let decoded = run.value.trim();
-            let mut visit = |line| findings.extend(selectors::shell(&file, line, project));
+            let mut visit = |line| findings.extend(selectors::shell(file, line, project));
             // YAML folds some newlines into spaces. Keep byte positions in the original scalar.
             if !decoded.contains('\n')
                 && script
@@ -349,12 +348,11 @@ fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Viola
 
 fn check_ty(
     workflow: &Workflow,
-    path: &str,
+    file: &Source,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
-    let calls = workflow.lint_jobs(path, &TY_HOOK, skipped);
+    let calls = workflow.lint_jobs(file.path, &TY_HOOK, skipped);
     if calls.is_empty() {
         return Ok(vec![]);
     }
@@ -377,7 +375,7 @@ fn check_ty(
     let mut findings = Vec::new();
     for (job, uses) in calls {
         findings.push(Violation {
-            primary: location(path, source, uses)?,
+            primary: location(file, uses)?,
             related: selection.first.clone(),
             message: format!("Job `{job}` requests `ty` but {reason}"),
             help: format!("{action} in {name} or set `enable-ty: false` for this job"),
@@ -441,30 +439,28 @@ fn literal(raw: &str, value: &str) -> bool {
     raw == value || raw == format!("'{value}'") || raw == format!("\"{value}\"")
 }
 
-fn location(path: &str, source: &str, uses: &Spanned<String>) -> Result<Span> {
-    Ok(string_span(
-        path,
-        source,
-        yaml_range(uses, source)?,
-        &uses.value,
-    ))
+fn location(file: &Source, uses: &Spanned<String>) -> Result<Span> {
+    Ok(file.span(uses_range(file.text, uses)?))
 }
 
-pub(super) fn string_span(path: &str, source: &str, range: Range<usize>, text: &str) -> Span {
+fn uses_range(source: &str, uses: &Spanned<String>) -> Result<Range<usize>> {
+    Ok(string_range(source, yaml_range(uses, source)?, &uses.value))
+}
+
+pub(super) fn string_range(source: &str, range: Range<usize>, text: &str) -> Range<usize> {
     let start = range.start;
-    let range = source[range.clone()]
+    source[range.clone()]
         .find(text)
-        .map_or(range, |i| start + i..start + i + text.len());
-    Span::new(path, source, range)
+        .map_or(range, |i| start + i..start + i + text.len())
 }
 
 fn check_version(
     workflow: &Workflow,
-    path: &str,
-    inputs: &Analysis,
+    file: &Source,
+    _: &Analysis,
     _: &mut Vec<String>,
 ) -> Result<Vec<Violation>> {
-    let source = &inputs.files[path];
+    let source = file.text;
     let minimum = super::version_triplet(&MINIMUM[1..]).unwrap();
     let mut findings = Vec::new();
     for uses in workflow.jobs.values().flat_map(|job| {
@@ -508,7 +504,7 @@ fn check_version(
             format!("{updated} # {MINIMUM}")
         });
         findings.push(Violation {
-            primary: Span::new(path, source, range),
+            primary: file.span(range),
             related: None,
             message: format!(
                 "Expected MQT Workflows {MINIMUM} or newer with a matching release tag"
@@ -524,7 +520,7 @@ fn check_version(
 
 fn check_session(
     workflow: &Workflow,
-    path: &str,
+    file: &Source,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
     rule: &Rule,
@@ -533,7 +529,7 @@ fn check_session(
         (
             "stubs",
             super::bind::STUBS,
-            workflow.lint_jobs(path, rule, skipped),
+            workflow.lint_jobs(file.path, rule, skipped),
         )
     } else {
         ("docs", "mqt.nox.docs", docs::builders(workflow))
@@ -547,8 +543,8 @@ fn check_session(
             Some(true) => return Ok(vec![]),
             None => {
                 skipped.push(format!(
-                    "{} dynamic Nox session registration for {path}",
-                    rule.code
+                    "{} dynamic Nox session registration for {}",
+                    rule.code, file.path
                 ));
                 return Ok(vec![]);
             }
@@ -558,7 +554,7 @@ fn check_session(
     let mut findings = Vec::new();
     for (job, uses) in calls {
         findings.push(Violation {
-            primary: location(path, &inputs.files[path], uses)?,
+            primary: location(file, uses)?,
             related: related.clone(),
             message: format!("Job `{job}` requires a Nox `{name}` session"),
             help: if name == "stubs" {
