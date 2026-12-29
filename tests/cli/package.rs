@@ -129,6 +129,7 @@ fn package_groups_resolve_across_includes_defaults_and_wheel_overrides() {
 "Test-Base" = ["TEST.BASE"]
 dev = [{ include-group = 'test__base' }]
 [tool.uv]
+required-version = '>=1.0.0'
 default-groups = ["DEV"]
 [tool.cibuildwheel]
 test-groups = ["dev", "TEST.BASE"] # TEST.BASE
@@ -300,6 +301,7 @@ base-group = []
 base_group = []
 test = []
 [tool.uv]
+required-version = '>=1.0.0'
 default-groups = "all"
 [tool.cibuildwheel]
 test-groups = ["BASE.GROUP", "T\u0045ST", """TEST"""]
@@ -330,6 +332,110 @@ test-groups = ["unrelated"]
     assert_eq!(diagnostics[1]["code"], "LINT102");
 }
 
+const UV: &str = env!("MQT_UV_MINIMUM");
+
+#[test]
+fn shared_uv_floor_preserves_newer_constraints_and_standalone_precedence() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("pyproject.toml");
+    let args = [
+        "--select",
+        "PKG110",
+        "--fix",
+        "--allow-migration",
+        "PKG110",
+        "pyproject.toml",
+    ];
+    let setting = format!("required-version = \">={UV}\"");
+    let absent = "[project]\r\nname='demo'\r\n";
+    fs::write(&path, absent).unwrap();
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        format!("{absent}\r\n[tool.uv]\r\n{setting}\r\n")
+    );
+    let project = "[tool.uv] # policy\r\npackage = false";
+    fs::write(&path, project).unwrap();
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        project.replace("\r\n", &format!("\r\n{setting}\r\n"))
+    );
+    let uv = root.join("uv.toml");
+    for (spec, status) in [
+        (">=1.2", 0),
+        ("==1.0", 0),
+        ("==1.3.*", 0),
+        (">=1.3,<1.4", 0),
+        (">=0.1,<0.12", 1),
+        ("==0.9", 1),
+        ("<0.14", 1),
+    ] {
+        let text = format!("required-version='{spec}'");
+        fs::write(&uv, &text).unwrap();
+        check(root, &args, status);
+        assert_eq!(fs::read_to_string(&uv).unwrap(), text);
+    }
+    fs::write(&uv, "[pip]\nindex-url = 'https://example.com'\n").unwrap();
+    check(root, &args, 0);
+    assert!(
+        fs::read_to_string(&uv)
+            .unwrap()
+            .starts_with(&format!("{setting}\n[pip]"))
+    );
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        project.replace("\r\n", &format!("\r\n{setting}\r\n"))
+    );
+}
+
+#[test]
+fn update_uv_and_devcontainer_in_one_pass() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("pyproject.toml");
+    fs::create_dir(root.join(".devcontainer")).unwrap();
+    let docker = root.join(".devcontainer/Dockerfile");
+    let old = "[tool.uv]\nrequired-version = '>= 0.13.4' # π\n";
+    let copy = "FROM alpine\nCOPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /usr/bin/\n";
+    fs::write(&docker, copy).unwrap();
+    let pair = "PKG108,PKG110";
+    fs::write(&path, old.replace("0.13.4", "0.13")).unwrap();
+    check(
+        root,
+        &["--select", pair, "--fix", "--allow-migration", "PKG110"],
+        1,
+    );
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        old.replace("0.13.4", UV)
+    );
+    assert_eq!(fs::read_to_string(&docker).unwrap(), copy);
+    fs::write(&path, old).unwrap();
+    let report = check_json(root, &["--select", pair, "--fix", "pyproject.toml"], 1);
+    assert_eq!(report["changed"], serde_json::json!([]));
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
+    let args = [
+        "--select",
+        pair,
+        "--fix",
+        "--allow-migration",
+        pair,
+        "pyproject.toml",
+    ];
+    check(root, &args, 0);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        old.replace("0.13.4", UV)
+    );
+    assert_eq!(
+        fs::read_to_string(docker).unwrap(),
+        copy.replace("0.13.4", UV)
+    );
+}
+
 #[test]
 fn devcontainer_uses_the_effective_uv_floor_and_one_literal_image() {
     let dir = tempfile::tempdir().unwrap();
@@ -338,15 +444,15 @@ fn devcontainer_uses_the_effective_uv_floor_and_one_literal_image() {
     fs::create_dir(root.join(".devcontainer")).unwrap();
     fs::write(
         root.join("pyproject.toml"),
-        "[tool.uv]\nrequired-version = '>=0.9.9'",
+        "[tool.uv]\nrequired-version = '>=1.2.0'",
     )
     .unwrap();
     let docker = root.join(path);
-    let copy = "COPY --from=ghcr.io/astral-sh/uv:0.11.25 /uv /uvx /usr/local/bin/";
+    let copy = "COPY --from=ghcr.io/astral-sh/uv:1.2.0 /uv /uvx /usr/local/bin/";
     let recipe = format!("FROM base\r\n# π\r\n{copy}\r\n");
     fs::write(&docker, &recipe).unwrap();
     check(root, &["--select", "PKG", path], 0);
-    fs::write(root.join("uv.toml"), "required-version = '>=0.13.4'").unwrap();
+    fs::write(root.join("uv.toml"), "required-version = '>=1.3.1'").unwrap();
     let report = check_json(root, &["--select", "PKG", "--fix", "uv.toml"], 1);
     assert_eq!(report["diagnostics"][0]["related"]["path"], "uv.toml");
     assert_eq!(fs::read_to_string(&docker).unwrap(), recipe);
@@ -361,12 +467,12 @@ fn devcontainer_uses_the_effective_uv_floor_and_one_literal_image() {
     check(root, &args, 0);
     assert_eq!(
         fs::read_to_string(&docker).unwrap(),
-        recipe.replace("0.11.25", "0.13.4")
+        recipe.replace("1.2.0", "1.3.1")
     );
     for input in [
-        recipe.replace("0.11.25", "0.13.5"),
-        recipe.replace("0.11.25", "0.11.25@sha256:abc"),
-        recipe.replace("0.11.25", "${UV_VERSION}"),
+        recipe.replace("1.2.0", "1.3.2"),
+        recipe.replace("1.2.0", "1.2.0@sha256:abc"),
+        recipe.replace("1.2.0", "${UV_VERSION}"),
         format!("FROM build\n{recipe}"),
         format!("FROM base\nRUN <<EOF\n{copy}\nEOF\n"),
         format!("FROM base\nRUN echo \\\n# example\n{copy}\n"),

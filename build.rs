@@ -20,4 +20,10 @@ fn main() {
     let metadata: toml::Table = include_str!("pyproject.toml").parse().unwrap();
     let version = metadata["project"]["version"].as_str().unwrap();
     println!("cargo::rustc-env=MQT_CHECKS_VERSION={version}");
+    let uv = metadata["tool"]["uv"]["required-version"]
+        .as_str()
+        .unwrap()
+        .strip_prefix(">=")
+        .unwrap();
+    println!("cargo::rustc-env=MQT_UV_MINIMUM={uv}");
 }

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, version_triplet};
+use super::{Check, Fix, Rule, lint, numeric_version};
 use crate::diagnostic::{Finding, Span};
 use regex::Regex;
 use std::{
@@ -76,42 +76,70 @@ pub const CLASSIFIER: Rule = rule!(
 pub(super) const PATH: &str = "pyproject.toml";
 pub(super) const UV_CONFIGS: &[&str] = &["uv.toml", PATH];
 
-pub(super) struct UvMinimum<'a> {
-    pub version: &'a str,
-    parts: (u32, u32, u32),
-    path: &'static str,
-    requirement: &'a Item,
+pub(super) const UV_MINIMUM: &str = env!("MQT_UV_MINIMUM");
+
+pub const UV: Rule = rule!(
+    "PKG110",
+    "minimum-uv-version",
+    Fix::Migration,
+    Check::Tool {
+        configs: UV_CONFIGS,
+        run: uv,
+    },
+);
+
+pub(super) fn meets_minimum(spec: &str, minimum: &str) -> bool {
+    let floor = numeric_version(minimum).unwrap();
+    spec.split(',').any(|part| {
+        let part = part.trim();
+        let bound = part
+            .strip_prefix("==")
+            .map(|v| v.trim().strip_suffix(".*").unwrap_or(v))
+            .or_else(|| part.strip_prefix(">="))
+            .or_else(|| part.strip_prefix("~="))
+            .or_else(|| part.strip_prefix('>'));
+        bound
+            .and_then(|v| numeric_version(v.trim()))
+            .is_some_and(|v| v >= floor)
+    })
 }
 
-impl UvMinimum<'_> {
-    pub fn excludes(&self, pin: &str) -> bool {
-        version_triplet(pin).is_some_and(|version| version < self.parts)
-    }
-
-    pub fn location(&self, inputs: &Analysis) -> Option<Span> {
-        self.requirement
-            .span()
-            .map(|range| Span::new(self.path, &inputs.files[self.path], range))
+impl Project<'_> {
+    pub(super) fn uv_requirement(&self, path: &str) -> Option<&Item> {
+        self.tool_config(path, "uv")?.get("required-version")
     }
 }
 
-impl Analysis<'_> {
-    pub(super) fn uv_minimum(&self) -> anyhow::Result<Option<UvMinimum<'_>>> {
-        let Some(&path) = UV_CONFIGS.iter().find(|p| self.files.contains_key(**p)) else {
-            return Ok(None);
-        };
-        let project = self.toml(path)?;
-        Ok(project.tool_config(path, "uv").and_then(|table| {
-            let requirement = table.get("required-version")?;
-            let version = requirement.as_str()?.trim().strip_prefix(">=")?.trim();
-            Some(UvMinimum {
-                version,
-                parts: version_triplet(version)?,
-                path,
-                requirement,
+fn uv(path: &str, project: &Project) -> Option<Finding> {
+    let source = project.doc.raw();
+    let setting = format!("required-version = \">={UV_MINIMUM}\"");
+    let (range, replacement) = if let Some(value) = project.uv_requirement(path) {
+        let range = value.span()?;
+        let spec = value.as_str().unwrap_or_default();
+        if meets_minimum(spec, UV_MINIMUM) {
+            return None;
+        }
+        let replacement = spec
+            .trim()
+            .strip_prefix(">=")
+            .map(str::trim)
+            .filter(|v| {
+                numeric_version(v).is_some() && super::unquote(&source[range.clone()]) == Some(spec)
             })
-        }))
-    }
+            .map(|v| source[range.clone()].replace(v, UV_MINIMUM));
+        (range, replacement)
+    } else {
+        lint::missing(path, project, "uv", None, &setting)?
+    };
+    Some(Finding {
+        code: UV.code,
+        severity: Default::default(),
+        message: format!("Require uv {UV_MINIMUM} or newer"),
+        primary: Span::new(path, source, range),
+        related: None,
+        help: format!("Set `{setting}` or a higher minimum"),
+        replacement,
+    })
 }
 
 pub(super) fn python_minor(version: &str) -> Option<u32> {

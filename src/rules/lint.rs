@@ -110,7 +110,7 @@ fn ruff(path: &str, project: &Project) -> Option<Finding> {
         } else {
             "select = [ \"ALL\" ]"
         };
-        missing(path, project, "ruff", "lint", setting)?
+        missing(path, project, "ruff", Some("lint"), setting)?
     };
     Some(Finding {
         code: RUFF.code,
@@ -140,7 +140,7 @@ fn ty(path: &str, project: &Project) -> Option<Finding> {
         }
         (all.span()?, all.as_str().map(|_| "\"error\"".into()))
     } else {
-        missing(path, project, "ty", "rules", "all = \"error\"")?
+        missing(path, project, "ty", Some("rules"), "all = \"error\"")?
     };
     Some(Finding {
         code: TY.code,
@@ -167,7 +167,7 @@ pub(super) fn missing(
     path: &str,
     project: &Project,
     tool: &str,
-    section: &str,
+    section: Option<&str>,
     setting: &str,
 ) -> Option<(Range<usize>, Option<String>)> {
     let root = project.tool_config(path, tool);
@@ -176,7 +176,17 @@ pub(super) fn missing(
     }
     let source = project.doc.raw();
     let nl = newline(source);
-    if let Some(item) = root.and_then(|r| r.get(section)) {
+    let target = match section {
+        Some(name) => root.and_then(|r| r.get(name)),
+        None if path == PATH => root,
+        None => {
+            let at = source
+                .strip_prefix('\u{feff}')
+                .map_or(0, |text| source.len() - text.len());
+            return Some((at..at, Some(format!("{setting}{nl}"))));
+        }
+    };
+    if let Some(item) = target {
         let table = item.as_table();
         let range = item.span()?;
         if table.is_none_or(|t| t.is_dotted()) {
@@ -194,13 +204,13 @@ pub(super) fn missing(
     // Insert at a sibling header when possible. Keep Ruff before ty in either migration order.
     let (name, before) = if path == PATH {
         (
-            format!("tool.{tool}.{section}"),
+            section.map_or_else(|| format!("tool.{tool}"), |s| format!("tool.{tool}.{s}")),
             root.or_else(|| project.get(&["tool", "ty", "rules"]))
                 .or_else(|| project.get(&["tool", "ty"])),
         )
     } else {
         (
-            section.to_owned(),
+            section?.to_owned(),
             project.doc.as_table().iter().next().map(|(_, i)| i),
         )
     };

@@ -136,56 +136,6 @@ repos = [{repo = "https://github.com/astral-sh/ruff-pre-commit", hooks = [
 }
 
 #[test]
-fn uv_lock_uses_the_effective_project_minimum_and_skips_custom_commands() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    let hooks = root.join("prek.toml");
-    let source = r#"repos = [{repo = "https://github.com/astral-sh/uv-pre-commit.git", rev = '0.9.9', hooks = [{id = "uv-lock"}]}]
-"#;
-    let run = |file: &str| {
-        check_json(
-            root,
-            &[
-                "--select",
-                "PREK104",
-                "--fix",
-                "--allow-migration",
-                "PREK104",
-                file,
-            ],
-            0,
-        )
-    };
-    fs::write(
-        root.join("pyproject.toml"),
-        "[tool.uv]\nrequired-version = '>=0.9.0'",
-    )
-    .unwrap();
-    fs::write(&hooks, source).unwrap();
-    assert_eq!(run(".")["changed"], serde_json::json!([]));
-    let uv = root.join("uv.toml");
-    fs::write(&uv, "required-version = '>=0.10.0'").unwrap();
-    assert_eq!(run("uv.toml")["changed"], serde_json::json!(["prek.toml"]));
-    assert_eq!(
-        fs::read_to_string(&hooks).unwrap(),
-        source.replace("0.9.9", "0.10.0")
-    );
-    for field in [
-        "args = ['--script=a.py']",
-        "args = ['--project','other']",
-        "args = ['--no-config']",
-        "entry = 'other'",
-        "language = 'system'",
-    ] {
-        fs::write(&hooks, source.replace("id =", &format!("{field}, id ="))).unwrap();
-        assert_eq!(run(".")["changed"], serde_json::json!([]));
-    }
-    fs::write(&hooks, source).unwrap();
-    fs::write(uv, "required-version = '>=0.10.0,<0.11'").unwrap();
-    assert_eq!(run(".")["changed"], serde_json::json!([]));
-}
-
-#[test]
 fn ty_migrations_respect_hook_arguments_and_the_selected_project() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
