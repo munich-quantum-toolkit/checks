@@ -163,7 +163,7 @@ fn nox103_fixes_only_unambiguous_group_literals() {
     fs::write(&path, source).unwrap();
     fs::write(
         root.join("pyproject.toml"),
-        "[dependency-groups]\nTest-Base=['pytest']\nBUILD=['pytest']\nDocs=[]\nambiguous=[]\nAmbiguous=[]\n-invalid=[]\n",
+        "[dependency-groups]\nTest-Base=['pytest>=9.2']\nBUILD=['pytest>=9.2']\nDocs=[]\nambiguous=[]\nAmbiguous=[]\n-invalid=[]\n",
     )
     .unwrap();
     let preview = check(root, &["--select", "NOX103", "--diff", "pyproject.toml"], 1);

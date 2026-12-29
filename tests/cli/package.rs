@@ -482,3 +482,65 @@ fn devcontainer_uses_the_effective_uv_floor_and_one_literal_image() {
         assert_eq!(fs::read_to_string(&docker).unwrap(), input);
     }
 }
+
+#[test]
+fn modern_tool_bounds_are_scoped_to_dependency_groups() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = r#"[build-system]
+requires = ["sphinx"]
+[project]
+name="demo"
+dependencies=["pytest","qiskit"]
+[project.optional-dependencies]
+docs=["sphinx"]
+[dependency-groups]
+checks = ['Pytest_Xdist[psutil]>=3.8', 'qiskit', 'numpy', 'mqt-core', 'ipywidgets', "sphinx", # π
+ "pytest>=9", "pytest-cov>=7.1", "furo>=2025.12.19", "pytest-mock~=3.1.0"]
+dev=[{include-group="checks"}, "pytest>=10", "pytest>=9.2,<10", "pytest==9.2.*"]
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let before = check_json(dir.path(), &["--select", "PKG111", "--fix"], 1);
+    assert_eq!(before["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    let args = ["--select", "PKG111", "--fix", "--allow-migration", "PKG111"];
+    check(dir.path(), &args, 0);
+    check(dir.path(), &args, 0);
+    let expected = source
+        .replace("~=3.1.0", "~=3.17.0")
+        .replace("[psutil]>=3.8", "[psutil]>=3.9")
+        .replace("\"sphinx\", #", "\"sphinx>=9.0.4\", #")
+        .replace("\"pytest>=9\",", "\"pytest>=9.2\",");
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    let manual = r#"[dependency-groups]
+test = ['pytest; os_name=="posix"', "pytest==9.0", "pytest>=9,<9.1", "pytest\u003e=8"]
+"#;
+    fs::write(&path, manual).unwrap();
+    let report = check_json(dir.path(), &args, 1);
+    assert_eq!(report["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(fs::read_to_string(path).unwrap(), manual);
+}
+
+#[test]
+fn raising_tool_bounds_composes_with_coverage_insertion() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("pyproject.toml");
+    let before = "[dependency-groups]\ntest=[\"pytest\", \"pytest-xdist\"]";
+    let after =
+        "[dependency-groups]\ntest=[\"pytest>=9.2\", \"pytest-cov>=7.1\", \"pytest-xdist>=3.9\"]";
+    fs::write(root.join("noxfile.py"), "mqt.nox.tests(session)\n").unwrap();
+    let both = "PKG111,NOX108";
+    for order in [&[both][..], &["PKG111", "NOX108"], &["NOX108", "PKG111"]] {
+        fs::write(&path, before).unwrap();
+        for (i, key) in order.iter().enumerate() {
+            check(
+                root,
+                &["--select", both, "--fix", "--allow-migration", key],
+                i32::from(i + 1 < order.len()),
+            );
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), after);
+    }
+}

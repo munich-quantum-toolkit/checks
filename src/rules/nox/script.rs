@@ -16,10 +16,11 @@
 // limitations under the License.
 
 use super::{Check, Finding, Fix, NoxFile, Rule, Span};
+use crate::diagnostic::Source;
 use crate::rules::{
-    Analysis, numeric_version,
+    Analysis,
     package::{PATH, Pin, meets_minimum, pin, release_line, specifier},
-    unquote,
+    tools::outdated,
 };
 use anyhow::{Context, Result, ensure};
 use std::ops::Range;
@@ -89,7 +90,14 @@ fn development(inputs: &Analysis) -> Result<Vec<Finding>> {
         .iter()
         .filter_map(|value| {
             let spec = specifier(value.as_str()?, "mqt-nox")?;
-            minimum(&VERSIONS, PATH, source, spec, value.span()?)
+            outdated(
+                &VERSIONS,
+                &Source::new(PATH, source),
+                value.span()?,
+                "mqt-nox",
+                spec,
+                MINIMUM,
+            )
         })
         .collect())
 }
@@ -125,56 +133,6 @@ fn upgrade(dev: &Pin, script: &Pin) -> Option<String> {
             .iter()
             .all(|s| s.starts_with("~=") && !s.contains(char::is_whitespace)))
     .then(|| script.spec.to_owned())
-}
-
-fn minimum(
-    rule: &Rule,
-    path: &str,
-    source: &str,
-    spec: &str,
-    range: Range<usize>,
-) -> Option<Finding> {
-    let bounds = spec.split(';').next()?.trim();
-    let bounds = if bounds.starts_with('[') {
-        bounds.split_once(']')?.1.trim()
-    } else {
-        bounds
-    };
-    if meets_minimum(bounds, MINIMUM) {
-        return None;
-    }
-    let raw = &source[range.clone()];
-    let replacement = unquote(raw)
-        .filter(|s| specifier(s, "mqt-nox") == Some(spec))
-        .and_then(|s| {
-            let next = if spec.is_empty()
-                || spec
-                    .strip_prefix(">=")
-                    .and_then(|v| numeric_version(v.trim()))
-                    .is_some()
-            {
-                format!(">={MINIMUM}")
-            } else if spec.starts_with("~=")
-                && release_line(spec)?.split('.').next() == MINIMUM.split('.').next()
-            {
-                format!("~={MINIMUM}")
-            } else {
-                return None;
-            };
-            let at = s.trim_end().len() - spec.len() + 1;
-            Some(format!("{}{next}{}", &raw[..at], &raw[at + spec.len()..]))
-        });
-    Some(Finding {
-        code: rule.code,
-        severity: Default::default(),
-        message: format!("Require mqt-nox {MINIMUM} or newer"),
-        primary: Span::new(path, source, range),
-        related: None,
-        help: format!(
-            "Use `mqt-nox~={MINIMUM}` or a newer release line and refresh your environment"
-        ),
-        replacement,
-    })
 }
 
 fn imports_mqt_nox(node: Node, source: &str) -> bool {
@@ -280,7 +238,14 @@ fn check_dependency(file: &NoxFile) -> Result<Vec<Finding>> {
             .requirements
             .iter()
             .filter_map(|(spec, range)| {
-                minimum(&DEPENDENCY, "noxfile.py", file.source, spec, range.clone())
+                outdated(
+                    &DEPENDENCY,
+                    &Source::new("noxfile.py", file.source),
+                    range.clone(),
+                    "mqt-nox",
+                    spec,
+                    MINIMUM,
+                )
             })
             .collect());
     }
