@@ -6,10 +6,14 @@ same toolchain in the dev container as a clean CMake build.
 
 ## Example
 
-In `cmake/SetupMLIR.cmake`, the download uses the 23.1.8 SDK.
+CMake selects the 23.1.8 SDK.
 
 ```cmake cmake/SetupMLIR.cmake
 set(MQT_MLIR_MIN_VERSION "23.1" CACHE STRING "Release series")
+include("${CMAKE_CURRENT_LIST_DIR}/InstallMLIR.cmake")
+```
+
+```cmake cmake/InstallMLIR.cmake
 set(MQT_CORE_MLIR_VERSION "23.1.8" CACHE STRING "SDK version")
 FetchContent_Declare(
   setup_mlir

@@ -6,11 +6,14 @@ and hide a broken default until a clean build.
 
 ## Example
 
-In `cmake/SetupMLIR.cmake`, the download still requests the previous major
-version.
+The installer still requests the previous major version.
 
 ```cmake cmake/SetupMLIR.cmake
 set(MQT_MLIR_MIN_VERSION "23.1" CACHE STRING "Required MLIR release series")
+include("${CMAKE_CURRENT_LIST_DIR}/InstallMLIR.cmake")
+```
+
+```cmake cmake/InstallMLIR.cmake
 set(MQT_CORE_MLIR_VERSION "22.1.8" CACHE STRING "LLVM/MLIR version to download")
 ```
 
@@ -18,10 +21,10 @@ set(MQT_CORE_MLIR_VERSION "22.1.8" CACHE STRING "LLVM/MLIR version to download")
 
 Choose a release from the required series that the pinned installer supports.
 
-```cmake cmake/SetupMLIR.cmake
-set(MQT_MLIR_MIN_VERSION "23.1" CACHE STRING "Required MLIR release series")
+```cmake cmake/InstallMLIR.cmake
 set(MQT_CORE_MLIR_VERSION "23.1.8" CACHE STRING "LLVM/MLIR version to download")
 ```
 
-The check compares unique, literal, top-level cache defaults. It leaves local
-overrides and the choice of release to the developer.
+The check follows the top-level include and compares unique, literal cache
+defaults. It also recognizes both defaults in a single setup file. It leaves
+local overrides and the choice of release to the developer.

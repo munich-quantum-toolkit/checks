@@ -26,7 +26,8 @@ use config::Settings;
 use diagnostic::Report;
 use discovery::{Tree, rst_source};
 use rules::{
-    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, Release, Rule, SETUP, Sdk, Workflow,
+    Analysis, Check, CppFile, DEPENDENCIES, Dependencies, INSTALL, Release, Rule, SETUP, Sdk,
+    Workflow,
 };
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -167,12 +168,21 @@ impl Plan {
             let allowed = |path: &str| settings.allows(rule, path);
             let mut pair = |tasks: &mut Tasks, primary: &str, related: &str| -> Result<()> {
                 let stubs = matches!(rule.check, Check::StubLayout(_));
-                if (touched(&[primary, related]) || (stubs && layout))
+                let sdk = matches!(rule.check, Check::Sdk { .. });
+                if (touched(&[primary, related])
+                    || (stubs && layout)
+                    || (sdk && touched(&[INSTALL])))
                     && allowed(primary)
                     && allowed(related)
                     && Path::new(primary).try_exists()?
                     && Path::new(related).try_exists()?
                 {
+                    if sdk && Path::new(INSTALL).try_exists()? {
+                        if !allowed(INSTALL) {
+                            return Ok(());
+                        }
+                        tasks.entry(INSTALL.into()).or_default();
+                    }
                     if stubs {
                         filenames.extend(tree.stubs.iter().cloned());
                     }
@@ -361,7 +371,13 @@ impl Plan {
             .flatten();
         let sdk = files
             .get(SETUP)
-            .map(|s| Sdk::parse(s, &mut report.skipped))
+            .map(|s| {
+                Sdk::parse(
+                    s,
+                    files.get(INSTALL).map(String::as_str),
+                    &mut report.skipped,
+                )
+            })
             .transpose()?
             .flatten();
         let nox = || inputs.nox()?.context("Expected noxfile.py in plan");

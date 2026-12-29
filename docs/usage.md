@@ -95,7 +95,7 @@ in with `--fix --allow-migration CORE102`. [CORE103](rules/CORE103.md) checks
 whether CMake can discover the Core wheel declared in `build-system.requires`.
 [CORE104](rules/CORE104.md) compares the automatic MLIR download with Core's
 required SDK series. [CORE105](rules/CORE105.md) keeps the installation guide's
-default version in sync with `cmake/SetupMLIR.cmake`.
+default version in sync with `cmake/InstallMLIR.cmake`.
 [CORE106](rules/CORE106.md) checks the dev container's setup-mlir revision and
 SDK version together. Review both pins before opting into the migration.
 

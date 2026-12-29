@@ -197,6 +197,36 @@ FetchContent_Declare(mqt-core GIT_TAG "${MQT_CORE_REV}" SYSTEM
 }
 
 #[test]
+fn follows_the_sdk_pin_from_either_cmake_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let setup = "cmake/SetupMLIR.cmake";
+    let install = "cmake/InstallMLIR.cmake";
+    let series = r#"set(MQT_MLIR_MIN_VERSION "23.1" CACHE STRING "series")"#;
+    let include = r#"include("${CMAKE_CURRENT_LIST_DIR}/InstallMLIR.cmake")"#;
+    let pin = r#"set(MQT_CORE_MLIR_VERSION "22.1.8" CACHE STRING "sdk")"#;
+    fs::create_dir(root.join("cmake")).unwrap();
+    fs::write(root.join(setup), format!("{series}\n{include}")).unwrap();
+    let incomplete = check_json(root, &["--select", "CORE104", setup], 0);
+    assert!(incomplete["skipped"][0].as_str().unwrap().contains(install));
+    fs::write(root.join(install), pin).unwrap();
+    for target in [setup, install] {
+        let report = check_json(root, &["--select", "CORE104", "--strict", target], 1);
+        let finding = &report["diagnostics"][0];
+        assert_eq!(finding["primary"]["path"], setup);
+        assert_eq!(finding["related"]["path"], install);
+    }
+    for other in [
+        format!("# {include}"),
+        format!("if(DEV)\n{include}\nendif()"),
+        format!("{include}\nunset(MQT_CORE_MLIR_VERSION)"),
+    ] {
+        fs::write(root.join(setup), format!("{series}\n{other}")).unwrap();
+        check(root, &["--select", "CORE104", install], 0);
+    }
+}
+
+#[test]
 fn edits_only_an_unambiguous_table_default_from_consistent_cache_settings() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
