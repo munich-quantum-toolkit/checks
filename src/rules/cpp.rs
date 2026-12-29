@@ -19,7 +19,7 @@ use super::{Check, Fix, Rule, includes};
 use crate::diagnostic::{Source, Violation};
 use anyhow::{Context, Result};
 use regex::Regex;
-use std::{ops::Range, path::Path, sync::LazyLock};
+use std::{cell::OnceCell, ops::Range, path::Path, sync::LazyLock};
 
 const fn suppression(run: fn(&CppFile) -> Vec<Violation>) -> Check {
     Check::Cpp {
@@ -93,7 +93,7 @@ pub const DOC_COMMENT: Rule = rule!(
 
 static COMMANDS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
-        r"(?m)^[ \t]*(///) {0,3}(",
+        r"(?m)^[ \t]*/// {0,3}(",
         r"\\(?:param|tparam|returns?|throws?|brief|name|details|note|pre|post|warning|file|see)",
         r"|@(?:returns|throw))(?:[ \t\r\n\[]|$)"
     ))
@@ -150,44 +150,54 @@ fn literal_end<'a>(text: &'a str, mut end: Option<&'a str>) -> Option<&'a str> {
     end
 }
 
-fn doc_line(line: &str) -> Option<&str> {
-    line.trim_start()
-        .strip_prefix("//")?
-        .strip_prefix(['/', '!'])
-}
-
-fn command_ranges(file: &CppFile, pattern: &Regex) -> Vec<Range<usize>> {
-    let source = file.source.text;
-    let root = file.tree.root_node();
-    let mut end = None;
-    let mut ranges = Vec::new();
-    for line in source.lines() {
-        let Some(text) = doc_line(line) else {
-            // Doxygen can consume later comments after an unterminated example.
-            if end.is_some() {
-                break;
-            }
-            continue;
-        };
-        let literal = end.is_some();
-        end = literal_end(text.trim_start(), end);
-        if !literal && let Some(captures) = pattern.captures(line) {
-            let start = source.substr_range(&captures[1]).unwrap().start;
-            let tag = source.substr_range(&captures[2]).unwrap();
-            if let Some(node) = root.named_descendant_for_byte_range(start, tag.end)
-                && node.kind() == "comment"
-                && node.start_byte() == start
-            {
-                ranges.push(tag.into());
-            }
-        }
+impl CppFile<'_> {
+    fn comment_at(&self, start: usize) -> Option<tree_sitter::Node<'_>> {
+        let node = self
+            .tree
+            .root_node()
+            .named_descendant_for_byte_range(start, start + 3)?;
+        (node.kind() == "comment" && node.start_byte() == start).then_some(node)
     }
-    ranges
+
+    fn doc_line<'a>(&self, line: &'a str) -> Option<&'a str> {
+        let line = line.trim_start();
+        let text = line.strip_prefix("//")?.strip_prefix(['/', '!'])?;
+        self.comment_at(self.source.text.substr_range(line)?.start)?;
+        Some(text)
+    }
+
+    fn command_ranges(&self, pattern: &Regex) -> Vec<Range<usize>> {
+        let source = self.source.text;
+        let lines = self.doc_commands.get_or_init(|| {
+            let mut end = None;
+            let mut lines = Vec::new();
+            for line in source.lines() {
+                let Some(text) = self.doc_line(line) else {
+                    // Doxygen can consume later comments after an unterminated example.
+                    if end.is_some() {
+                        break;
+                    }
+                    continue;
+                };
+                let text = text.trim_start();
+                if end.is_none() && text.starts_with(['@', '\\']) {
+                    lines.push(line);
+                }
+                end = literal_end(text, end);
+            }
+            lines
+        });
+        lines
+            .iter()
+            .filter_map(|line| pattern.captures(line))
+            .map(|tag| source.substr_range(&tag[1]).unwrap().into())
+            .collect()
+    }
 }
 
 fn commands(file: &CppFile) -> Vec<Violation> {
     file.findings(
-        &command_ranges(file, &COMMANDS),
+        &file.command_ranges(&COMMANDS),
         "This Doxygen command uses a different spelling",
         "Use the @ prefix, @return for results and @throws for exceptions",
         |tag| {
@@ -219,17 +229,17 @@ fn single_sentence(text: &str) -> bool {
 
 fn implicit_briefs(file: &CppFile) -> Vec<Violation> {
     static PATTERN: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^[ \t]*(///) (@brief )[A-Za-z0-9]").unwrap());
+        LazyLock::new(|| Regex::new(r"^[ \t]*/// (@brief )[A-Za-z0-9]").unwrap());
     let source = file.source.text;
-    let mut ranges = command_ranges(file, &PATTERN);
+    let mut ranges = file.command_ranges(&PATTERN);
     ranges.retain(|range| {
         let mut lines = source[range.end..].lines();
         let summary = lines.next().unwrap();
         let previous = source[..range.start].lines().rev().nth(1);
         !splice(summary)
             && single_sentence(summary)
-            && previous.and_then(doc_line).is_none()
-            && lines.next().and_then(doc_line).is_none()
+            && previous.and_then(|line| file.doc_line(line)).is_none()
+            && lines.next().and_then(|line| file.doc_line(line)).is_none()
     });
     file.findings(
         &ranges,
@@ -259,13 +269,7 @@ fn blocks(source: &str) -> impl Iterator<Item = usize> + '_ {
 
 fn doc_block(file: &CppFile, start: usize) -> Option<Violation> {
     let source = file.source.text;
-    let node = file
-        .tree
-        .root_node()
-        .named_descendant_for_byte_range(start, start + 3)?;
-    if node.kind() != "comment" || node.start_byte() != start {
-        return None;
-    }
+    let node = file.comment_at(start)?;
     let body = source[start + 3..node.end_byte()].strip_suffix("*/")?;
     if body.starts_with(['*', '<']) || body.trim().is_empty() || body.contains("NOLINT") {
         return None;
@@ -448,6 +452,7 @@ pub struct CppFile<'a> {
     pub(super) source: Source<'a>,
     pub(super) tree: tree_sitter::Tree,
     comments: Suppressions,
+    doc_commands: OnceCell<Vec<&'a str>>,
 }
 
 impl<'a> CppFile<'a> {
@@ -534,6 +539,7 @@ impl<'a> CppFile<'a> {
             source: Source::new(path, source),
             tree,
             comments,
+            doc_commands: OnceCell::new(),
         }))
     }
 

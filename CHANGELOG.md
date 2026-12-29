@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- `CPP107` and `CPP108` ignore example markers inside C++ strings and ordinary
+  comments so later Doxygen commands still get checked. ([#179])
+  ([**@burgholzer**])
 - Check single MQT Nox arguments before wrapping them in lists so explicit
   migrations and previews agree. `BIND106` handles stub output flags directly.
   ([#176]) ([**@burgholzer**])
@@ -653,6 +656,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#179]: https://github.com/munich-quantum-toolkit/checks/pull/179
 [#176]: https://github.com/munich-quantum-toolkit/checks/pull/176
 [#175]: https://github.com/munich-quantum-toolkit/checks/pull/175
 [#174]: https://github.com/munich-quantum-toolkit/checks/pull/174
