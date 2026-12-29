@@ -325,7 +325,8 @@ pub enum Check {
         run: fn(&Analysis) -> Result<Vec<Violation>>,
     },
     Cpp {
-        applies: fn(&str, &str) -> bool,
+        /// Number of bytes to parse, or None to skip this check.
+        input_end: fn(&str, &str) -> Option<usize>,
         run: fn(&CppFile) -> Vec<Violation>,
     },
     Sdk {

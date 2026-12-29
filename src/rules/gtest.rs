@@ -25,7 +25,8 @@ pub const COMPARISON: Rule = rule!(
     "gtest-comparison",
     Fix::Migration,
     Check::Cpp {
-        applies: |path, source| includes::test_path(path) && candidate(source),
+        input_end: |path, source| (includes::test_path(path) && candidate(source))
+            .then_some(source.len()),
         run: comparisons,
     },
 );

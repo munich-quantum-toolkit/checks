@@ -26,7 +26,7 @@ pub const RELEASE: Rule = rule!(
     "adapter-header-version",
     Fix::None,
     Check::Cpp {
-        applies,
+        input_end,
         run: |file| check(file, &RELEASE),
     },
 );
@@ -36,7 +36,7 @@ pub const DUPLICATE: Rule = rule!(
     "duplicate-adapter-minor",
     Fix::None,
     Check::Cpp {
-        applies,
+        input_end,
         run: |file| check(file, &DUPLICATE),
     },
 );
@@ -46,13 +46,13 @@ pub const RANGE: Rule = rule!(
     "adapter-test-minimum",
     Fix::Migration,
     Check::Cpp {
-        applies,
+        input_end,
         run: |file| check(file, &RANGE),
     },
 );
 
-fn applies(path: &str, source: &str) -> bool {
-    path.ends_with(".inc") && source.contains("MQT_QISKIT_VERSION(")
+fn input_end(path: &str, source: &str) -> Option<usize> {
+    (path.ends_with(".inc") && source.contains("MQT_QISKIT_VERSION(")).then_some(source.len())
 }
 
 fn check(file: &CppFile, rule: &Rule) -> Vec<Violation> {
