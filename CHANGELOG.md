@@ -24,6 +24,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- [REL103] labels contributor link sections as sorted alphabetically. `--fix`
+  can add the marker even for the first contributor. ([#131])
+  ([**@burgholzer**])
 - [REV101] requires local Renovate configuration even without a waiver. Once
   configured, it can add a missing `GH200` waiver for repo-review. ([#129])
   ([**@burgholzer**])
@@ -512,6 +515,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#131]: https://github.com/munich-quantum-toolkit/checks/pull/131
 [#130]: https://github.com/munich-quantum-toolkit/checks/pull/130
 [#129]: https://github.com/munich-quantum-toolkit/checks/pull/129
 [#128]: https://github.com/munich-quantum-toolkit/checks/pull/128
@@ -619,7 +623,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [#7]: https://github.com/munich-quantum-toolkit/checks/pull/7
 [#5]: https://github.com/munich-quantum-toolkit/checks/pull/5
 
-<!-- Contributor -->
+<!-- Contributor links (sorted alphabetically) -->
 
 [**@burgholzer**]: https://github.com/burgholzer
 

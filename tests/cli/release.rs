@@ -18,6 +18,44 @@
 use super::{check, check_json, parse_json};
 use std::fs;
 
+const PEOPLE: &str = "<!-- Contributor links (sorted alphabetically) -->";
+
+#[test]
+fn label_contributor_blocks_even_before_the_second_author() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("CHANGELOG.md");
+    let info = "[**@Ada**]: https://github.com/ada";
+    let args = ["--select", "REL103", "--fix"];
+    for old in [
+        "<!-- Contributor -->\r\n\r\n",
+        "<!-- Contributors -->\r\n\r\n",
+        "",
+    ] {
+        let start = "# Changes\r\n\r\n[**@123**]: https://github.com/x/y/commit/123\r\n\r\n";
+        let input = format!("{start}{old}{info}");
+        let expected = format!("{start}{PEOPLE}\r\n\r\n{info}");
+        fs::write(&path, input).unwrap();
+        check(dir.path(), &args, 0);
+        check(dir.path(), &args, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    }
+    let other = "[**@Zoe**]: https://github.com/Zoe";
+    fs::write(&path, format!("{other}\n{info}")).unwrap();
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        format!("{PEOPLE}\n\n{info}\n{other}")
+    );
+    for input in [
+        format!("```markdown\n<!-- Contributor -->\n\n{info}\n```\n"),
+        "[@hash]: https://github.com/other/project/commit/123\n".to_owned(),
+    ] {
+        fs::write(&path, &input).unwrap();
+        check(dir.path(), &args, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), input);
+    }
+}
+
 #[test]
 fn rel101_leaves_ambiguous_pr_targets_for_review_after_other_edits() {
     let dir = super::project_with_hooks();
@@ -99,7 +137,7 @@ fn release_link_fixes_preserve_rendered_text_and_defer_migrations() {
     let zed = "[**@zed**]: https://github.com/zed";
     let ada = "[**@Ada**]: https://github.com/Ada/";
     let original = format!("{header}{p2}\r\n{p12}{section}{zed}\r\n{ada}");
-    let expected = format!("{header}{p12}\r\n{p2}{section}{ada}\r\n{zed}");
+    let expected = format!("{header}{p12}\r\n{p2}\r\n\r\n{PEOPLE}\r\n\r\n{ada}\r\n{zed}");
     fs::write(&path, &original).unwrap();
     let patch = check(root, &["--select", "REL", "--diff"], 1);
     assert!(patch.contains(&format!("+{p12}")) || patch.contains(&format!("+{p2}")));
@@ -109,7 +147,8 @@ fn release_link_fixes_preserve_rendered_text_and_defer_migrations() {
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
     assert_eq!(report["diagnostics"][0]["code"], "REL108");
     assert_eq!(fs::read_to_string(&path).unwrap(), expected);
-    assert!(pulldown_cmark::Parser::new(&original).eq(pulldown_cmark::Parser::new(&expected)));
+    let labeled = original.replace("<!-- Contributor -->", PEOPLE);
+    assert!(pulldown_cmark::Parser::new(&labeled).eq(pulldown_cmark::Parser::new(&expected)));
     assert!(check(root, &["--select", "REL102,REL103", "--diff"], 0).is_empty());
     check(
         root,
@@ -192,7 +231,7 @@ fn release_links_support_other_projects_and_plain_logins() {
     check(dir.path(), &["--select", "REL", "--fix"], 0);
     assert_eq!(
         fs::read_to_string(path).unwrap(),
-        format!("{header}{p2}\n{p1}{section}{ada}\n{zed}")
+        format!("{header}{p2}\n{p1}\n\n{PEOPLE}\n\n{ada}\n{zed}")
     );
 }
 
