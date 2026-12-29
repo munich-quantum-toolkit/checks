@@ -191,7 +191,9 @@ minimum versions of development tools in dependency groups.
 them once the project declares a license expression. [PKG113](rules/PKG113.md)
 finds broad coverage patterns that can hide entire functions.
 [PKG114](rules/PKG114.md) checks that uv watches native build inputs for
-editable scikit-build-core installs.
+editable scikit-build-core installs. [PKG115](rules/PKG115.md) and
+[PKG116](rules/PKG116.md) add links to the project's documentation and changelog
+in the package metadata.
 
 ### PREK · Git hooks
 

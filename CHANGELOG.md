@@ -12,6 +12,10 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PKG115]** · `missing-documentation-url` · Opt-in migration\
+  Link the project manual from the package index. ([#152]) ([**@burgholzer**])
+- **[PKG116]** · `missing-changelog-url` · Opt-in migration\
+  Link the root changelog from the package index. ([#152]) ([**@burgholzer**])
 - **[CI117]** · `missing-artifact-error` · Opt-in migration\
   Fail unconditional GitHub Actions uploads if no files match. ([#151])
   ([**@burgholzer**])
@@ -71,6 +75,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Recognize the standard project URL aliases in DOC107 and withhold automatic
+  README edits for conflicting repository links. ([#152]) ([**@burgholzer**])
 - [PKG102] fixes the spelling of extras as well as groups. [NOX107] and
   [PREK105] use the same declarations, correct wrong flags and spellings in one
   edit, and check groups even when extras are dynamic. ([#139])
@@ -582,6 +588,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#152]: https://github.com/munich-quantum-toolkit/checks/pull/152
 [#151]: https://github.com/munich-quantum-toolkit/checks/pull/151
 [#150]: https://github.com/munich-quantum-toolkit/checks/pull/150
 [#149]: https://github.com/munich-quantum-toolkit/checks/pull/149
@@ -801,6 +808,8 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG112]: docs/rules/PKG112.md
 [PKG113]: docs/rules/PKG113.md
 [PKG114]: docs/rules/PKG114.md
+[PKG115]: docs/rules/PKG115.md
+[PKG116]: docs/rules/PKG116.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md

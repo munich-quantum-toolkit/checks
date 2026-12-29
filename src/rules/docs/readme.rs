@@ -33,21 +33,7 @@ pub const RULE: Rule = rule!(
     },
 );
 
-fn github<'a>(project: &'a Project) -> Option<&'a str> {
-    static REPO: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^https://github\.com/([a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+?)(?:\.git)?/?$").unwrap()
-    });
-    let urls = project.get(&["project", "urls"])?.as_table_like()?;
-    for key in ["Repository", "Source", "Homepage"] {
-        if let Some((_, url)) = urls.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)) {
-            let repo = REPO.captures(url.as_str()?)?.get(1)?.as_str();
-            return (!matches!(repo.split_once('/')?.1, "." | "..")).then_some(repo);
-        }
-    }
-    None
-}
-
-fn target(repo: &str, url: &str, image: bool) -> Option<String> {
+pub(super) fn target(repo: &str, url: &str, image: bool) -> Option<String> {
     let url = url.strip_prefix("./").unwrap_or(url);
     let path = url.split(['?', '#']).next()?;
     if path
@@ -88,9 +74,9 @@ fn check(path: &str, source: &str, project: &Project) -> Vec<Finding> {
     static ABSOLUTE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^(?:[A-Za-z][A-Za-z0-9+.\-]*:|//|#|$)").unwrap());
     let file = Source::new(path, source);
-    let repo = github(project);
+    let repo = super::urls::github(project);
     let mut findings = Vec::new();
-    let mut report = |url: &str, image: bool, span: Range<usize>| {
+    links(source, |url, image, span| {
         if ABSOLUTE.is_match(url.trim()) {
             return;
         }
@@ -106,7 +92,11 @@ fn check(path: &str, source: &str, project: &Project) -> Vec<Finding> {
             help: "Use an absolute URL and confirm the repository branch and path".into(),
             replacement,
         });
-    };
+    });
+    findings
+}
+
+pub(super) fn links(source: &str, mut report: impl FnMut(&str, bool, Range<usize>)) {
     for (event, span) in events(source) {
         let (url, image) = match event {
             Event::Start(Tag::Link { dest_url, .. }) => (dest_url, false),
@@ -120,7 +110,6 @@ fn check(path: &str, source: &str, project: &Project) -> Vec<Finding> {
         let dest = inline_destination(source, span.clone(), &url).unwrap_or(span);
         report(&url, image, dest);
     }
-    findings
 }
 
 fn html_links(source: &str, span: Range<usize>, report: &mut impl FnMut(&str, bool, Range<usize>)) {

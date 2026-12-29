@@ -78,6 +78,10 @@ Use `--fix --allow-migration CI117` to fail a build at the upload step when a
 required artifact is missing. Review intentionally optional uploads first.
 ([#151]) ([**@burgholzer**])
 
+Review the links added to `[project.urls]` by
+`--fix --allow-migration PKG115,PKG116` before publishing. Check the manual
+version and the changelog's branch. ([#152]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -204,6 +208,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#152]: https://github.com/munich-quantum-toolkit/checks/pull/152
 [#151]: https://github.com/munich-quantum-toolkit/checks/pull/151
 [#150]: https://github.com/munich-quantum-toolkit/checks/pull/150
 [#149]: https://github.com/munich-quantum-toolkit/checks/pull/149
