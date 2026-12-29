@@ -125,7 +125,7 @@ fn missing(path: &str, source: &str, project: &Project) -> Vec<Finding> {
             continue;
         }
         for extra in req.extras.split(',') {
-            if !known.contains(&canonical(extra)) {
+            if !known.contains_key(&canonical(extra)) {
                 findings.push(Finding {
                     code: MISSING.code,
                     severity: Default::default(),

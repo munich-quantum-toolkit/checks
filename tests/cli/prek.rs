@@ -170,6 +170,46 @@ fn ty_migrations_respect_hook_arguments_and_the_selected_project() {
 }
 
 #[test]
+fn ty_selectors_point_to_their_declarations_and_preserve_flag_separators() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("pyproject.toml"), "[project]\nname='probe'\n[project.optional-dependencies]\nuse_qpu=[]\n[dependency-groups]\ntest-base=[]\n").unwrap();
+    let config = root.join(".pre-commit-config.yaml");
+    let source = "repos:
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    hooks:
+      - id: ty
+        args:
+          - --extra=Test_Base
+          - '--extra' # keep this
+          - 'TEST.BASE'
+          - --extra=Use.QPU
+";
+    fs::write(&config, source).unwrap();
+    let args = [
+        "--select",
+        "PREK105",
+        "--fix",
+        "--allow-migration",
+        "PREK105",
+    ];
+    let result = check_json(root, &args[..2], 1);
+    let diagnostics = result["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 3);
+    assert_eq!(diagnostics[0]["related"]["line"], 6);
+    assert_eq!(diagnostics[2]["related"]["line"], 4);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(config).unwrap(),
+        source
+            .replace("--extra=Test_Base", "--group=test-base")
+            .replace("'--extra'", "'--group'")
+            .replace("TEST.BASE", "test-base")
+            .replace("Use.QPU", "use_qpu")
+    );
+}
+
+#[test]
 fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

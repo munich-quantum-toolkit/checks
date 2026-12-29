@@ -36,6 +36,10 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- [PKG102] fixes the spelling of extras as well as groups. [NOX107] and
+  [PREK105] use the same declarations, correct wrong flags and spellings in one
+  edit, and check groups even when extras are dynamic. ([#139])
+  ([**@burgholzer**])
 - [NOX108] inserts `pytest-cov>=7.1` beside pytest, following included groups
   and literal installation flags. Both [NOX108] and [BIND101] now edit only the
   insertion point. ([#135]) ([**@burgholzer**])
@@ -541,6 +545,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#139]: https://github.com/munich-quantum-toolkit/checks/pull/139
 [#138]: https://github.com/munich-quantum-toolkit/checks/pull/138
 [#137]: https://github.com/munich-quantum-toolkit/checks/pull/137
 [#136]: https://github.com/munich-quantum-toolkit/checks/pull/136

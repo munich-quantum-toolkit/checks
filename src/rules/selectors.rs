@@ -17,11 +17,11 @@
 
 use super::{
     Project, Rule, nox,
-    package::{canonical, valid_name},
+    package::{PATH, canonical, unique, valid_name},
 };
 use crate::diagnostic::{Finding, Span};
 
-/// Arguments are literal slices of the original source so only the flag is replaced.
+/// Keep source slices so a flag and its value can share one edit without reformatting.
 pub(super) fn check(
     rule: &Rule,
     path: &str,
@@ -29,9 +29,7 @@ pub(super) fn check(
     args: &[&str],
     project: &Project,
 ) -> Vec<Finding> {
-    let Some((_, extras)) = project.extras() else {
-        return vec![];
-    };
+    let extras = project.extras().map(|(_, names)| names);
     if project.get(&["tool", "uv", "workspace"]).is_some() {
         return vec![];
     }
@@ -77,32 +75,55 @@ pub(super) fn check(
             continue;
         }
         let key = canonical(name);
-        let kind = match flag {
-            "--extra" | "--no-extra" if !extras.contains(&key) => "extra",
-            "--group" | "--only-group" | "--no-group"
-                if !project.has_group(name)
-                    && !(key == "dev"
-                        && project.get(&["tool", "uv", "dev-dependencies"]).is_some()) =>
-            {
-                "dependency group"
+        let (kind, expected, other) = match flag {
+            "--extra" | "--no-extra" => ("extra", extras, Some(&project.groups)),
+            "--group" | "--only-group" | "--no-group" => {
+                ("dependency group", Some(&project.groups), extras)
             }
             _ => continue,
         };
-        let excluded = key == "dev" && args.contains(&"--no-dev");
-        let replacement = match flag {
-            "--extra" if !mixed && !excluded && project.group(name).is_some() => Some("--group"),
-            "--group" if !mixed && extras.iter().filter(|s| **s == key).count() == 1 => {
-                Some("--extra")
-            }
-            _ => None,
+        let Some(expected) = expected else { continue };
+        let range = |token| source.substr_range(token).unwrap();
+        if expected.contains_key(&key) {
+            findings.extend(project.spelling(rule, expected, name, || {
+                Span::new(path, source, range(name).into())
+            }));
+            continue;
         }
-        .map(str::to_owned);
-        let token = if replacement.is_some() { flag } else { name };
+        let dev = key == "dev";
+        if flag.ends_with("group")
+            && dev
+            && project.get(&["tool", "uv", "dev-dependencies"]).is_some()
+        {
+            continue;
+        }
+        let alternate = other.and_then(|table| unique(table, name));
+        let switch = match flag {
+            "--extra" if !(dev && args.contains(&"--no-dev")) && project.group(name).is_some() => {
+                Some("--group")
+            }
+            "--group" => Some("--extra"),
+            _ => None,
+        };
+        let mut bytes = range(name);
+        let mut replacement = None;
+        if !mixed && let (Some(declaration), Some(switch)) = (alternate, switch) {
+            let option = range(flag);
+            if declaration.get() == name {
+                bytes = option;
+                replacement = Some(switch.to_owned());
+            } else if let Some(between) = source.get(option.end..bytes.start) {
+                bytes.start = option.start;
+                replacement = Some(format!("{switch}{between}{}", declaration.get()));
+            }
+        }
         findings.push(Finding {
             code: rule.code,
             severity: Default::default(),
-            primary: Span::new(path, source, source.substr_range(token).unwrap().into()),
-            related: None,
+            primary: Span::new(path, source, bytes.into()),
+            related: alternate
+                .and_then(|key| key.span())
+                .map(|r| Span::new(PATH, project.doc.raw(), r)),
             message: format!("`{command}` has no {kind} named `{name}` for `{flag}`"),
             help: "Use `--group` for dependency groups and `--extra` for optional dependencies"
                 .into(),
