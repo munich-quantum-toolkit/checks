@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[CPP109]** · `gtest-comparison` · Opt-in migration\
+  Show both operands when a GoogleTest comparison fails. ([#150])
+  ([**@burgholzer**])
 - **[LINT103]** · `ruff-docstring-code-format` · Opt-in migration\
   Format Python examples in docstrings with Ruff. ([#149]) ([**@burgholzer**])
 - **[PKG114]** · `native-build-cache` · Opt-in migration\
@@ -576,6 +579,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#150]: https://github.com/munich-quantum-toolkit/checks/pull/150
 [#149]: https://github.com/munich-quantum-toolkit/checks/pull/149
 [#148]: https://github.com/munich-quantum-toolkit/checks/pull/148
 [#147]: https://github.com/munich-quantum-toolkit/checks/pull/147
@@ -752,6 +756,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CPP106]: docs/rules/CPP106.md
 [CPP107]: docs/rules/CPP107.md
 [CPP108]: docs/rules/CPP108.md
+[CPP109]: docs/rules/CPP109.md
 [DOC108]: docs/rules/DOC108.md
 [DOC109]: docs/rules/DOC109.md
 [LINT101]: docs/rules/LINT101.md

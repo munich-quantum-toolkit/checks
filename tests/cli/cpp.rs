@@ -696,3 +696,47 @@ more text
         )
     );
 }
+
+#[test]
+fn report_comparison_operands_without_rewriting_predicates() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test_gates.cpp");
+    let source = r#"#include <gtest/gtest.h>
+#define WRAP(x) EXPECT_TRUE(x == 3)
+void check() {
+  ASSERT_TRUE(ops[i]->getType() == qc::X) << name;
+  EXPECT_TRUE(find(a, b) != end());
+  EXPECT_TRUE(n >= 2U);
+  EXPECT_TRUE(a < b && b < c);
+  EXPECT_TRUE(([&] { EXPECT_TRUE(a == b); return n; }()) == 3);
+  EXPECT_FALSE(a < b);
+  EXPECT_TRUE(a == /* reason */ b);
+  KEEP_EXPECT_TRUE(a == b);
+  // EXPECT_TRUE(a == b);
+  auto text = "EXPECT_TRUE(a == b)";
+}
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &source).unwrap();
+    let args = ["--select", "CPP109", "--fix", "--allow-migration", "CPP109"];
+    let result = check_json(dir.path(), &args[..3], 1);
+    assert_eq!(result["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source
+            .replace(
+                "ASSERT_TRUE(ops[i]->getType() == qc::X)",
+                "ASSERT_EQ(ops[i]->getType(), qc::X)"
+            )
+            .replace(
+                "EXPECT_TRUE(find(a, b) != end())",
+                "EXPECT_NE(find(a, b), end())"
+            )
+            .replace("EXPECT_TRUE(n >= 2U)", "EXPECT_GE(n, 2U)")
+            .replace("{ EXPECT_TRUE(a == b);", "{ EXPECT_EQ(a, b);")
+    );
+    fs::write(dir.path().join("gates.cpp"), source).unwrap();
+    check(dir.path(), &args[..2], 0);
+}
