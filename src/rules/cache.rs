@@ -26,6 +26,13 @@ pub const NATIVE: Rule = rule!(
     Check::Project(check),
 );
 
+pub const DIRECTORY: Rule = rule!(
+    "PKG117",
+    "shared-native-build-directory",
+    Fix::Migration,
+    Check::Project(|project| directory(project).into_iter().collect()),
+);
+
 const INPUTS: [&str; 5] = [
     "pyproject.toml",
     "CMakeLists.txt",
@@ -34,14 +41,19 @@ const INPUTS: [&str; 5] = [
     "src/**/*",
 ];
 
+fn scikit_build<'a>(project: &'a Project) -> Option<&'a Item> {
+    project
+        .get(&["build-system", "build-backend"])
+        .filter(|v| v.as_str() == Some("scikit_build_core.build"))
+}
+
 fn check(project: &Project) -> Vec<Finding> {
-    let Some(backend) = project.get(&["build-system", "build-backend"]) else {
+    let Some(backend) = scikit_build(project) else {
         return vec![];
     };
-    if backend.as_str() != Some("scikit_build_core.build")
-        || project
-            .get(&["tool", "scikit-build", "cmake", "source-dir"])
-            .is_some_and(|v| !matches!(v.as_str(), Some("." | "./")))
+    if project
+        .get(&["tool", "scikit-build", "cmake", "source-dir"])
+        .is_some_and(|v| !matches!(v.as_str(), Some("." | "./")))
     {
         return vec![];
     }
@@ -85,4 +97,47 @@ fn check(project: &Project) -> Vec<Finding> {
         help: "Add the missing file entries to `tool.uv.cache-keys` for local rebuilds".into(),
         replacement,
     }]
+}
+
+fn directory(project: &Project) -> Option<Finding> {
+    const TAG: &str = "{wheel_tag}";
+    const MODE: &str = "{build_type}";
+    scikit_build(project)?;
+    let setting = project.get(&["tool", "scikit-build", "build-dir"])?;
+    let dir = setting.as_str().filter(|s| !s.is_empty())?;
+    // Doubled opening braces are literal in Python format strings.
+    let fields = dir.replace("{{", "");
+    let missing: Vec<_> = [TAG, MODE]
+        .into_iter()
+        .filter(|key| !fields.contains(key))
+        .collect();
+    if missing.is_empty() {
+        return None;
+    }
+    let source = project.doc.raw();
+    let range = setting.span()?;
+    let raw = &source[range.clone()];
+    let mut parts: Vec<_> = dir.split('/').collect();
+    let replacement = (super::unquote(raw) == Some(dir)
+        && parts.iter().all(|&part| {
+            matches!(part, TAG | MODE)
+                || (!matches!(part, "" | "." | "..") && !part.contains(['{', '}', '\\', ':']))
+        }))
+    .then(|| {
+        let at = parts.iter().position(|p| *p == MODE).unwrap_or(parts.len());
+        parts.splice(at..at, missing.iter().copied());
+        raw.replace(dir, &parts.join("/"))
+    });
+    Some(Finding {
+        code: DIRECTORY.code,
+        severity: Default::default(),
+        primary: Span::new(PATH, source, range),
+        related: None,
+        message: format!(
+            "Persistent scikit-build-core directory omits {}",
+            missing.join(" and ")
+        ),
+        help: "Separate wheel tags and CMake build types in `build-dir`".into(),
+        replacement,
+    })
 }

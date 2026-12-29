@@ -82,6 +82,10 @@ Review the links added to `[project.urls]` by
 `--fix --allow-migration PKG115,PKG116` before publishing. Check the manual
 version and the changelog's branch. ([#152]) ([**@burgholzer**])
 
+Use `--fix --allow-migration PKG117` to update simple scikit-build-core paths.
+Adjust scripts that refer to the old build directory. Rebuild once per wheel tag
+and build type. ([#153]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -208,6 +212,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#153]: https://github.com/munich-quantum-toolkit/checks/pull/153
 [#152]: https://github.com/munich-quantum-toolkit/checks/pull/152
 [#151]: https://github.com/munich-quantum-toolkit/checks/pull/151
 [#150]: https://github.com/munich-quantum-toolkit/checks/pull/150
