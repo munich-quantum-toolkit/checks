@@ -67,6 +67,9 @@ Check `tool.uv.cache-keys` in `pyproject.toml` after opting in to `PKG114`. Run
 `uv sync` and verify that changing a native build input refreshes the installed
 library. Keep project-specific inputs in the list. ([#147]) ([**@burgholzer**])
 
+After `--fix --allow-migration LINT103`, review `ruff format --diff` and rerun
+doctests if the example code changes. ([#149]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -193,6 +196,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#149]: https://github.com/munich-quantum-toolkit/checks/pull/149
 [#147]: https://github.com/munich-quantum-toolkit/checks/pull/147
 [#146]: https://github.com/munich-quantum-toolkit/checks/pull/146
 [#145]: https://github.com/munich-quantum-toolkit/checks/pull/145

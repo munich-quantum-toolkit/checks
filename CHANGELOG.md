@@ -12,6 +12,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[LINT103]** · `ruff-docstring-code-format` · Opt-in migration\
+  Format Python examples in docstrings with Ruff. ([#149]) ([**@burgholzer**])
 - **[PKG114]** · `native-build-cache` · Opt-in migration\
   Watch local changes to CMake files, headers and source files in editable
   scikit-build-core installs. ([#147]) ([**@burgholzer**])
@@ -574,6 +576,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#149]: https://github.com/munich-quantum-toolkit/checks/pull/149
 [#148]: https://github.com/munich-quantum-toolkit/checks/pull/148
 [#147]: https://github.com/munich-quantum-toolkit/checks/pull/147
 [#146]: https://github.com/munich-quantum-toolkit/checks/pull/146
@@ -753,6 +756,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [DOC109]: docs/rules/DOC109.md
 [LINT101]: docs/rules/LINT101.md
 [LINT102]: docs/rules/LINT102.md
+[LINT103]: docs/rules/LINT103.md
 [MLIR101]: docs/rules/MLIR101.md
 [MLIR102]: docs/rules/MLIR102.md
 [MLIR103]: docs/rules/MLIR103.md

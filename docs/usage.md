@@ -137,6 +137,8 @@ and pip commands.
 [LINT102](rules/LINT102.md) checks ty severity defaults. Both require explicit
 settings on projects declaring Python metadata or dependency groups. Review the
 new diagnostics before enabling automatic fixes in the downstream tools.
+[LINT103](rules/LINT103.md) enables Ruff formatting of code examples in
+docstrings.
 
 ### MLIR · Compiler development
 

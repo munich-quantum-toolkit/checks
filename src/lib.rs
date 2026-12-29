@@ -464,12 +464,13 @@ impl Plan {
     }
 }
 
-fn diagnostic_order(f: &diagnostic::Finding) -> (&str, usize, bool, &str) {
-    // At a shared byte, insert keys into the current table before opening the next one.
-    let table = f.primary.bytes.is_empty()
-        && f.primary.path.ends_with(".toml")
-        && f.replacement
-            .as_deref()
-            .is_some_and(|s| s.trim_start().starts_with('['));
+fn diagnostic_order(f: &diagnostic::Finding) -> (&str, usize, Option<&str>, &str) {
+    // At a shared byte insert TOML keys first, then new tables in name order.
+    let table = f
+        .replacement
+        .as_deref()
+        .filter(|_| f.primary.bytes.is_empty() && f.primary.path.ends_with(".toml"))
+        .map(str::trim_start)
+        .filter(|s| s.starts_with('['));
     (&f.primary.path, f.primary.bytes.start, table, f.code)
 }
