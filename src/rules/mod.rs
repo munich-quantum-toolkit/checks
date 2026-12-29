@@ -34,6 +34,7 @@ macro_rules! rule {
 }
 
 mod bind;
+mod cache;
 mod ci;
 pub use ci::Workflow;
 mod cmake;
@@ -154,6 +155,7 @@ pub const RULES: &[Rule] = &[
     tools::DEPENDENCIES,
     package::LICENSE,
     coverage::EXCLUSIONS,
+    cache::NATIVE,
     prek::MISSING,
     prek::FILTERED,
     prek::order::RUFF,

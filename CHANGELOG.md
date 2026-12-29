@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PKG114]** · `native-build-cache` · Opt-in migration\
+  Watch local changes to CMake files, headers and source files in editable
+  scikit-build-core installs. ([#147]) ([**@burgholzer**])
 - **[PKG113]** · `broad-coverage-exclusion` · Opt-in migration\
   Remove broad exclusions that can hide real code from Coverage.py. ([#146])
   ([**@burgholzer**])
@@ -569,6 +572,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#147]: https://github.com/munich-quantum-toolkit/checks/pull/147
 [#146]: https://github.com/munich-quantum-toolkit/checks/pull/146
 [#145]: https://github.com/munich-quantum-toolkit/checks/pull/145
 [#144]: https://github.com/munich-quantum-toolkit/checks/pull/144
@@ -779,6 +783,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PKG111]: docs/rules/PKG111.md
 [PKG112]: docs/rules/PKG112.md
 [PKG113]: docs/rules/PKG113.md
+[PKG114]: docs/rules/PKG114.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md

@@ -157,6 +157,48 @@ tool.coverage.omit = ['tests']
 }
 
 #[test]
+fn editable_native_builds_track_shared_inputs_and_keep_custom_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let args = ["--select", "PKG114", "--fix", "--allow-migration", "PKG114"];
+    let config = r#"[build-system]
+build-backend = "scikit_build_core.build"
+
+[tool.uv]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { git = { commit = true } },
+  { file = "bindings/**/*.cpp" },
+  { file = "include/**" },
+  { env = "SKBUILD_CMAKE_ARGS" },
+]
+"#
+    .replace('\n', "\r\n");
+    fs::write(&path, &config).unwrap();
+    check(dir.path(), &args[..3], 1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), config);
+    check(dir.path(), &args, 0);
+    let expected = config.replace(
+        "\r\n]\r\n",
+        "\r\n  { file = \"CMakeLists.txt\" },\r\n  { file = \"cmake/**/*\" },\r\n  { file = \"src/**/*\" },\r\n]\r\n",
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), expected);
+    check(dir.path(), &args, 0);
+    for source in [
+        config.replace("scikit_build_core.build", "uv_build"),
+        format!("{config}\n[tool.scikit-build.cmake]\nsource-dir = 'lib'\n"),
+    ] {
+        fs::write(&path, &source).unwrap();
+        check(dir.path(), &args, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    }
+    let missing = config.split_once("[tool.uv]").unwrap().0;
+    fs::write(&path, missing).unwrap();
+    let report = check_json(dir.path(), &args, 1);
+    assert!(report["diagnostics"][0]["replacement"].is_null());
+}
+
+#[test]
 fn package_groups_resolve_across_includes_defaults_and_wheel_overrides() {
     let dir = super::project_with_hooks();
     let root = dir.path();

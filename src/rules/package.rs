@@ -445,27 +445,41 @@ impl<'a> Project<'a> {
         name: &str,
         literal: &str,
     ) -> Option<(std::ops::Range<usize>, String)> {
+        if group.iter().any(|entry| !entry.is_str()) {
+            return None;
+        }
+        let next = group
+            .iter()
+            .find(|item| canonical(distribution(item.as_str().unwrap())).as_str() > name);
+        self.insert_items(group, next, &[literal.to_owned()])
+    }
+
+    pub(super) fn insert_items(
+        &self,
+        array: &toml_edit::Array,
+        before: Option<&Value>,
+        items: &[String],
+    ) -> Option<(std::ops::Range<usize>, String)> {
         let source = self.doc.raw();
-        let span = group.span()?;
-        if source[span.clone()].contains('#') || group.iter().any(|entry| !entry.is_str()) {
+        let span = array.span()?;
+        if source[span.clone()].contains('#') {
             return None;
         }
         let start = span.start + 1;
-        if group.is_empty() {
-            return Some((start..start, literal.to_owned()));
-        }
-        let gap = &source[start..group.get(0)?.span()?.start];
-        let separator = if gap.is_empty() { " " } else { gap };
-        let (at, insertion) = if let Some(next) = group
-            .iter()
-            .find(|item| canonical(distribution(item.as_str().unwrap())).as_str() > name)
-        {
-            (next.span()?.start, format!("{literal},{separator}"))
+        let Some(first) = array.get(0) else {
+            return Some((start..start, items.join(", ")));
+        };
+        let gap = &source[start..first.span()?.start];
+        let sep = if gap.is_empty() {
+            ", ".to_owned()
         } else {
-            (
-                group.iter().last()?.span()?.end,
-                format!(",{separator}{literal}"),
-            )
+            format!(",{gap}")
+        };
+        let literal = items.join(&sep);
+        let (at, insertion) = if let Some(next) = before {
+            (next.span()?.start, format!("{literal}{sep}"))
+        } else {
+            (array.iter().last()?.span()?.end, format!("{sep}{literal}"))
         };
         Some((at..at, insertion))
     }
