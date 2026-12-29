@@ -57,8 +57,9 @@ into a fresh directory. The script rejects a sparse checkout that omits a
 required tracked file.
 
 Open `target/impact/review.html` or the copy in the PR's `impact` artifact. It
-works offline. Filter by new or changed rules, inspect the examples and compare
-proposed edits with the pinned sources. Keep decisions and notes in the browser.
+works offline. Filter new or changed rules by repeated findings, affected
+projects or a single repository. In **Corpus**, select a rule's count to inspect
+the proposed edits for that project. Keep decisions and notes in the browser.
 Use **Export feedback** to copy them into chat. When clipboard access or
 downloads are blocked, copy the selected text manually.
 

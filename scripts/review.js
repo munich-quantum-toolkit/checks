@@ -43,13 +43,16 @@ $("#version").textContent = version;
 document.title = `MQT Checks ${version} · Rule review`;
 for (const [id, area] of Object.entries(families))
   $("#family").add(new Option(`${id} · ${area}`, id));
+const reach = $("#reach");
+for (const name of Object.keys(projects).sort())
+  $("#reach optgroup").append(new Option(name, name));
 if (!baseline) {
   $("#scope option[value=updates]").remove();
   $("#scope option[value=changed]").remove();
 }
 for (const r of rows) {
   r.family = r.code.slice(0, -3);
-  r.projects = new Set(r.examples.map((e) => e.project));
+  r.projects = Map.groupBy(r.examples, (e) => e.project);
   r.edits = r.examples.filter((e) => e.after !== null).length;
   r.hits = r.examples.length;
   r.recent = baseline
@@ -72,9 +75,10 @@ let current,
   tab = "guide",
   project = "",
   hit = 0;
+const hits = (r) => r.projects.get(reach.value)?.length ?? r.hits;
 const sort = {
   projects: (a, b) => b.projects.size - a.projects.size || b.hits - a.hits,
-  hits: (a, b) => b.hits - a.hits,
+  hits: (a, b) => hits(b) - hits(a),
   recent: (a, b) => Number(b.recent) - Number(a.recent),
   code: () => 0,
 };
@@ -88,6 +92,10 @@ function matches(r) {
       text.toLowerCase().includes(q),
     )
   )
+    return false;
+  if (reach.value === "@multiple" && r.projects.size < 2) return false;
+  if (reach.value === "@repeated" && r.hits < 2) return false;
+  if (Object.hasOwn(projects, reach.value) && !r.projects.has(reach.value))
     return false;
   const scope = $("#scope").value;
   switch (scope) {
@@ -122,7 +130,7 @@ function list() {
         const n = note(r.code);
         const tag = n.choice || (n.text ? "Note" : r.badge);
         return `<button class="item" data-code="${r.code}" aria-current="${r.code === current}">
-     <span class="row"><span class="code">${r.code}</span><small class="decision">${esc(tag)}</small><small>${fmt(r.hits)}</small></span>
+     <span class="row"><span class="code">${r.code}</span><small class="decision">${esc(tag)}</small><small>${fmt(hits(r))}</small></span>
      <span class="name">${esc(r.name)}</span></button>`;
       })
       .join("") || '<p class="fine">No matches. Try resetting filters.</p>';
@@ -159,7 +167,7 @@ function show(code) {
   current = code;
   const r = rules[current];
   hit = 0;
-  project = "";
+  project = reach.value;
   const stat = (n, label) => `<div><b>${fmt(n)}</b>${label}</div>`;
   const old = previous[code];
   const diff =
@@ -192,14 +200,12 @@ function content() {
     button.setAttribute("aria-pressed", button.dataset.tab === tab);
   const r = rules[current];
   $("#content").innerHTML =
-    tab === "guide" ? r.guide : tab === "corpus" ? corpus() : findings(r);
+    tab === "guide" ? r.guide : tab === "corpus" ? corpus(r) : findings(r);
 }
 function findings(r) {
   if (!r.hits)
     return "<p>No findings in these snapshots. The guide contains a failing example and a correction.</p>";
-  const results = project
-    ? r.examples.filter((e) => e.project === project)
-    : r.examples;
+  const results = r.projects.get(project) ?? r.examples;
   const e = results[hit];
   const repo = projects[e.project];
   const link = (pos) =>
@@ -208,9 +214,12 @@ function findings(r) {
   const text = (source) =>
     source === "" ? "<em>Empty</em>" : `<code>${esc(source)}</code>`;
   return `<select id="project" aria-label="Project"><option value="">All projects</option>
- ${[...r.projects]
+ ${[...r.projects.keys()]
    .sort()
-   .map((p) => `<option ${p === project ? "selected" : ""}>${esc(p)}</option>`)
+   .map(
+     (p) =>
+       `<option value="${esc(p)}" ${p === project ? "selected" : ""}>${esc(p)} · ${fmt(r.projects.get(p).length)}</option>`,
+   )
    .join("")}</select>
  <div class="row"><button id="prev" ${!hit ? "disabled" : ""}>← Previous</button>
  ${fmt(hit + 1)} / ${fmt(results.length)}
@@ -220,7 +229,21 @@ function findings(r) {
  Current<pre class="before">${text(e.before)}</pre>
  ${e.after === null ? "No automatic edit here." : `Proposed<pre class="after">${text(e.after)}</pre>`}`;
 }
-function corpus() {
+function corpus(r) {
+  const count = (name) => r.projects.get(name)?.length ?? 0;
+  const rank = (name) => (name === project ? Infinity : count(name));
+  const table = [...repos]
+    .sort(([a], [b]) => rank(b) - rank(a))
+    .map(([name, p]) => {
+      const n = count(name);
+      const old = p.before?.[current] ?? 0;
+      const change = baseline && old !== n ? `${fmt(old)} → ` : "";
+      const link = n
+        ? `<button class="link" data-project="${esc(name)}" aria-label="View ${current} in ${esc(name)} (${fmt(n)})">${fmt(n)}</button>`
+        : "0";
+      return `<tr aria-current="${name === project}"><td><a href="https://github.com/${esc(p.slug)}/tree/${esc(p.revision)}" target="_blank" rel="noreferrer">${esc(name)}</a> <code>${esc(p.revision.slice(0, 9))}</code></td>
+    <td>${change}${link}</td><td>${fmt(p.count)}</td><td>${fmt(p.files)}</td></tr>`;
+    });
   const total = (f) => fmt(sum(f));
   const edits = rows.reduce((n, r) => n + r.edits, 0);
   const prior = baseline
@@ -229,8 +252,8 @@ function corpus() {
   return `<h2>${repos.length} public projects · all ${rows.length} rules</h2>
  <p>${total((p) => p.files)} inputs · ${total((p) => p.skips)} skips · ${total((p) => p.count)} findings · ${fmt(edits)} edits${prior}</p>
  ${retired.length ? `<p>Retired since ${esc(baseline)} · ${esc(retired.join(", "))}</p>` : ""}
- <table><thead><tr><th>Project and snapshot</th><th>Inputs</th><th>Findings</th></tr></thead>
- <tbody>${repos.map(([name, p]) => `<tr><td><a href="https://github.com/${esc(p.slug)}/tree/${esc(p.revision)}" target="_blank" rel="noreferrer">${esc(name)}</a> <code>${esc(p.revision.slice(0, 9))}</code></td><td>${fmt(p.files)}</td><td>${fmt(p.count)}</td></tr>`).join("")}</tbody></table>`;
+ <table><thead><tr><th>Project and snapshot</th><th>${current}</th><th>All rules</th><th>Inputs</th></tr></thead>
+ <tbody>${table.join("")}</tbody></table>`;
 }
 
 $("#list").onclick = (e) => {
@@ -242,10 +265,19 @@ $("#query").onkeydown = (e) => {
   if (e.key === "Enter") $("#list button")?.click();
 };
 for (const el of [$("#scope"), $("#family"), $("#sort")]) el.onchange = list;
+function filterProjects() {
+  const first = list();
+  if (first && !matches(rules[current])) return go(first.code);
+  project = reach.value;
+  hit = 0;
+  if (tab !== "guide") content();
+}
+reach.onchange = filterProjects;
 $("#clear").onclick = () => {
   $("#query").value = $("#scope").value = $("#family").value = "";
   $("#sort").value = "projects";
-  list();
+  reach.value = "";
+  filterProjects();
 };
 $("#browse").onclick = () => {
   const open = $("#rail").classList.toggle("open");
@@ -268,15 +300,18 @@ for (const button of $("#tabs").children)
     tab = button.dataset.tab;
     content();
   };
+function openProject(name) {
+  project = name;
+  hit = 0;
+  tab = "hits";
+  content();
+  $("#project").focus();
+}
 $("#content").onchange = (e) => {
-  if (e.target.id === "project") {
-    project = e.target.value;
-    hit = 0;
-    content();
-    $("#project").focus();
-  }
+  if (e.target.id === "project") openProject(e.target.value);
 };
 $("#content").onclick = (e) => {
+  if (e.target.dataset.project) return openProject(e.target.dataset.project);
   const id = e.target.id;
   if (id === "prev" || id === "more") {
     hit += id === "prev" ? -1 : 1;
