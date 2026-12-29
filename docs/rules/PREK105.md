@@ -33,6 +33,8 @@ repos:
         args: [--isolated, --group=typing]
 ```
 
+The migration uses the exact spelling from the declaration for equivalent names
+such as `Test_Base` and `test-base`. Dynamic extras leave group checks active.
 The migration swaps `--group` and `--extra` only when the name exists in the
 other table and the other options permit the change. Review the resulting
 environment. Exclusions and `--only-group` need manual review. In particular,

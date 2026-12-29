@@ -280,9 +280,9 @@ fn check(
             if rule.code == SPELLING.code {
                 // Implicit groups point at a helper or a boolean, never a group literal.
                 if &source[range.clone()] == name && super::package::valid_name(name) {
-                    findings.extend(
-                        project.spelling(rule, name, || Span::new("noxfile.py", source, range)),
-                    );
+                    findings.extend(project.spelling(rule, &project.groups, name, || {
+                        Span::new("noxfile.py", source, range)
+                    }));
                 }
             } else if !project.has_group(name) {
                 findings.push(Finding {

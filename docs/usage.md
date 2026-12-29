@@ -167,19 +167,20 @@ Python version.
 ### PKG · Python packaging
 
 [PKG101](rules/PKG101.md) checks references to dependency groups in
-`pyproject.toml`. [PKG102](rules/PKG102.md) fixes equivalent spellings.
-[PKG103](rules/PKG103.md) and [PKG104](rules/PKG104.md) check names for invalid
-characters and collisions. [PKG105](rules/PKG105.md) detects cycles in group
-includes. [PKG106](rules/PKG106.md) checks the extras selected by the wheel
-tests and by the project's own optional dependencies. [PKG107](rules/PKG107.md)
-checks Python version classifiers against `requires-python`.
-[PKG108](rules/PKG108.md) compares the dev container's uv image with the project
-minimum and the shared minimum in [PKG110](rules/PKG110.md). The latter also
-checks the project's own uv requirement. [PKG109](rules/PKG109.md) finds ignored
-Coverage.py settings and can move them to their run or report table.
-[PKG111](rules/PKG111.md) raises the minimum versions of development tools in
-dependency groups. [PKG112](rules/PKG112.md) flags deprecated license
-classifiers and can remove them once the project declares a license expression.
+`pyproject.toml`. [PKG102](rules/PKG102.md) fixes equivalent spellings of groups
+and extras. [PKG103](rules/PKG103.md) and [PKG104](rules/PKG104.md) check names
+for invalid characters and collisions. [PKG105](rules/PKG105.md) detects cycles
+in group includes. [PKG106](rules/PKG106.md) checks the extras selected by the
+wheel tests and by the project's own optional dependencies.
+[PKG107](rules/PKG107.md) checks Python version classifiers against
+`requires-python`. [PKG108](rules/PKG108.md) compares the dev container's uv
+image with the project minimum and the shared minimum in
+[PKG110](rules/PKG110.md). The latter also checks the project's own uv
+requirement. [PKG109](rules/PKG109.md) finds ignored Coverage.py settings and
+can move them to their run or report table. [PKG111](rules/PKG111.md) raises the
+minimum versions of development tools in dependency groups.
+[PKG112](rules/PKG112.md) flags deprecated license classifiers and can remove
+them once the project declares a license expression.
 
 ### PREK · Git hooks
 

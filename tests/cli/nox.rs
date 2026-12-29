@@ -319,6 +319,34 @@ other.tests(s, pytest_args='--quiet')
 }
 
 #[test]
+fn sync_group_checks_do_not_require_static_extras() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("noxfile.py");
+    let source = "mqt.nox.docs(s, install_args=['--only-group=TEST_base', '--no-group', 'typo', '--extra=generated'])\n";
+    for metadata in [
+        "",
+        "[project]\nname='sample'\ndynamic=['optional-dependencies']\n",
+    ] {
+        fs::write(
+            dir.path().join("pyproject.toml"),
+            format!("{metadata}[dependency-groups]\ntest-base=[]\n"),
+        )
+        .unwrap();
+        fs::write(&script, source).unwrap();
+        let report = check_json(
+            dir.path(),
+            &["--select", "NOX107", "--fix", "--allow-migration", "NOX107"],
+            1,
+        );
+        assert_eq!(report["diagnostics"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            fs::read_to_string(&script).unwrap(),
+            source.replace("TEST_base", "test-base")
+        );
+    }
+}
+
+#[test]
 fn sync_selectors_require_local_names_and_an_unambiguous_flag_change() {
     let dir = tempfile::tempdir().unwrap();
     let script = dir.path().join("noxfile.py");
@@ -340,7 +368,7 @@ mqt.nox.minimums(s, install_args=['--extra=dev'])
     fs::write(&script, source).unwrap();
     let args = ["--select", "NOX107", "--fix", "pyproject.toml"];
     let diagnostics = check_json(dir.path(), &args, 1);
-    assert_eq!(diagnostics["diagnostics"].as_array().unwrap().len(), 6);
+    assert_eq!(diagnostics["diagnostics"].as_array().unwrap().len(), 7);
     assert_eq!(fs::read_to_string(&script).unwrap(), source);
     check(
         dir.path(),
@@ -359,7 +387,8 @@ mqt.nox.minimums(s, install_args=['--extra=dev'])
         source
             .replace("--extra=build", "--group=build")
             .replace("--extra=dev", "--group=dev")
-            .replace("'--group', 'GPU-tools'", "'--extra', 'GPU-tools'")
+            .replace("'--group', 'GPU-tools'", "'--extra', 'gpu_tools'")
+            .replace("--extra=gpu.tools", "--extra=gpu_tools")
     );
     fs::write(
         project,

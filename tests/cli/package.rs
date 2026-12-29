@@ -299,6 +299,13 @@ test-extras = ["old"]
         .collect();
     assert_eq!(names, ["absent", "missing", "old"]);
     assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(dir.path(), &["--select", "PKG102", "--fix"], 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        source
+            .replace("Use.QPU", "use-qpu")
+            .replace("use_qpu", "use-qpu")
+    );
     fs::write(&path, "[project]\nname='mqt-example'\ndynamic=['optional-dependencies']\n[tool.cibuildwheel]\ntest-extras=['generated']").unwrap();
     check(dir.path(), &["--select", "PKG106"], 0);
 }

@@ -33,7 +33,7 @@ pub const MISSING: Rule = rule!(
 
 pub const SPELLING: Rule = rule!(
     "PKG102",
-    "group-reference-spelling",
+    "dependency-reference-spelling",
     Fix::Safe,
     Check::Project(|project| project.check(&SPELLING)),
 );
@@ -63,7 +63,7 @@ pub const EXTRA: Rule = rule!(
     "PKG106",
     "unknown-package-extra",
     Fix::None,
-    Check::Project(|project| project.extra_references()),
+    Check::Project(|project| project.extra_references(&EXTRA)),
 );
 
 pub const CLASSIFIER: Rule = rule!(
@@ -248,24 +248,46 @@ fn install_groups(raw: &str) -> Option<Vec<&str>> {
     Some(groups)
 }
 
+pub(super) type Names = BTreeMap<String, Vec<Key>>;
+
+fn names(table: Option<&Item>) -> Names {
+    let mut keys = Names::new();
+    if let Some(table) = table.and_then(Item::as_table_like) {
+        for (name, _) in table.iter() {
+            keys.entry(canonical(name))
+                .or_default()
+                .extend(table.key(name).cloned());
+        }
+    }
+    keys
+}
+
+pub(super) fn unique<'a>(declarations: &'a Names, name: &str) -> Option<&'a Key> {
+    let [key] = declarations.get(&canonical(name))?.as_slice() else {
+        return None;
+    };
+    Some(key)
+}
+
 pub struct Project<'a> {
     pub(super) doc: Document<&'a str>,
-    names: BTreeMap<String, Vec<Key>>,
+    pub(super) groups: Names,
+    extras: Names,
 }
 
 impl<'a> Project<'a> {
     pub fn parse(source: &'a str) -> Result<Self, toml_edit::TomlError> {
         let doc = Document::parse(source)?;
-        let mut names: BTreeMap<_, Vec<_>> = BTreeMap::new();
-        if let Some(groups) = doc.get("dependency-groups").and_then(Item::as_table_like) {
-            for (name, _) in groups.iter() {
-                names
-                    .entry(canonical(name))
-                    .or_default()
-                    .extend(groups.key(name).cloned());
-            }
-        }
-        Ok(Self { doc, names })
+        let groups = names(doc.get("dependency-groups"));
+        let extras = names(
+            doc.get("project")
+                .and_then(|p| p.get("optional-dependencies")),
+        );
+        Ok(Self {
+            doc,
+            groups,
+            extras,
+        })
     }
 
     pub(super) fn get(&self, path: &[&str]) -> Option<&Item> {
@@ -373,7 +395,7 @@ impl<'a> Project<'a> {
         findings
     }
 
-    pub(super) fn extras(&self) -> Option<(&str, Vec<String>)> {
+    pub(super) fn extras(&self) -> Option<(&str, &Names)> {
         let name = self.get(&["project", "name"])?.as_str()?;
         if self
             .get(&["project", "dynamic"])
@@ -385,28 +407,15 @@ impl<'a> Project<'a> {
         {
             return None;
         }
-        let known = self
-            .get(&["project", "optional-dependencies"])
-            .and_then(|v| v.as_table_like())
-            .into_iter()
-            .flat_map(|t| t.iter().map(|(key, _)| canonical(key)))
-            .collect();
-        Some((name, known))
+        Some((name, &self.extras))
     }
 
     pub(super) fn has_group(&self, name: &str) -> bool {
-        self.names.contains_key(&canonical(name))
-    }
-
-    fn key(&self, name: &str) -> Option<&Key> {
-        let [key] = self.names.get(&canonical(name))?.as_slice() else {
-            return None;
-        };
-        Some(key)
+        self.groups.contains_key(&canonical(name))
     }
 
     pub(super) fn group(&self, name: &str) -> Option<(&str, &toml_edit::Array)> {
-        let name = self.key(name)?.get();
+        let name = unique(&self.groups, name)?.get();
         Some((name, self.get(&["dependency-groups", name])?.as_array()?))
     }
 
@@ -469,7 +478,7 @@ impl<'a> Project<'a> {
     fn declarations(&self, rule: &Rule) -> Vec<Finding> {
         let mut findings = Vec::new();
         let span = |key: &Key| key.span().map(|r| Span::new(PATH, self.doc.raw(), r));
-        for keys in self.names.values() {
+        for keys in self.groups.values() {
             for (i, key) in keys.iter().enumerate() {
                 let name = key.get();
                 let (message, help, related) = if rule.code == INVALID.code && !valid_name(name) {
@@ -517,7 +526,7 @@ impl<'a> Project<'a> {
         let mut findings = Vec::new();
         let mut seen = BTreeSet::new();
         let mut active = BTreeSet::new();
-        for keys in self.names.values() {
+        for keys in self.groups.values() {
             let [root] = keys.as_slice() else { continue };
             if !valid_name(root.get()) || !seen.insert(root.get()) {
                 continue;
@@ -531,7 +540,7 @@ impl<'a> Project<'a> {
                     stack.pop();
                     continue;
                 };
-                let Some(key) = link.as_str().and_then(|name| self.key(name)) else {
+                let Some(key) = link.as_str().and_then(|name| unique(&self.groups, name)) else {
                     continue;
                 };
                 let name = key.get();
@@ -564,8 +573,12 @@ impl<'a> Project<'a> {
     }
 
     fn check(&self, rule: &Rule) -> Vec<Finding> {
-        let mut findings = Vec::new();
-        for key in self.names.values().flatten() {
+        let mut findings = if rule.code == SPELLING.code {
+            self.extra_references(rule)
+        } else {
+            Vec::new()
+        };
+        for key in self.groups.values().flatten() {
             for value in self.includes(key.get()) {
                 self.reference(value, "include-group", rule, &mut findings);
             }
@@ -640,7 +653,7 @@ impl<'a> Project<'a> {
         (text == raw).then_some(text)
     }
 
-    fn extra_references(&self) -> Vec<Finding> {
+    fn extra_references(&self, rule: &Rule) -> Vec<Finding> {
         let Some((name, known)) = self.extras() else {
             return vec![];
         };
@@ -649,15 +662,18 @@ impl<'a> Project<'a> {
         let mut findings = Vec::new();
         let mut visit = |extras: &str| {
             for extra in extras.split(',').map(str::trim) {
-                if valid_name(extra) && !known.contains(&canonical(extra)) {
+                if !valid_name(extra) {
+                    continue;
+                }
+                let primary =
+                    || Span::new(PATH, source, source.substr_range(extra).unwrap().into());
+                if rule.code == SPELLING.code {
+                    findings.extend(self.spelling(rule, known, extra, primary));
+                } else if !known.contains_key(&canonical(extra)) {
                     findings.push(Finding {
-                        code: EXTRA.code,
+                        code: rule.code,
                         severity: Default::default(),
-                        primary: Span::new(
-                            PATH,
-                            source,
-                            source.substr_range(extra).unwrap().into(),
-                        ),
+                        primary: primary(),
                         related: None,
                         message: format!("`{name}` does not declare the `{extra}` extra"),
                         help: "Check the name against `project.optional-dependencies`".into(),
@@ -704,7 +720,7 @@ impl<'a> Project<'a> {
             }
             let primary = || Span::new(PATH, source, source.substr_range(name).unwrap().into());
             if rule.code == SPELLING.code {
-                findings.extend(self.spelling(rule, name, primary));
+                findings.extend(self.spelling(rule, &self.groups, name, primary));
             } else if !self.has_group(name) {
                 findings.push(Finding {
                     code: rule.code,
@@ -732,10 +748,11 @@ impl<'a> Project<'a> {
     pub(super) fn spelling(
         &self,
         rule: &Rule,
+        declarations: &Names,
         name: &str,
         primary: impl FnOnce() -> Span,
     ) -> Option<Finding> {
-        let key = self.key(name)?;
+        let key = unique(declarations, name)?;
         if key.get() == name {
             return None;
         }
