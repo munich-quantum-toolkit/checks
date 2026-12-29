@@ -16,8 +16,8 @@
 // limitations under the License.
 
 pub(super) mod minimum;
-pub(super) mod order;
 pub(super) mod project;
+pub(super) mod ruff;
 pub(super) mod rumdl;
 pub(super) mod standard;
 pub(super) mod ty;
@@ -30,11 +30,14 @@ use crate::{
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::Value;
+use serde_saphyr::Spanned;
+use std::ops::Range;
+use toml_edit::Item;
 
 #[derive(Default, Deserialize)]
 pub(super) struct Hooks {
     repos: Vec<Repo>,
-    minimum_prek_version: Option<serde_saphyr::Spanned<Value>>,
+    minimum_prek_version: Option<Spanned<Value>>,
     #[serde(default)]
     default_stages: Vec<String>,
     files: Option<Value>,
@@ -46,27 +49,28 @@ pub(super) struct Hooks {
 #[derive(Deserialize)]
 struct Repo {
     repo: Option<String>,
+    rev: Option<Value>,
     hooks: Vec<Hook>,
 }
 
 #[derive(Deserialize)]
 struct Hook {
-    id: serde_saphyr::Spanned<String>,
+    id: Spanned<String>,
     alias: Option<String>,
     entry: Option<String>,
     language: Option<String>,
-    priority: Option<serde_saphyr::Spanned<Value>>,
+    priority: Option<Spanned<Value>>,
     #[serde(default)]
-    args: Vec<serde_saphyr::Spanned<String>>,
-    pass_filenames: Option<serde_saphyr::Spanned<bool>>,
-    stage_fixed: Option<serde_saphyr::Spanned<bool>>,
+    args: Vec<Spanned<String>>,
+    pass_filenames: Option<Spanned<bool>>,
+    stage_fixed: Option<Spanned<bool>>,
+    require_serial: Option<Spanned<bool>>,
     files: Option<Value>,
     exclude: Option<Value>,
     additional_dependencies: Option<Vec<String>>,
     #[serde(default)]
     types: Vec<String>,
-    #[serde(default)]
-    types_or: Vec<String>,
+    types_or: Option<Spanned<Vec<String>>>,
     #[serde(default)]
     exclude_types: Vec<String>,
     #[serde(default)]
@@ -94,7 +98,7 @@ impl Hooks {
 
 #[derive(Default)]
 pub(super) struct Selection<'a> {
-    pub(super) first: Option<&'a serde_saphyr::Spanned<String>>,
+    pub(super) first: Option<&'a Spanned<String>>,
     pub(super) runnable: bool,
 }
 
@@ -112,7 +116,7 @@ impl Analysis<'_> {
         })
     }
 
-    fn toml_repos(&self, path: &str) -> Result<Option<&toml_edit::Item>> {
+    fn toml_repos(&self, path: &str) -> Result<Option<&Item>> {
         if !path.ends_with(".toml") {
             return Ok(None);
         }
@@ -151,6 +155,19 @@ impl Analysis<'_> {
     }
 }
 
+fn field_range<T>(
+    item: Option<&Item>,
+    key: &str,
+    value: &Spanned<T>,
+    source: &str,
+) -> Result<Range<usize>> {
+    if let Some(item) = item {
+        Ok(item.get(key).and_then(Item::span).unwrap_or_default())
+    } else {
+        super::ci::yaml_range(value, source)
+    }
+}
+
 fn runs_at(stages: &[String], stage: &str) -> bool {
     stages.is_empty()
         || stages
@@ -182,7 +199,10 @@ impl Hook {
         let tag =
             |s: &String| s == kind || matches!(s.as_str(), "file" | "text" | "non-executable");
         self.types.iter().all(tag)
-            && (self.types_or.is_empty() || self.types_or.iter().any(tag))
+            && self
+                .types_or
+                .as_ref()
+                .is_none_or(|types| types.value.is_empty() || types.value.iter().any(tag))
             && !self.exclude_types.iter().any(tag)
     }
 }

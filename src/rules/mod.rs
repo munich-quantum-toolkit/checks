@@ -75,6 +75,7 @@ use serde::Serialize;
 use std::{
     cell::OnceCell,
     collections::{BTreeMap, BTreeSet},
+    ops::Range,
 };
 
 pub const RULES: &[Rule] = &[
@@ -165,7 +166,7 @@ pub const RULES: &[Rule] = &[
     cache::DIRECTORY,
     prek::MISSING,
     prek::FILTERED,
-    prek::order::RUFF,
+    prek::ruff::ORDER,
     prek::ty::SELECTOR,
     prek::ty::FILENAMES,
     prek::rumdl::RULE,
@@ -173,6 +174,7 @@ pub const RULES: &[Rule] = &[
     prek::minimum::RULE,
     prek::standard::CONFLICT,
     prek::standard::WHITESPACE,
+    prek::ruff::DEFAULTS,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,
@@ -359,6 +361,21 @@ fn numeric_version(text: &str) -> Option<[u32; 4]> {
 fn version_triplet(tag: &str) -> Option<(u32, u32, u32)> {
     let [major, minor, patch, _] = numeric_version(tag)?;
     (tag.matches('.').count() == 2).then_some((major, minor, patch))
+}
+
+fn setting_line(source: &str, span: &Range<usize>, key: &str) -> Option<Range<usize>> {
+    let start = source[..span.start].rfind('\n').map_or(0, |i| i + 1);
+    let end = source[span.end..]
+        .find('\n')
+        .map_or(source.len(), |i| span.end + i + 1);
+    let name = source[start..span.start]
+        .trim()
+        .strip_suffix([':', '='])?
+        .trim_end();
+    (unquote(name) == Some(key)
+        && !source[span.clone()].contains(['\r', '\n'])
+        && source[span.end..end].trim().is_empty())
+    .then_some(start..end)
 }
 
 /// Keep the original argument bytes for source edits.

@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PREK112]** · `redundant-ruff-hook-option` · Safe fix\
+  Remove file type and serialization overrides that repeat the pinned Ruff hook
+  manifest. ([#156]) ([**@burgholzer**])
 - **[PKG117]** · `shared-native-build-directory` · Opt-in migration\
   Separate persistent CMake builds by wheel tag and build type. ([#153])
   ([**@burgholzer**])
@@ -84,6 +87,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Give each priority in a [PREK103] swap its own edit so removing a default
+  between the hooks cannot interfere with reordering them. ([#156])
+  ([**@burgholzer**])
 - Check independent C++ files in parallel and look up MLIR handles directly in
   the syntax tree. Single-file checks stay on the calling thread. ([#154])
   ([**@burgholzer**])
@@ -600,6 +606,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#156]: https://github.com/munich-quantum-toolkit/checks/pull/156
 [#155]: https://github.com/munich-quantum-toolkit/checks/pull/155
 [#154]: https://github.com/munich-quantum-toolkit/checks/pull/154
 [#153]: https://github.com/munich-quantum-toolkit/checks/pull/153
@@ -840,6 +847,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PREK109]: docs/rules/PREK109.md
 [PREK110]: docs/rules/PREK110.md
 [PREK111]: docs/rules/PREK111.md
+[PREK112]: docs/rules/PREK112.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md

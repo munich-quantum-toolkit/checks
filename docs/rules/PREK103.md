@@ -34,5 +34,7 @@ repos:
 
 The check looks for one pair in the same Ruff repository with explicit
 priorities and fixes enabled by hook arguments or the root Ruff configuration.
-Review which other hooks share these slots before exchanging them with
-`--fix --allow-migration PREK103`. Ties and YAML anchors require a manual edit.
+Each priority in a swap gets its own edit so hook options between them stay
+independent. Review which other hooks share these slots before exchanging them
+with `--fix --allow-migration PREK103`. Ties and YAML anchors require a manual
+edit.
