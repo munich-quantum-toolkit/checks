@@ -23,7 +23,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use mqt_checks::{
     Plan, Sources,
     config::{Config, Settings},
-    diagnostic::{Report, Severity, Span},
+    diagnostic::{Report, Severity, Span, line_start},
     edit,
     rules::{Fix, RULES},
 };
@@ -179,7 +179,7 @@ fn snippet<'a>(
     kind: AnnotationKind,
 ) -> Snippet<'a, Annotation<'a>> {
     let source = &files[&span.path];
-    let start = source[..span.bytes.start].rfind('\n').map_or(0, |i| i + 1);
+    let start = line_start(&source[..span.bytes.start]);
     // A whole-line edit ends at column one of the next, untouched line.
     let marked = source[span.bytes.clone()].trim_end_matches(['\r', '\n']);
     let stop = span.bytes.start + marked.len();

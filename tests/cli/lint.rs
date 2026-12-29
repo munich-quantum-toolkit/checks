@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{check, check_json};
+use super::{check, check_json, migrate_in_both_orders};
 use std::{fs, path::Path};
 
 fn migrate(root: &Path, codes: &str, status: i32) {
@@ -332,21 +332,41 @@ fn ruff_namespace_uses_build_layout_and_the_active_config() {
 }
 
 #[test]
+fn inserting_tool_tables_before_the_first_header_is_order_independent() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = "[tool.uv]\r\n[project]\r\n";
+    for code in ["LINT101", "LINT102"] {
+        let result = migrate_in_both_orders(&path, source, code, "LINT103");
+        assert!(result.starts_with("[tool.ruff.format]\r\n"));
+        assert!(result.ends_with(source));
+    }
+    let source = "[tool.ruff]\n[tool.uv]\n[tool.ruff.lint.isort]\n[project]";
+    let result = migrate_in_both_orders(&path, source, "LINT101", "LINT102,LINT103");
+    assert!(
+        result.find("[tool.ruff.lint]").unwrap() < result.find("[tool.ruff.lint.isort]").unwrap()
+    );
+}
+
+#[test]
 fn ruff_namespace_migration_composes_with_new_tables() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("pyproject.toml");
     let source = "[project]\nimport-namespaces = ['demo']\n[build-system]\nbuild-backend = 'maturin'\n[tool.maturin]\nmodule-name = 'demo.ffi'\npython-source = 'bindings'\n";
-    fs::write(&p, source).unwrap();
-    migrate(dir.path(), "LINT101,LINT102,LINT103,LINT105", 0);
-    let expected = fs::read_to_string(&p).unwrap();
+    let expected = migrate_in_both_orders(&p, source, "LINT101,LINT102,LINT103", "LINT105");
     assert!(expected.contains("[tool.ruff]\nnamespace-packages = [ \"bindings/demo\" ]"));
-    for (first, rest) in [
-        ("LINT101,LINT102,LINT103", "LINT105"),
-        ("LINT105", "LINT101,LINT102,LINT103"),
-    ] {
-        fs::write(&p, source).unwrap();
-        migrate(dir.path(), first, 1);
-        migrate(dir.path(), rest, 0);
-        assert_eq!(fs::read_to_string(&p).unwrap(), expected);
+    let nested = format!("[tool.ruff.lint.isort]\n{source}");
+    let result = migrate_in_both_orders(&p, &nested, "LINT103", "LINT105");
+    assert!(result.starts_with("[tool.ruff]\n"));
+    fs::write(&p, source).unwrap();
+    let config = dir.path().join("ruff.toml");
+    for prefix in ["", "\u{feff}", "\n\n"] {
+        let result =
+            migrate_in_both_orders(&config, &format!("{prefix}[lint]"), "LINT103", "LINT105");
+        assert!(result.starts_with(&format!("{prefix}namespace-packages = ")));
+        assert!(result.ends_with("\n[lint]"));
     }
+    let source = "preview=true\n[lint]\npreview=true\r\n";
+    let result = migrate_in_both_orders(&config, source, "LINT104", "LINT105");
+    assert!(result.ends_with("preview=true\n[lint]\n"));
 }

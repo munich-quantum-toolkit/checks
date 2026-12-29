@@ -96,7 +96,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>>
         {
             // Deleting every input must also remove the empty mapping.
             let before = source[..first.primary.bytes.start].trim_end();
-            let start = before.rfind('\n').map_or(0, |i| i + 1);
+            let start = crate::diagnostic::line_start(before);
             if before[start..].trim_start() == "with:" {
                 first.primary = Span::new(path, source, start..first.primary.bytes.end);
             } else {

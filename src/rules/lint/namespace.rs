@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, PATH, Project, RUFF_CONFIGS, Rule, Violation, missing};
+use super::{Check, Fix, PATH, Project, RUFF_CONFIGS, Rule, Violation};
 use crate::rules::{
     Analysis,
     package::{module_name, valid_name},
@@ -136,8 +136,7 @@ fn check(config: &Project, project: &Project) -> Option<Violation> {
         if ruff.is_some_and(|r| r.get("extend").is_some()) {
             return None;
         }
-        missing(
-            config,
+        config.missing_setting(
             "ruff",
             None,
             &format!("namespace-packages = [ \"{target}\" ]"),

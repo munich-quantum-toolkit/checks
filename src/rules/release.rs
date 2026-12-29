@@ -165,7 +165,7 @@ fn contributors(file: &Release) -> Vec<Violation> {
     let mut findings = Vec::new();
     const TITLE: &str = "<!-- Contributor links (sorted alphabetically) -->";
     let text = file.source.text;
-    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let newline = super::newline(text);
     for (_, def) in file.parser.reference_definitions().iter() {
         if profile(&text[def.span.clone()]).is_none() {
             continue;

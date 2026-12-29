@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Keep Ruff, ty and uv table insertions consistent when applying migrations
+  separately, including before project metadata and in standalone Ruff files
+  without a final newline. ([#173]) ([**@burgholzer**])
 - Follow the MLIR installer include across line breaks and comments. Only parse
   the root CMake file when a selected guide needs its version, so unrelated
   checks can still run in `--strict` mode. ([#170]) ([**@burgholzer**])
@@ -642,6 +645,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#173]: https://github.com/munich-quantum-toolkit/checks/pull/173
 [#170]: https://github.com/munich-quantum-toolkit/checks/pull/170
 [#167]: https://github.com/munich-quantum-toolkit/checks/pull/167
 [#166]: https://github.com/munich-quantum-toolkit/checks/pull/166
