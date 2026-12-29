@@ -80,6 +80,40 @@ pub const LICENSE: Rule = rule!(
     Check::Project(|project| project.license_classifiers()),
 );
 
+pub const WHEEL_PROJECT: Rule = rule!(
+    "PKG118",
+    "implicit-wheel-build-project",
+    Fix::Migration,
+    Check::Project(|project| {
+        let mut findings = Vec::new();
+        project.wheel_values("before-build", |value| {
+            let (Some(command), Some(span)) = (project.literal(value), value.span()) else {
+                return;
+            };
+            let Some((_, None)) = install_groups(command) else {
+                return;
+            };
+            let Some((prefix, flags)) = command.split_once("--") else {
+                return;
+            };
+            // A TOML literal keeps shell quotes visible to the other group checks.
+            let replacement = (!command.contains('\''))
+                .then(|| format!("'{prefix}--project \"{{package}}\" --{flags}'"));
+            findings.push(Finding {
+                code: WHEEL_PROJECT.code,
+                severity: Default::default(),
+                primary: Span::new(PATH, project.doc.raw(), span),
+                related: project.group_table(),
+                message: "`before-build` resolves uv groups from the working directory".into(),
+                help: "Use `--project \"{package}\"` to read groups from the package being built"
+                    .into(),
+                replacement,
+            });
+        });
+        findings
+    }),
+);
+
 pub(super) const PATH: &str = "pyproject.toml";
 pub(super) const UV_CONFIGS: &[&str] = &["uv.toml", PATH];
 
@@ -226,12 +260,13 @@ pub(super) fn pin<'a>(values: &'a toml_edit::Array, package: &str) -> Option<Pin
 }
 
 /// Restrict edits to complete, direct uv commands that use this checkout.
-fn install_groups(raw: &str) -> Option<Vec<&str>> {
+fn install_groups(raw: &str) -> Option<(Vec<&str>, Option<&str>)> {
     let mut args = raw.split_ascii_whitespace();
     if !args.by_ref().take(3).eq(["uv", "pip", "install"]) {
         return None;
     }
     let mut groups = Vec::new();
+    let mut project = None;
     while let Some(arg) = args.next() {
         let (flag, value) = match arg.split_once('=') {
             Some(pair) => pair,
@@ -240,12 +275,14 @@ fn install_groups(raw: &str) -> Option<Vec<&str>> {
         let value = super::unquote(value)?;
         match flag {
             "--group" if valid_name(value) => groups.push(value),
-            "--project" if matches!(value, "{package}" | "{project}" | ".") => (),
+            "--project" if matches!(value, "{package}" | "{project}" | ".") => {
+                project = Some(value)
+            }
             "--only-binary" if valid_name(value) || value == ":all:" => (),
             _ => return None,
         }
     }
-    Some(groups)
+    (!groups.is_empty()).then_some((groups, project))
 }
 
 pub(super) type Names = BTreeMap<String, Vec<Key>>;
@@ -751,7 +788,7 @@ impl<'a> Project<'a> {
         match field {
             "test-groups" => raw.split_whitespace().for_each(visit),
             "before-build" | "before-test" => {
-                if let Some(groups) = install_groups(raw) {
+                if let Some((groups, _)) = install_groups(raw) {
                     groups.into_iter().for_each(visit);
                 }
             }

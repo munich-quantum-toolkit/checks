@@ -197,6 +197,8 @@ editable scikit-build-core installs. [PKG115](rules/PKG115.md) and
 [PKG116](rules/PKG116.md) add links to the project's documentation and changelog
 in the package metadata. [PKG117](rules/PKG117.md) separates persistent
 scikit-build-core directories by wheel tag and CMake build type.
+[PKG118](rules/PKG118.md) resolves uv dependency groups in the package
+cibuildwheel is building.
 
 ### PREK · Git hooks
 

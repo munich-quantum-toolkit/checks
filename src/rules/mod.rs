@@ -166,6 +166,7 @@ pub const RULES: &[Rule] = &[
     docs::urls::DOCUMENTATION,
     docs::urls::CHANGELOG,
     cache::DIRECTORY,
+    package::WHEEL_PROJECT,
     prek::MISSING,
     prek::FILTERED,
     prek::ruff::ORDER,
