@@ -174,8 +174,9 @@ includes. [PKG106](rules/PKG106.md) checks the extras selected by the wheel
 tests and by the project's own optional dependencies. [PKG107](rules/PKG107.md)
 checks Python version classifiers against `requires-python`.
 [PKG108](rules/PKG108.md) compares the dev container's uv image with the project
-minimum. [PKG109](rules/PKG109.md) finds ignored Coverage.py settings and can
-move them to their run or report table.
+minimum and the shared minimum in [PKG110](rules/PKG110.md). The latter also
+checks the project's own uv requirement. [PKG109](rules/PKG109.md) finds ignored
+Coverage.py settings and can move them to their run or report table.
 
 ### PREK · Git hooks
 
@@ -183,12 +184,10 @@ move them to their run or report table.
 [PREK102](rules/PREK102.md) checks whether explicit stage or type filters
 prevent those hooks from processing generated stubs. [PREK103](rules/PREK103.md)
 checks that Ruff fixes run before formatting when priorities are explicit.
-[PREK104](rules/PREK104.md) checks that the uv version pinned by the lock hook
-meets the project minimum. [PREK105](rules/PREK105.md) checks the groups and
-extras passed to the ty hook. [PREK106](rules/PREK106.md) catches filename
-arguments that prevent the project check from running.
-[PREK107](rules/PREK107.md) requires a rumdl check hook with MD052 shortcut
-references enabled.
+[PREK105](rules/PREK105.md) checks the groups and extras passed to the ty hook.
+[PREK106](rules/PREK106.md) catches filename arguments that prevent the project
+check from running. [PREK107](rules/PREK107.md) requires a rumdl check hook with
+MD052 shortcut references enabled.
 
 ### QDMI · Device discovery
 

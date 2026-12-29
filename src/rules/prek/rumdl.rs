@@ -154,7 +154,14 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
             option.is_bool().then(|| "true".into()),
         )
     } else {
-        lint::missing(path, project, "rumdl", "MD052", "shortcut-syntax = true").unwrap_or_default()
+        lint::missing(
+            path,
+            project,
+            "rumdl",
+            Some("MD052"),
+            "shortcut-syntax = true",
+        )
+        .unwrap_or_default()
     };
     Ok(finding(
         range,

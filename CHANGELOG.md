@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PKG110]** · `minimum-uv-version` · Opt-in migration\
+  Require uv 0.13.17 or newer in Python projects and uv configurations. ([#133])
+  ([**@burgholzer**])
 - **[PREK107]** · `rumdl-reference-checks` · Opt-in migration\
   Require the rumdl check hook and enable shortcut reference checks in its
   configuration. ([#130]) ([**@burgholzer**])
@@ -24,6 +27,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- [PKG108] uses the higher of the shared and project uv minimums for the dev
+  container. ([#133]) ([**@burgholzer**])
 - [REL105] requires bold contributor credits and updates the matching GitHub
   profile definitions with them. ([#132]) ([**@burgholzer**])
 - [REL103] labels contributor link sections as sorted alphabetically. `--fix`
@@ -57,6 +62,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Removed
 
+- [PREK104] no longer checks the uv lock hook revision. Keep the hook current
+  with Renovate. ([#133]) ([**@burgholzer**])
 - Retire [REL104] and [REL107]. Use rumdl for unresolved Markdown references and
   verify dotted release headings separately. ([#130]) ([**@burgholzer**])
 
@@ -517,6 +524,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#133]: https://github.com/munich-quantum-toolkit/checks/pull/133
 [#132]: https://github.com/munich-quantum-toolkit/checks/pull/132
 [#131]: https://github.com/munich-quantum-toolkit/checks/pull/131
 [#130]: https://github.com/munich-quantum-toolkit/checks/pull/130
@@ -705,10 +713,11 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [DOC105]: docs/rules/DOC105.md
 [DOC106]: docs/rules/DOC106.md
 [DOC107]: docs/rules/DOC107.md
+[PKG110]: docs/rules/PKG110.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md
-[PREK104]: docs/rules/PREK104.md
+[PREK104]: https://github.com/munich-quantum-toolkit/checks/blob/v0.0.3/docs/rules/PREK104.md
 [PREK105]: docs/rules/PREK105.md
 [PREK106]: docs/rules/PREK106.md
 [PREK107]: docs/rules/PREK107.md

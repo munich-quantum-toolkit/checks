@@ -18,7 +18,6 @@
 pub(super) mod order;
 pub(super) mod rumdl;
 pub(super) mod ty;
-pub(super) mod uv;
 
 use super::{Analysis, Check, Fix, Rule, bind::STUBS};
 use crate::{
@@ -40,7 +39,6 @@ pub(super) struct Hooks {
 #[derive(Deserialize)]
 struct Repo {
     repo: Option<String>,
-    rev: Option<serde_saphyr::Spanned<String>>,
     hooks: Vec<Hook>,
 }
 

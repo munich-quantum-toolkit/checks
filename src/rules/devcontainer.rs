@@ -15,7 +15,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, Rule, package::UV_CONFIGS};
+use super::{
+    Analysis, Check, Fix, Rule, numeric_version,
+    package::{UV_CONFIGS, UV_MINIMUM},
+    version_triplet,
+};
 use crate::diagnostic::{Finding, Span};
 use anyhow::Result;
 use regex::{Captures, Regex};
@@ -73,20 +77,41 @@ fn uv(inputs: &Analysis) -> Result<Vec<Finding>> {
     let Some(pin) = instruction(source, &COPY).and_then(|c| c.get(1)) else {
         return Ok(vec![]);
     };
-    let Some(floor) = inputs.uv_minimum()?.filter(|v| v.excludes(pin.as_str())) else {
+    let mut floor = numeric_version(UV_MINIMUM).unwrap();
+    let mut related = None;
+    if let Some(&path) = UV_CONFIGS.iter().find(|p| inputs.files.contains_key(**p))
+        && let Some(item) = inputs.toml(path)?.uv_requirement(path)
+    {
+        let Some(v) = item
+            .as_str()
+            .and_then(|v| v.trim().strip_prefix(">="))
+            .and_then(|v| numeric_version(v.trim()))
+        else {
+            return Ok(vec![]);
+        };
+        if v >= floor {
+            floor = v;
+            related = item.span().map(|r| Span::new(path, &inputs.files[path], r));
+        }
+    }
+    let [major, minor, patch, 0] = floor else {
         return Ok(vec![]);
     };
+    if version_triplet(pin.as_str()).is_none_or(|v| v >= (major, minor, patch)) {
+        return Ok(vec![]);
+    }
+    let minimum = format!("{major}.{minor}.{patch}");
     Ok(vec![Finding {
         code: UV.code,
         severity: Default::default(),
         primary: Span::new(DOCKERFILE, source, pin.range()),
-        related: floor.location(inputs),
+        related,
         message: format!(
             "The dev container installs uv {} below the required {}",
             pin.as_str(),
-            floor.version
+            minimum
         ),
         help: "Copy uv from a published image that meets the project minimum".into(),
-        replacement: Some(floor.version.into()),
+        replacement: Some(minimum),
     }])
 }
