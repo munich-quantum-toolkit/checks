@@ -108,6 +108,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- [PKG111] applies the same pytest minimum to dependency groups and direct test
+  runs in projects with pytest configuration. ([#164]) ([**@burgholzer**])
 - Give each priority in a [PREK103] swap its own edit so removing a default
   between the hooks cannot interfere with reordering them. ([#156])
   ([**@burgholzer**])
@@ -629,6 +631,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#164]: https://github.com/munich-quantum-toolkit/checks/pull/164
 [#163]: https://github.com/munich-quantum-toolkit/checks/pull/163
 [#162]: https://github.com/munich-quantum-toolkit/checks/pull/162
 [#161]: https://github.com/munich-quantum-toolkit/checks/pull/161

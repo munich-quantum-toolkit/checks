@@ -879,3 +879,38 @@ before-test = ["uv pip install --group=test-base"]
         assert_eq!(fs::read_to_string(&path).unwrap(), mixed);
     }
 }
+
+#[test]
+fn pytest_minimum_applies_to_the_runner_and_the_resolver() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let args = ["--select", "PKG111", "--fix", "--allow-migration", "PKG111"];
+    for config in ["tool.pytest", "tool.pytest.ini_options"] {
+        let project = format!(
+            "[dependency-groups]\r\ntest = ['pytest>=9.1']\r\n[{config}]\r\nminversion = '9.0.1' # local"
+        );
+        fs::write(&path, &project).unwrap();
+        let initial = check_json(dir.path(), &["--select", "PKG111", "--fix"], 1);
+        assert_eq!(initial["diagnostics"].as_array().unwrap().len(), 2);
+        assert_eq!(fs::read_to_string(&path).unwrap(), project);
+        check(dir.path(), &args, 0);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            project.replace("9.1", "9.2").replace("9.0.1", "9.2")
+        );
+    }
+    fs::write(&path, "[tool.pytest] # direct\nstrict = true").unwrap();
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "[tool.pytest] # direct\nminversion = \"9.2\"\nstrict = true"
+    );
+    for valid in [
+        "[tool.pytest]\nminversion='10.1'",
+        "[tool.demo]\nminversion='1'",
+    ] {
+        fs::write(&path, valid).unwrap();
+        check(dir.path(), &args, 0);
+        assert_eq!(fs::read_to_string(&path).unwrap(), valid);
+    }
+}

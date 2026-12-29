@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{
-    Check, Fix, Project, Rule, numeric_version,
+    Check, Fix, Project, Rule, lint, numeric_version,
     package::{PATH, canonical, distribution, meets_minimum, release_line, specifier},
     unquote,
 };
@@ -31,6 +31,7 @@ pub const DEPENDENCIES: Rule = rule!(
 );
 
 pub(super) const PREK: &str = "0.6.0";
+const PYTEST: &str = "9.2";
 pub(super) const PYTEST_COV: &str = "7.1";
 
 // Limit the policy to development tools. SDKs need to cover supported runtime versions.
@@ -45,7 +46,7 @@ fn floor(name: &str) -> Option<&'static str> {
         "nox" => "2026.10.20",
         "pre-commit" => "4.7",
         "prek" => PREK.strip_suffix(".0").unwrap_or(PREK),
-        "pytest" => "9.2",
+        "pytest" => PYTEST,
         "pytest-console-scripts" => "1.4.1",
         "pytest-cov" => PYTEST_COV,
         "pytest-mock" => "3.17",
@@ -66,15 +67,12 @@ fn floor(name: &str) -> Option<&'static str> {
 }
 
 fn check(project: &Project) -> Vec<Finding> {
-    let Some(groups) = project
+    let file = Source::new(PATH, project.doc.raw());
+    project
         .get(&["dependency-groups"])
         .and_then(|v| v.as_table_like())
-    else {
-        return vec![];
-    };
-    let file = Source::new(PATH, project.doc.raw());
-    groups
-        .iter()
+        .into_iter()
+        .flat_map(|groups| groups.iter())
         .filter_map(|(_, group)| group.as_array())
         .flatten()
         .filter_map(|entry| {
@@ -85,7 +83,41 @@ fn check(project: &Project) -> Vec<Finding> {
             let spec = text[package.len()..].trim_start();
             outdated(&DEPENDENCIES, &file, entry.span()?, &name, spec, minimum)
         })
+        .chain(pytest(project, &file))
         .collect()
+}
+
+fn pytest(project: &Project, file: &Source) -> Option<Finding> {
+    let section = project.get(&["tool", "pytest"])?;
+    let legacy = section.get("ini_options");
+    let (range, replacement) = if let Some(value) = legacy.unwrap_or(section).get("minversion") {
+        if numeric_version(value.as_str()?)? >= numeric_version(PYTEST)? {
+            return None;
+        }
+        let span = value.span()?;
+        if project.literal(value.as_value()?).is_some() {
+            (span.start + 1..span.end - 1, Some(PYTEST.to_owned()))
+        } else {
+            (span, None)
+        }
+    } else {
+        lint::missing(
+            PATH,
+            project,
+            "pytest",
+            legacy.map(|_| "ini_options"),
+            &format!("minversion = \"{PYTEST}\""),
+        )?
+    };
+    Some(Finding {
+        code: DEPENDENCIES.code,
+        severity: Default::default(),
+        message: format!("Direct pytest runs do not require pytest {PYTEST} or newer"),
+        primary: file.span(range),
+        related: None,
+        help: format!("Set `minversion` to `\"{PYTEST}\"` or newer"),
+        replacement,
+    })
 }
 
 pub(super) fn outdated(
