@@ -507,7 +507,7 @@ impl<'a> CppFile<'a> {
         let mut parser = tree_sitter::Parser::new();
         parser.set_language(&tree_sitter_cpp::LANGUAGE.into())?;
         let input = parse_input(source, rules);
-        let tree = parser.parse(input, None).context("Failed to parse C++")?;
+        let mut tree = parser.parse(input, None).context("Failed to parse C++")?;
         let mut comments = Suppressions::default();
         let root = tree.root_node();
         let mut end = 0;
@@ -521,6 +521,26 @@ impl<'a> CppFile<'a> {
                 comments.comment(node.start_byte(), &source[node.byte_range()]);
                 end = node.end_byte();
             }
+        }
+        // A block comment can split a macro token and make its braces close the namespace.
+        let mut masked = None;
+        if root.has_error() && input.contains("#define") {
+            for (i, _) in input.match_indices("/*") {
+                if let Some(node) = root.named_descendant_for_byte_range(i, i + 2)
+                    && node.kind() == "comment"
+                    && node.parent().is_some_and(|p| p.is_error())
+                    && node
+                        .prev_named_sibling()
+                        .is_some_and(|p| p.kind() == "preproc_arg")
+                    && !input[node.byte_range()].contains('\n')
+                {
+                    masked.get_or_insert_with(|| input.as_bytes().to_vec())[node.byte_range()]
+                        .fill(b' ');
+                }
+            }
+        }
+        if let Some(source) = masked {
+            tree = parser.parse(source, None).context("Failed to parse C++")?;
         }
         Ok(Some(Self {
             source: Source::new(path, source),

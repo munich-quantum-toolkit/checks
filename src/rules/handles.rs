@@ -100,6 +100,61 @@ pub const MODULE: Rule = rule!(
     },
 );
 
+pub const PRESENT: Rule = rule!(
+    "MLIR105",
+    "llvm-present-cast",
+    Fix::Migration,
+    Check::Cpp {
+        applies: |_, source| source.contains("cast_or_null") || source.contains("isa_and_nonnull"),
+        run: |file| {
+            let mut scopes = Scopes::default();
+            file.nodes_at("cast_or_null")
+                .chain(file.nodes_at("isa_and_nonnull"))
+                .filter_map(|name| present(file, name, &mut scopes))
+                .collect()
+        },
+    },
+);
+
+fn present<'a>(file: &CppFile<'a>, name: Node, scopes: &mut Scopes<'a>) -> Option<Finding> {
+    let source = file.source.text;
+    let old = &source[name.byte_range()];
+    let new = match old {
+        "isa_and_nonnull" => "isa_and_present",
+        "dyn_cast_or_null" => "dyn_cast_if_present",
+        "cast_or_null" => "cast_if_present",
+        _ => return None,
+    };
+    let mut callee = name.parent()?;
+    if name.kind() != "identifier" || callee.kind() != "template_function" {
+        return None;
+    }
+    while callee.parent()?.kind() == "qualified_identifier" {
+        callee = callee.parent()?;
+    }
+    let call = callee.parent()?;
+    if call.kind() != "call_expression"
+        || call.has_error()
+        || call.child_by_field_name("function") != Some(callee)
+    {
+        return None;
+    }
+    match &source[callee.start_byte()..name.start_byte()] {
+        "llvm::" | "::llvm::" | "mlir::" | "::mlir::" => (),
+        "" if imported(file, name, old, scopes) && imported(file, name, new, scopes) => (),
+        _ => return None,
+    }
+    Some(Finding {
+        code: PRESENT.code,
+        severity: Default::default(),
+        message: format!("`{old}` forwards to `{new}`"),
+        help: format!("Use `{new}` for values that can be absent"),
+        primary: file.source.span(name.byte_range()),
+        replacement: Some(new.into()),
+        related: None,
+    })
+}
+
 #[derive(Default)]
 struct Visibility {
     declaration: Option<(usize, bool)>,
@@ -112,12 +167,21 @@ struct Scopes<'a> {
     members: Option<HashSet<(&'a str, &'a str)>>,
 }
 
-fn type_name(node: Node) -> Option<Node> {
+fn declared_name(node: Node) -> Option<Node> {
     match node.kind() {
-        "field_declaration" => type_name(node.child_by_field_name("type")?),
-        "template_declaration" => node.named_children(&mut node.walk()).find_map(type_name),
+        "field_declaration" => declared_name(node.child_by_field_name("type")?),
+        "template_declaration" => node
+            .named_children(&mut node.walk())
+            .find_map(declared_name),
         "alias_declaration" | "struct_specifier" | "class_specifier" | "enum_specifier" => {
             node.child_by_field_name("name")
+        }
+        "declaration" | "function_definition" => {
+            let function = node.child_by_field_name("declarator")?;
+            if function.kind() != "function_declarator" {
+                return None;
+            }
+            function.child_by_field_name("declarator")
         }
         "type_definition" => node.child_by_field_name("declarator"),
         "using_declaration" => node.named_child(0)?.child_by_field_name("name"),
@@ -143,7 +207,7 @@ fn visibility(source: &str, scope: Node, name: &str) -> Visibility {
     for child in scope.named_children(&mut scope.walk()) {
         let using = target(child);
         let is_mlir = direct(using);
-        if is_mlir || type_name(child).is_some_and(|n| &source[n.byte_range()] == name) {
+        if is_mlir || declared_name(child).is_some_and(|n| &source[n.byte_range()] == name) {
             visible.declaration = Some((child.end_byte(), is_mlir));
             break;
         }
@@ -167,7 +231,7 @@ fn member_types<'a>(file: &CppFile<'a>) -> HashSet<(&'a str, &'a str)> {
     let text = |n: Node| &file.source.text[n.byte_range()];
     nodes(&file.tree)
         .filter_map(|n| {
-            let ty = type_name(n)?;
+            let ty = declared_name(n)?;
             let body = n
                 .parent()
                 .filter(|p| p.kind() == "field_declaration_list")?;

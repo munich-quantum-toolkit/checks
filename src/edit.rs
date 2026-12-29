@@ -23,11 +23,21 @@ use crate::{
 use anyhow::{Result, bail, ensure};
 use std::{collections::BTreeMap, fmt::Write as _, fs, io::Write, path::Path};
 
+fn encloses(outer: &Finding, inner: &Finding) -> bool {
+    let a = &outer.primary;
+    let b = &inner.primary;
+    outer.code != inner.code
+        && a.path == b.path
+        && !b.bytes.is_empty()
+        && a.bytes.start < b.bytes.start
+        && b.bytes.end < a.bytes.end
+}
+
 fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
     let mut next = String::with_capacity(source.len());
     let mut offset = 0;
     let mut previous = None;
-    for edit in edits {
+    for (i, edit) in edits.iter().enumerate() {
         let range = &edit.primary.bytes;
         let replacement = edit.replacement.as_deref().expect("only edits are grouped");
         if previous == Some((range, replacement)) {
@@ -40,6 +50,15 @@ fn updated(source: &str, edits: &[&Finding]) -> Result<String> {
             "Invalid or conflicting edit for {}",
             location(edit)
         );
+        // Apply the inner edit first and regenerate the outer replacement on the next pass.
+        let mut overlaps = edits[i + 1..]
+            .iter()
+            .take_while(|e| e.primary.bytes.start < range.end);
+        if overlaps.next().is_some_and(|inner| encloses(edit, inner))
+            && overlaps.all(|inner| encloses(edit, inner))
+        {
+            continue;
+        }
         next.push_str(&source[offset..range.start]);
         next.push_str(replacement);
         offset = range.end;
@@ -54,13 +73,8 @@ fn location(f: &Finding) -> String {
     format!("{} at {}:{}:{}", f.code, span.path, span.line, span.column)
 }
 
-fn identity(f: &Finding) -> (&str, &str, &str, Option<&str>) {
-    (
-        &f.primary.path,
-        f.code,
-        &f.message,
-        f.replacement.as_deref(),
-    )
+fn identity(f: &Finding) -> (&str, &str, &str, bool) {
+    (&f.primary.path, f.code, &f.message, f.replacement.is_some())
 }
 
 fn check_preserved(
@@ -68,7 +82,7 @@ fn check_preserved(
     next: &Report,
     eligible: impl Fn(&Finding) -> bool,
 ) -> Result<()> {
-    // Spans can shift, but unrelated findings and deferred migrations must survive.
+    // Only a nested edit can change the replacement text of a deferred migration.
     ensure!(
         next.skipped == report.skipped,
         "Recheck failed: edits changed the skipped inputs"
@@ -79,7 +93,13 @@ fn check_preserved(
     loop {
         match (before.next(), remaining.next()) {
             (None, None) => return Ok(()),
-            (Some(a), Some(b)) if identity(a) == identity(b) => {}
+            (Some(a), Some(b))
+                if identity(a) == identity(b)
+                    && (a.replacement == b.replacement
+                        || report
+                            .diagnostics
+                            .iter()
+                            .any(|inner| encloses(a, inner) && eligible(inner))) => {}
             (Some(a), Some(b)) => bail!(
                 "Recheck failed: expected {}, found {}",
                 location(a),
@@ -245,6 +265,10 @@ mod tests {
         );
         assert!(updated(source, &[&first, &change(4..4, "x")]).is_err());
         assert!(updated(source, &[&change(0..0, "")]).is_err());
+        let outer = change(0..5, "outer");
+        let mut inner = change(3..4, "inner");
+        inner.code = "DOC107";
+        assert!(updated(source, &[&outer, &inner, &change(4..6, "crossing")]).is_err());
         for range in [0..1, 1..2, 0..7] {
             let mut invalid = change(0..2, "bad");
             invalid.primary.bytes = range;

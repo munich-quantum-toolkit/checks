@@ -349,3 +349,88 @@ void adjacent(mlir::ModuleOp module) { const mlir::Value y = get(); use(module);
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
     }
 }
+
+#[test]
+fn update_direct_llvm_casts_only_with_visible_replacements() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("lower.cpp");
+    let controls = r#"#define TRY(x) llvm::dyn_cast_or_null<T>(x)
+namespace local {
+using mlir::dyn_cast_or_null;
+auto test(Op op) { return dyn_cast_or_null<A>(op); }
+}
+namespace shadow {
+using namespace mlir;
+template<class T> bool isa_and_nonnull(T op);
+auto test(Op op) { return isa_and_nonnull<A>(op); }
+}
+void untouched(Op op) {
+    dyn_cast_or_null<T>(op);
+    other::llvm::cast_or_null<A>(op);
+    op.isa_and_nonnull<T>(x);
+    llvm::unique_dyn_cast_or_null<T>(x);
+    auto address = &mlir::cast_or_null<T>;
+    // llvm::cast_or_null<A>(op)
+    log("mlir::isa_and_nonnull<A>(op)");
+}
+"#;
+    let code = r#"namespace mlir::qco {
+void run() {
+#define APPLY(x) \
+  if (x) { g(y, /*reverse=*/true); }
+}
+void test(Op op) {
+    if (isa_and_nonnull<A, B>(op))
+        consume(dyn_cast_or_null<A>(op));
+    consume(::llvm::cast_or_null<A>(op));
+    consume(mlir::dyn_cast_or_null<T>(op));
+}
+}
+"#;
+    let source = format!("{controls}{code}");
+    fs::write(&path, &source).unwrap();
+    let args = [
+        "--select",
+        "MLIR105",
+        "--fix",
+        "--allow-migration",
+        "MLIR105",
+    ];
+    let result = check_json(dir.path(), &args[..3], 1);
+    assert_eq!(result["diagnostics"].as_array().unwrap().len(), 4);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    check(dir.path(), &args, 0);
+    let revised = code
+        .replace("isa_and_nonnull", "isa_and_present")
+        .replace("cast_or_null", "cast_if_present");
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        format!("{controls}{revised}")
+    );
+}
+
+#[test]
+fn nested_cast_fixes_compose_with_renames_and_assertions() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("test_ops.cpp");
+    let source = "void visit(mlir::ModuleOp mod) { check(mlir::dyn_cast_or_null<T>(mod)); }\nvoid test(Op op) { EXPECT_TRUE(llvm::cast_or_null<A>(op) == other); }\n";
+    let both = "MLIR103,CPP109,MLIR105";
+    for order in [
+        &[both][..],
+        &["MLIR105", "MLIR103,CPP109"][..],
+        &["MLIR103,CPP109", "MLIR105"][..],
+    ] {
+        fs::write(&path, source).unwrap();
+        for (i, code) in order.iter().enumerate() {
+            check(
+                dir.path(),
+                &["--select", both, "--fix", "--allow-migration", code],
+                i32::from(i + 1 < order.len()),
+            );
+        }
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "void visit(mlir::ModuleOp moduleOp) { check(mlir::dyn_cast_if_present<T>(moduleOp)); }\nvoid test(Op op) { EXPECT_EQ(llvm::cast_if_present<A>(op), other); }\n"
+        );
+    }
+}

@@ -152,7 +152,8 @@ the proposed removals before opting into the migration.
 handles and views. [MLIR103](rules/MLIR103.md) recommends `moduleOp` for
 `ModuleOp` variables named `module` or `mod` and can rename simple parameters on
 request. [MLIR104](rules/MLIR104.md) compares the MLIR and bindings clang-tidy
-files when they explicitly declare a mirror.
+files when they explicitly declare a mirror. [MLIR105](rules/MLIR105.md) uses
+LLVM's current presence-aware names for nullable casts and type checks.
 
 ### NOX · MQT Nox sessions
 
