@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PREK108]** · `validate-pyproject-hook` · Diagnostic only\
+  Require the schema-store validator to check `pyproject.toml` at pre-commit,
+  including Trove classifiers. ([#138]) ([**@burgholzer**])
 - **[PKG112]** · `license-classifier` · Opt-in migration\
   Remove deprecated license classifiers when the project already declares a
   license expression. ([#137]) ([**@burgholzer**])
@@ -538,6 +541,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#138]: https://github.com/munich-quantum-toolkit/checks/pull/138
 [#137]: https://github.com/munich-quantum-toolkit/checks/pull/137
 [#136]: https://github.com/munich-quantum-toolkit/checks/pull/136
 [#135]: https://github.com/munich-quantum-toolkit/checks/pull/135
@@ -741,6 +745,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PREK105]: docs/rules/PREK105.md
 [PREK106]: docs/rules/PREK106.md
 [PREK107]: docs/rules/PREK107.md
+[PREK108]: docs/rules/PREK108.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md

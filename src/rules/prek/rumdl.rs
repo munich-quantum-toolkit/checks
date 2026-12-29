@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Span, runs_at};
+use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Span};
 use crate::rules::{lint, package::PATH};
 use anyhow::Result;
 use toml_edit::Item;
@@ -42,13 +42,8 @@ pub const RULE: Rule = rule!(
 );
 
 fn checks_markdown(hook: &Hook, defaults: &[String]) -> bool {
-    let stages = if hook.stages.is_empty() {
-        defaults
-    } else {
-        &hook.stages
-    };
     hook.id.value == "rumdl"
-        && runs_at(stages, "pre-commit")
+        && hook.at_commit(defaults)
         && hook.accepts("markdown")
         && !hook.args().any(|arg| {
             let flag = arg.split('=').next().unwrap();

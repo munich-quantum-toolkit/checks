@@ -209,6 +209,61 @@ fn ty_leaves_redirected_commands_and_exclusive_groups_alone() {
 }
 
 #[test]
+fn validate_pyproject_must_receive_the_root_file_at_commit_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = ".pre-commit-config.yaml";
+    let config = root.join(path);
+    let project = root.join("pyproject.toml");
+    let run = |status| check_json(root, &["--select", "PREK108", "--strict", path], status);
+    let hooks = "repos:
+  - repo: https://github.com/henryiii/validate-pyproject-schema-store
+    rev: 2026.12.19
+    hooks:
+      - id: validate-pyproject
+";
+    fs::write(&config, "repos: []").unwrap();
+    run(0);
+    fs::write(&project, "[project]\nname = 'demo'").unwrap();
+    run(1);
+    fs::write(&config, format!("exclude: ^vendor/\n{hooks}")).unwrap();
+    run(0);
+
+    for option in [
+        "stages: [manual]",
+        "types: [python]\n        always_run: true",
+        "pass_filenames: false",
+        "files: ^src/",
+        "exclude: {glob: ['src/**', '*.toml']}",
+        "entry: echo",
+        "args: [--version]",
+        "additional_dependencies: []",
+    ] {
+        fs::write(&config, format!("{hooks}        {option}\n")).unwrap();
+        let result = run(1);
+        assert_eq!(result["diagnostics"][0]["primary"]["line"], 5);
+    }
+    for global in [
+        "default_stages: [manual]",
+        "exclude: ^pyproject",
+        "files: {glob: '*.py'}",
+    ] {
+        fs::write(&config, format!("{global}\n{hooks}")).unwrap();
+        run(1);
+    }
+    fs::write(
+        root.join("prek.toml"),
+        r#"repos = [
+        { repo = "https://github.com/henryiii/validate-pyproject-schema-store.git", hooks = [
+            { id = "validate-pyproject", files = { glob = "*.toml" } },
+        ] }
+    ]"#,
+    )
+    .unwrap();
+    run(0);
+}
+
+#[test]
 fn rumdl_needs_a_markdown_hook_and_shortcut_checks() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
