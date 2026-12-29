@@ -102,6 +102,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Added
 
+- Filter the offline rule review by repeated findings, affected projects or a
+  single repository. Open a rule's findings from the project comparison.
+  ([#166]) ([**@burgholzer**])
 - Review rules, individual findings and proposed edits offline in `review.html`
   from the PR's `impact` artifact. Copy all feedback even when downloads are
   unavailable. ([#155]) ([**@burgholzer**])
@@ -634,6 +637,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#166]: https://github.com/munich-quantum-toolkit/checks/pull/166
 [#165]: https://github.com/munich-quantum-toolkit/checks/pull/165
 [#164]: https://github.com/munich-quantum-toolkit/checks/pull/164
 [#163]: https://github.com/munich-quantum-toolkit/checks/pull/163

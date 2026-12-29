@@ -327,6 +327,9 @@ td {
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
+tr[aria-current="true"] {
+  background: var(--wash);
+}
 th {
   background: var(--soft);
   overflow-wrap: normal;

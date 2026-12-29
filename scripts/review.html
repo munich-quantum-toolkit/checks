@@ -62,6 +62,12 @@
           <option value="pending">Undecided</option>
           <option value="notes">With feedback</option>
         </select>
+        <select id="reach" aria-label="Filter by findings or project">
+          <option value="">All projects</option>
+          <option value="@multiple">2+ affected projects</option>
+          <option value="@repeated">2+ findings</option>
+          <optgroup label="Affected project"></optgroup>
+        </select>
         <select id="sort" aria-label="Sort rules">
           <option value="projects">Most projects first</option>
           <option value="hits">Most findings first</option>
