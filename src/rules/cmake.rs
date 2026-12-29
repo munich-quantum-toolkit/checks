@@ -125,6 +125,11 @@ fn commands<'a>(
         })
 }
 
+fn arguments(list: Node) -> impl Iterator<Item = Node> {
+    std::iter::successors(list.named_child(0), |node| node.next_named_sibling())
+        .filter(|node| node.kind() == "argument")
+}
+
 pub(crate) const ROOT: &str = "CMakeLists.txt";
 
 pub(crate) fn cmake_minimum<'a>(
@@ -139,11 +144,7 @@ pub(crate) fn cmake_minimum<'a>(
         if !name.eq_ignore_ascii_case("cmake_minimum_required") {
             continue;
         }
-        let mut cursor = list.walk();
-        let mut args = list
-            .named_children(&mut cursor)
-            .filter(|n| n.kind() == "argument")
-            .map(|n| argument(source, n));
+        let mut args = arguments(list).map(|n| argument(source, n));
         if minimum.is_some()
             || command.parent() != Some(tree.root_node())
             || args.next() != Some("VERSION")
@@ -187,10 +188,7 @@ impl<'a> Dependencies<'a> {
         let mut fetched = BTreeMap::new();
         let mut declarations = vec![];
         for (name, command, list) in commands(tree, source) {
-            let mut cursor = list.walk();
-            let mut args = list
-                .named_children(&mut cursor)
-                .filter(|n| n.kind() == "argument");
+            let mut args = arguments(list);
             if name.eq_ignore_ascii_case("set") || name.eq_ignore_ascii_case("unset") {
                 let Some(key) = args.next() else { continue };
                 let key = argument(source, key);

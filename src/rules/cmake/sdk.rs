@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Rule, Version, argument, commands};
+use super::{Check, Fix, Rule, Version, argument, arguments, commands};
 use crate::{
     diagnostic::{Source, Span, Violation},
     rules::devcontainer::{self, DOCKERFILE},
@@ -91,7 +91,9 @@ impl<'a> Sdk<'a> {
         let split = commands(&tree, setup).any(|(name, cmd, list)| {
             name.eq_ignore_ascii_case("include")
                 && cmd.parent() == Some(tree.root_node())
-                && argument(setup, list) == "${CMAKE_CURRENT_LIST_DIR}/InstallMLIR.cmake"
+                && arguments(list)
+                    .map(|arg| argument(setup, arg))
+                    .eq(["${CMAKE_CURRENT_LIST_DIR}/InstallMLIR.cmake"])
         });
         let (source, tree) = if split {
             let Some(text) = install else {
@@ -140,9 +142,8 @@ fn assignments<'a>(
         if !name.eq_ignore_ascii_case("set") && !name.eq_ignore_ascii_case("unset") {
             return false;
         }
-        let mut cursor = list.walk();
-        list.named_children(&mut cursor)
-            .find(|n| n.kind() == "argument")
+        arguments(*list)
+            .next()
             .is_some_and(|n| argument(source, n) == key)
     })
 }
@@ -150,11 +151,7 @@ fn assignments<'a>(
 fn setting<'a>(tree: &Tree, source: &'a str, key: &str, components: usize) -> Option<Version<'a>> {
     let mut result = None;
     for (name, command, list) in assignments(tree, source, key) {
-        let mut cursor = list.walk();
-        let mut args = list
-            .named_children(&mut cursor)
-            .filter(|n| n.kind() == "argument")
-            .skip(1);
+        let mut args = arguments(list).skip(1);
         if result.is_some()
             || !name.eq_ignore_ascii_case("set")
             || command.parent()? != tree.root_node()
@@ -245,10 +242,7 @@ fn installer(tree: &Tree, source: &str) -> Option<Range<usize>> {
         if !name.eq_ignore_ascii_case("FetchContent_Declare") {
             continue;
         }
-        let mut cursor = list.walk();
-        let mut args = list
-            .named_children(&mut cursor)
-            .filter(|n| n.kind() == "argument");
+        let mut args = arguments(list);
         if !args
             .next()
             .is_some_and(|n| argument(source, n) == "setup_mlir")

@@ -216,7 +216,13 @@ fn follows_the_sdk_pin_from_either_cmake_file() {
         assert_eq!(finding["primary"]["path"], setup);
         assert_eq!(finding["related"]["path"], install);
     }
+    let wrapped = include
+        .replace('(', "(\n  ")
+        .replace(')', " # split installer\n)");
+    fs::write(root.join(setup), format!("{series}\n{wrapped}")).unwrap();
+    check(root, &["--select", "CORE104", "--strict", install], 1);
     for other in [
+        include.replace(')', " OPTIONAL)"),
         format!("# {include}"),
         format!("if(DEV)\n{include}\nendif()"),
         format!("{include}\nunset(MQT_CORE_MLIR_VERSION)"),

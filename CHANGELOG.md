@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Follow the MLIR installer include across line breaks and comments. Only parse
+  the root CMake file when a selected guide needs its version, so unrelated
+  checks can still run in `--strict` mode. ([#170]) ([**@burgholzer**])
 - Keep package URLs and repo-review waivers in the same order whether their
   migrations run together or separately. ([#167]) ([**@burgholzer**])
 - Fix the [PKG111] and [PREK109] preview commands in the upgrade guide and rule
@@ -639,6 +642,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#170]: https://github.com/munich-quantum-toolkit/checks/pull/170
 [#167]: https://github.com/munich-quantum-toolkit/checks/pull/167
 [#166]: https://github.com/munich-quantum-toolkit/checks/pull/166
 [#165]: https://github.com/munich-quantum-toolkit/checks/pull/165
