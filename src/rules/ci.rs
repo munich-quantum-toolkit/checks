@@ -102,11 +102,11 @@ struct Step {
 }
 
 impl Step {
-    fn input(&self, name: &str) -> Option<&Spanned<Value>> {
+    fn input(&self, name: &str) -> Option<(&str, &Spanned<Value>)> {
         self.with
             .iter()
             .find(|(key, _)| key.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value)
+            .map(|(key, value)| (key.as_str(), value))
     }
 
     fn uses(&self, action: &str) -> bool {
@@ -454,6 +454,11 @@ pub(super) fn string_range(source: &str, range: Range<usize>, text: &str) -> Ran
         .map_or(range, |i| start + i..start + i + text.len())
 }
 
+fn revision(uses: &Spanned<String>) -> (&str, bool) {
+    let revision = uses.value.split_once('@').map_or("", |(_, rev)| rev);
+    (revision, revision.eq_ignore_ascii_case(PIN))
+}
+
 fn check_version(
     workflow: &Workflow,
     file: &Source,
@@ -472,7 +477,7 @@ fn check_version(
         if !value.starts_with(WORKFLOWS) && !value.starts_with(ACTIONS) {
             continue;
         }
-        let revision = value.split_once('@').map_or("", |(_, rev)| rev);
+        let (revision, known_pin) = revision(uses);
         let pinned = revision.len() == 40 && revision.bytes().all(|b| b.is_ascii_hexdigit());
         // A shared scalar's release comment lives at the definition.
         let end = yaml_bytes(&uses.defined, source)?.end;
@@ -486,7 +491,6 @@ fn check_version(
             revision
         };
         let version = tag.strip_prefix('v').and_then(super::version_triplet);
-        let known_pin = revision.eq_ignore_ascii_case(PIN);
         let matches_pin = !pinned || (version == Some(minimum)) == known_pin;
         if matches_pin && version.is_some_and(|v| v >= minimum) {
             continue;

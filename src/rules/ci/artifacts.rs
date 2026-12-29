@@ -37,10 +37,10 @@ fn check(wf: &Workflow, file: &Source) -> Result<Vec<Violation>> {
         if step.condition.is_some() || !step.uses(ACTION) {
             continue;
         }
-        let Some(files) = step.input("path") else {
+        let Some((key, files)) = step.input("path") else {
             continue;
         };
-        let (range, replacement) = if let Some(option) = step.input("if-no-files-found") {
+        let (range, replacement) = if let Some((_, option)) = step.input("if-no-files-found") {
             if option.value == "error" {
                 continue;
             }
@@ -58,7 +58,7 @@ fn check(wf: &Workflow, file: &Source) -> Result<Vec<Violation>> {
             insert_before(
                 source,
                 yaml_range(files, source)?,
-                "path",
+                key,
                 "if-no-files-found: error",
                 wf.has_anchors,
             )
