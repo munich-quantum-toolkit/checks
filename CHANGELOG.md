@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[CMAKE106]** · `empty-ctest-suite` · Opt-in migration\
+  Require CTest to fail when a test preset selects no tests. ([#162])
+  ([**@burgholzer**])
 - **[LINT105]** · `ruff-namespace-directory` · Opt-in migration\
   Point Ruff at the namespace directory used by the package build. ([#161])
   ([**@burgholzer**])
@@ -623,6 +626,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#162]: https://github.com/munich-quantum-toolkit/checks/pull/162
 [#161]: https://github.com/munich-quantum-toolkit/checks/pull/161
 [#160]: https://github.com/munich-quantum-toolkit/checks/pull/160
 [#159]: https://github.com/munich-quantum-toolkit/checks/pull/159
@@ -801,6 +805,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [CMAKE103]: docs/rules/CMAKE103.md
 [CMAKE104]: docs/rules/CMAKE104.md
 [CMAKE105]: docs/rules/CMAKE105.md
+[CMAKE106]: docs/rules/CMAKE106.md
 [CORE101]: docs/rules/CORE101.md
 [CORE102]: docs/rules/CORE102.md
 [CORE103]: docs/rules/CORE103.md

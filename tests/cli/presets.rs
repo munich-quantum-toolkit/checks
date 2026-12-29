@@ -155,3 +155,53 @@ fn never_guesses_ambiguous_names_or_edits_shared_inputs() {
         assert_eq!(fs::read_to_string(root.join(WORKFLOW)).unwrap(), source);
     }
 }
+
+#[test]
+fn empty_test_policy_respects_overrides_and_fixes_a_shared_preset_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let file = root.join(PRESETS);
+    let source = r#"{"version":3,"testPresets":[
+  {"name":"base","hidden":true,"execution":{"timeout":600}},
+  {"name":"strict","hidden":true,"execution":{"noTestsAction":"error"}},
+  {"name":"debug","inherits":"base"},
+  {"name":"release","inherits":"debug"},
+  {"name":"override","inherits":"strict","execution":{"noTestsAction":"ignore"}},
+  {"name":"coverage","inherits":["base","strict"],"execution":{"timeout":300}},
+  {"name":"fresh"},
+  {"name":"unused","hidden":true,"execution":{}}
+]}"#;
+    fs::write(&file, source).unwrap();
+    let report = check_json(root, &["--select", "CMAKE106", "--fix", PRESETS], 1);
+    let warnings = report["diagnostics"].as_array().unwrap();
+    assert_eq!(warnings.len(), 3);
+    assert_eq!(warnings[0]["primary"]["line"], 2);
+    assert!(warnings[0]["message"].as_str().unwrap().contains("release"));
+    assert_eq!(fs::read_to_string(&file).unwrap(), source);
+    check(
+        root,
+        &[
+            "--select",
+            "CMAKE106",
+            "--fix",
+            "--allow-migration",
+            "CMAKE106",
+        ],
+        0,
+    );
+    let mut expected = serde_json::from_str::<serde_json::Value>(source).unwrap();
+    for index in [0, 4, 6] {
+        expected["testPresets"][index]["execution"]["noTestsAction"] = json!("error");
+    }
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&fs::read(&file).unwrap()).unwrap(),
+        expected
+    );
+    for valid in [
+        r#"{"testPresets":[{"name":"base","hidden":true,"execution":{"timeout":1}},{"name":"child","inherits":"base","execution":{"noTestsAction":"error"}}]}"#,
+        r#"{"include":["shared.json"],"testPresets":[{"name":"debug","inherits":"included"}]}"#,
+    ] {
+        fs::write(&file, valid).unwrap();
+        check(root, &["--select", "CMAKE106"], 0);
+    }
+}

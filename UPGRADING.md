@@ -98,6 +98,10 @@ After applying `LINT105`, run `ruff check --no-fix` and review import sorting
 and unused suppressions. Ruff now recognizes first-party modules inside the
 namespace. ([#161]) ([**@burgholzer**])
 
+Review test jobs that use filters before adopting `CMAKE106`. After the
+migration, a filter that matches no tests fails the job. ([#162])
+([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -224,6 +228,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#162]: https://github.com/munich-quantum-toolkit/checks/pull/162
 [#161]: https://github.com/munich-quantum-toolkit/checks/pull/161
 [#160]: https://github.com/munich-quantum-toolkit/checks/pull/160
 [#157]: https://github.com/munich-quantum-toolkit/checks/pull/157

@@ -20,6 +20,8 @@ use crate::diagnostic::{Finding, Source};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
+pub(super) mod empty;
+
 pub const PATH: &str = "CMakePresets.json";
 
 pub const DOCUMENTED: Rule = rule!(
@@ -91,6 +93,9 @@ struct Preset {
     name: String,
     #[serde(default)]
     hidden: bool,
+    #[serde(default)]
+    inherits: serde_json::Value,
+    execution: Option<serde_json::Value>,
 }
 
 #[derive(Default, Deserialize)]
