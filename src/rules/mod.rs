@@ -49,6 +49,7 @@ mod cpp;
 pub use cpp::CppFile;
 mod devcontainer;
 mod docs;
+mod gtest;
 mod handles;
 mod includes;
 mod lint;
@@ -119,6 +120,7 @@ pub const RULES: &[Rule] = &[
     cpp::BLOCK,
     cpp::COMMAND,
     cpp::BRIEF,
+    gtest::COMPARISON,
     docs::WAIVER,
     docs::RULE,
     docs::install::QUOTES,

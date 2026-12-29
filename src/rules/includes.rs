@@ -77,14 +77,18 @@ fn production(path: &str) -> bool {
     ]
     .iter()
     .any(|root| path.starts_with(root))
-        && !path.split('/').any(|part| {
-            matches!(
-                part,
-                "test" | "tests" | "unittests" | "unittest" | "testing"
-            ) || part.starts_with("test_")
-                || part.contains("_test.")
-                || part.contains("_tests.")
-        })
+        && !test_path(path)
+}
+
+pub(super) fn test_path(path: &str) -> bool {
+    path.split('/').any(|part| {
+        matches!(
+            part,
+            "test" | "tests" | "unittests" | "unittest" | "testing"
+        ) || part.starts_with("test_")
+            || part.contains("_test.")
+            || part.contains("_tests.")
+    })
 }
 
 /// Include diagnostics can stop at the last directive in a simple file header.
