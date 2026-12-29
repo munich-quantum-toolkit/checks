@@ -137,7 +137,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Violation> {
         })
     };
     for (call, function) in test_calls(file, known) {
-        let Some(groups) = requested(call, source) else {
+        let Ok(groups) = requested(call, source) else {
             continue;
         };
         let Some(selected) = project.expanded_groups(groups.iter().map(|(name, _)| *name)) else {

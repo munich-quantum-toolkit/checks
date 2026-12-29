@@ -160,21 +160,25 @@ pub(super) fn literal<'a>(node: Node, source: &'a str) -> Option<&'a str> {
     (!value.contains(['\\', '\'', '"'])).then_some(value)
 }
 
-fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usize>)>> {
-    let function = call.child_by_field_name("function")?.byte_range();
+fn requested<'a>(call: Node, source: &'a str) -> Result<Vec<(&'a str, Range<usize>)>, &'a str> {
+    let function = call
+        .child_by_field_name("function")
+        .ok_or(&source[call.byte_range()])?
+        .byte_range();
     let helper = &source[function.clone()];
     let mut groups = match helper {
         "mqt.nox.tests" | "mqt.nox.minimums" | "mqt.nox.qiskit" => vec![("test", function)],
         "mqt.nox.docs" => vec![("docs", function)],
-        "mqt.nox.stubs" => return Some(vec![("build", function)]),
+        "mqt.nox.stubs" => return Ok(vec![("build", function)]),
         "mqt.nox.utils.install" => vec![],
-        _ => return Some(vec![]),
+        _ => return Ok(vec![]),
     };
-    let args = call.child_by_field_name("arguments")?;
+    let args = call.child_by_field_name("arguments").ok_or(helper)?;
     let mut build = None;
     for arg in args.named_children(&mut args.walk()) {
+        let raw = &source[arg.byte_range()];
         if arg.kind() == "dictionary_splat" {
-            return None;
+            return Err(raw);
         }
         let Some((name, value)) = keyword(arg, source) else {
             continue;
@@ -183,21 +187,21 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
             "build_isolation" => match value.kind() {
                 "false" => build = Some(("build", value.byte_range())),
                 "true" => (),
-                _ => return None,
+                _ => return Err(raw),
             },
             "groups" => {
                 if !matches!(helper, "mqt.nox.tests" | "mqt.nox.utils.install") {
-                    return None;
+                    return Err(raw);
                 }
                 groups.clear();
-                for s in sequence(value, source, name)? {
-                    let name = literal(s, source)?;
+                for s in sequence(value, source, name).ok_or(raw)? {
+                    let name = literal(s, source).ok_or(raw)?;
                     if name.is_empty()
                         || !name
                             .bytes()
                             .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
                     {
-                        return None;
+                        return Err(raw);
                     }
                     groups.push((name, s.start_byte() + 1..s.end_byte() - 1));
                 }
@@ -206,7 +210,7 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
         }
     }
     groups.extend(build);
-    Some(groups)
+    Ok(groups)
 }
 
 pub struct NoxFile<'a> {
@@ -281,7 +285,7 @@ impl<'a> NoxFile<'a> {
 fn check(
     file: &NoxFile,
     project: &Project,
-    skipped: &mut Vec<String>,
+    skipped: &mut dyn FnMut(String, String),
     rule: &Rule,
 ) -> Vec<Violation> {
     let source = file.source.text;
@@ -290,15 +294,22 @@ fn check(
         return findings;
     }
     for call in file.all_calls() {
-        let Some(groups) = requested(call, source) else {
-            if rule.code == RULE.code {
-                skipped.push(format!(
-                    "{} dynamic call at noxfile.py:{}",
-                    RULE.code,
-                    call.start_position().row + 1
-                ));
+        let groups = match requested(call, source) {
+            Ok(groups) => groups,
+            Err(input) => {
+                if rule.code == RULE.code {
+                    let helper = call.child_by_field_name("function").unwrap_or(call);
+                    skipped(
+                        format!(
+                            "{} dynamic call at noxfile.py:{}",
+                            RULE.code,
+                            call.start_position().row + 1
+                        ),
+                        format!("{} {}({input})", RULE.code, &source[helper.byte_range()]),
+                    );
+                }
+                continue;
             }
-            continue;
         };
         for (name, range) in groups {
             if rule.code == SPELLING.code {

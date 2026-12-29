@@ -102,7 +102,7 @@ fn check_preserved(
 ) -> Result<()> {
     // Only a nested edit can change the replacement text of a deferred migration.
     ensure!(
-        next.skipped == report.skipped,
+        next.skipped_inputs().eq(report.skipped_inputs()),
         "Recheck failed: edits changed the skipped inputs"
     );
     let unaffected = |f: &&Finding| !eligible(f);

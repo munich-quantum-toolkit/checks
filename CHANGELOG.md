@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Keep [NOX101] skips attached to the dynamic argument. Moving a call no longer
+  blocks an unrelated edit, and changing the skipped expression on the same line
+  now stops the edit. ([#190]) ([**@burgholzer**])
 - Make the [CMAKE106] and [CMAKE107] edits produce identical files in either
   approval order, including presets with extra space before a comma. ([#188])
   ([**@burgholzer**])
@@ -672,6 +675,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#190]: https://github.com/munich-quantum-toolkit/checks/pull/190
 [#188]: https://github.com/munich-quantum-toolkit/checks/pull/188
 [#187]: https://github.com/munich-quantum-toolkit/checks/pull/187
 [#184]: https://github.com/munich-quantum-toolkit/checks/pull/184
