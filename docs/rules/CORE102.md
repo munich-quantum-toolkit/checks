@@ -2,7 +2,9 @@
 
 When the Core wheel supplies a shared library, a consumer can exclude that
 library from Linux wheel repair. An outdated filename can cause auditwheel to
-bundle another copy.
+bundle another copy. The repair needs matching build and runtime pins. If the
+local `build` group directly declares Core, its pin must agree too. Ambiguous
+group names or requirements need manual review.
 
 ## Example
 

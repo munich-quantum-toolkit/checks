@@ -17,7 +17,7 @@
 
 use super::{
     Check, Fix, Project, Rule,
-    package::{Pin, pin},
+    package::{Pin, pin, requires},
 };
 use crate::diagnostic::{Source, Violation};
 use regex::Regex;
@@ -50,7 +50,8 @@ fn check(project: &Project, rule: &Rule) -> Vec<Violation> {
         return findings;
     };
     let runtime = project.core_requirement(&["project", "dependencies"]);
-    let group = project.core_requirement(&["dependency-groups", "build"]);
+    let dependencies = project.group("build").map(|(_, deps)| deps);
+    let group = dependencies.and_then(|deps| pin(deps, "mqt-core"));
     for (field, other) in [("runtime", &runtime), ("build group", &group)] {
         let Some(other) = other else { continue };
         if other.line == build.line {
@@ -74,6 +75,15 @@ fn check(project: &Project, rule: &Rule) -> Vec<Violation> {
     if rule.code == EXCLUSION.code
         && let Some(runtime) = runtime
     {
+        // An ambiguous group or Core requirement cannot establish a compatible ABI.
+        if group.is_none()
+            && dependencies.map_or_else(
+                || project.has_group("build"),
+                |deps| deps.iter().any(|entry| requires(entry, "mqt-core")),
+            )
+        {
+            return findings;
+        }
         project.wheel_values("repair-wheel-command", |value| {
             exclusions(value, &project.source, &runtime, &mut findings);
         });

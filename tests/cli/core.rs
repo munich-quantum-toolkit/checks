@@ -39,22 +39,32 @@ build = ["mqt-core~=3.12.2"]
 #[test]
 fn incompatible_core_lines_block_repairs_and_show_both_locations() {
     let dir = tempfile::tempdir().unwrap();
-    let source = REQUIREMENTS.replace("3.12.0", "3.11.0")
+    let source = REQUIREMENTS.to_owned()
         + r#"
 [tool.cibuildwheel.linux]
 repair-wheel-command = "auditwheel repair --exclude libmqt-core-ir.so.3.10 {wheel}"
 "#;
     let path = dir.path().join("pyproject.toml");
-    fs::write(&path, &source).unwrap();
-    let parsed = check_json(dir.path(), MIGRATE, 1);
-    let found = parsed["diagnostics"].as_array().unwrap();
-    assert_eq!(found.len(), 2);
-    assert!(
-        found
-            .iter()
-            .all(|d| d["code"] == "CORE101" && d["related"]["line"] == 2)
-    );
-    assert_eq!(fs::read_to_string(path).unwrap(), source);
+    for (input, lines) in [
+        (source.replace("3.12.0", "3.11.0"), &[5, 8][..]),
+        (
+            source
+                .replace("build = ", "Build = ")
+                .replace("3.12.2", "3.11.2"),
+            &[8],
+        ),
+    ] {
+        fs::write(&path, &input).unwrap();
+        let report = check_json(dir.path(), MIGRATE, 1);
+        let found = report["diagnostics"].as_array().unwrap();
+        assert_eq!(found.len(), lines.len());
+        for (issue, &line) in found.iter().zip(lines) {
+            assert_eq!(issue["code"], "CORE101");
+            assert_eq!(issue["primary"]["line"], line);
+            assert_eq!(issue["related"]["line"], 2);
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), input);
+    }
 }
 
 #[test]
@@ -100,6 +110,9 @@ fn does_not_guess_a_core_abi_for_ambiguous_requirements_or_commands() {
 repair-wheel-command = "auditwheel repair --exclude libmqt-core-ir.so.3.11 {wheel}"
 "#;
     for (from, to) in [
+        ("build = ", "Build = []\nbuild = "),
+        ("3.12.2", "3.12.2\", \"mqt.core~=3.11.0"),
+        ("3.12.2", "3.11.0; python_version < '3.12'"),
         ("mqt.core==3.12.*", "unrelated"),
         ("mqt.core==3.12.*", "mqt-core~=3.11"),
         (

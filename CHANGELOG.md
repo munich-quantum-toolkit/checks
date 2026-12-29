@@ -159,6 +159,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Use the normalized `build` group in `CORE101` and `CORE102`. Skip wheel
+  repairs when group names or direct Core requirements are ambiguous. ([#174])
+  ([**@burgholzer**])
 - Keep Ruff, ty and uv table insertions consistent when applying migrations
   separately, including before project metadata and in standalone Ruff files
   without a final newline. ([#173]) ([**@burgholzer**])
@@ -645,6 +648,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#174]: https://github.com/munich-quantum-toolkit/checks/pull/174
 [#173]: https://github.com/munich-quantum-toolkit/checks/pull/173
 [#170]: https://github.com/munich-quantum-toolkit/checks/pull/170
 [#167]: https://github.com/munich-quantum-toolkit/checks/pull/167
