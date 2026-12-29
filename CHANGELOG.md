@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[LINT105]** · `ruff-namespace-directory` · Opt-in migration\
+  Point Ruff at the namespace directory used by the package build. ([#161])
+  ([**@burgholzer**])
 - **[PKG119]** · `wheel-test-group-install` · Opt-in migration\
   Declare wheel test dependencies with cibuildwheel's `test-groups`. ([#160])
   ([**@burgholzer**])
@@ -620,6 +623,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#161]: https://github.com/munich-quantum-toolkit/checks/pull/161
 [#160]: https://github.com/munich-quantum-toolkit/checks/pull/160
 [#159]: https://github.com/munich-quantum-toolkit/checks/pull/159
 [#158]: https://github.com/munich-quantum-toolkit/checks/pull/158
@@ -825,6 +829,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [LINT102]: docs/rules/LINT102.md
 [LINT103]: docs/rules/LINT103.md
 [LINT104]: docs/rules/LINT104.md
+[LINT105]: docs/rules/LINT105.md
 [MLIR101]: docs/rules/MLIR101.md
 [MLIR102]: docs/rules/MLIR102.md
 [MLIR103]: docs/rules/MLIR103.md

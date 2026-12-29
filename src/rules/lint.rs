@@ -19,6 +19,8 @@ use super::{Check, Fix, Project, Rule, package::PATH, setting_line};
 use crate::diagnostic::{Finding, Span};
 use std::ops::Range;
 
+pub(super) mod namespace;
+
 pub(super) const RUFF_CONFIGS: &[&str] = &[".ruff.toml", "ruff.toml", PATH];
 
 pub const RUFF: Rule = rule!(
@@ -304,15 +306,17 @@ pub(super) fn missing(
         section?.to_owned()
     };
     // Insert before the next sibling so partial migrations use the same order as a combined fix.
-    let lint = root
-        .and_then(|table| table.get("lint"))
-        .filter(|_| section == Some("format"));
+    let ruff = match section {
+        None => root,
+        Some("format") => root.and_then(|table| table.get("lint")),
+        _ => None,
+    };
     let uv = || project.get(&["tool", "uv"]);
     let before = match (path, tool) {
-        (PATH, "ruff") => lint.or_else(|| project.get(&["tool", "ty"])).or_else(uv),
+        (PATH, "ruff") => ruff.or_else(|| project.get(&["tool", "ty"])).or_else(uv),
         (PATH, "ty") => root.or_else(uv),
         (PATH, _) => root,
-        (_, "ruff") => lint,
+        (_, "ruff") => ruff,
         _ => project.doc.as_table().iter().next().map(|(_, i)| i),
     };
     let start = before.and_then(|item| {

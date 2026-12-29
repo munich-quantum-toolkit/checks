@@ -524,6 +524,7 @@ fn diagnostic_order(f: &diagnostic::Finding) -> (&str, usize, Option<&str>, &str
         .as_deref()
         .filter(|_| f.primary.bytes.is_empty() && f.primary.path.ends_with(".toml"))
         .map(str::trim_start)
-        .filter(|s| s.starts_with('['));
+        .and_then(|s| s.strip_prefix('[')?.split_once(']'))
+        .map(|(name, _)| name);
     (&f.primary.path, f.primary.bytes.start, table, f.code)
 }
