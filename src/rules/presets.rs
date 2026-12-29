@@ -208,7 +208,7 @@ fn check(path: &str, source: &str, inputs: &Analysis) -> Result<Vec<Violation>> 
     for (stage, entries, name) in commands(source).filter_map(|line| command(line, presets)) {
         if !entries.has(name) {
             findings.push(Violation {
-                primary: file.span(source.substr_range(name).unwrap().into()),
+                primary: file.span_of(name),
                 related: None,
                 message: format!("Unknown CMake {stage} preset `{name}`"),
                 help: format!("Use a visible {stage} preset declared in `{PATH}`"),

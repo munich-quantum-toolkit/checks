@@ -53,8 +53,9 @@ pub const SELECTOR: Rule = rule!(
                 return Ok(vec![]);
             }
             let project = inputs.project()?;
+            let file = Source::new(path, source);
             Ok(super::commands(source)
-                .flat_map(|line| selectors::shell(path, source, line, project))
+                .flat_map(|line| selectors::shell(&file, line, project))
                 .collect())
         },
     },
@@ -120,7 +121,7 @@ fn quotes(path: &str, source: &str) -> Vec<Violation> {
         .into_iter()
         .filter(|r| !r.quoted)
         .map(|r| Violation {
-            primary: file.span(source.substr_range(r.raw).unwrap().into()),
+            primary: file.span_of(r.raw),
             related: None,
             message: "Shells can expand brackets in an unquoted dependency".into(),
             help: "Quote the requirement to pass its extras literally".into(),
@@ -147,7 +148,7 @@ fn missing(path: &str, source: &str, project: &Project) -> Vec<Violation> {
         for extra in req.extras.split(',') {
             if !known.contains_key(&canonical(extra)) {
                 findings.push(Violation {
-                    primary: file.span(source.substr_range(extra).unwrap().into()),
+                    primary: file.span_of(extra),
                     related: None,
                     message: format!("`{name}` does not declare the `{extra}` extra"),
                     help: "Check the installation command against `project.optional-dependencies`"

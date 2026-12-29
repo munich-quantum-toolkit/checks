@@ -81,6 +81,15 @@ impl<'a> Source<'a> {
         }
     }
 
+    /// Locate a nonempty slice borrowed from this file.
+    pub fn span_of(&self, text: &str) -> Span {
+        let bytes = self
+            .text
+            .substr_range(text)
+            .expect("expected a substring of this source");
+        self.span(bytes.into())
+    }
+
     pub fn span(&self, bytes: Range<usize>) -> Span {
         const BLOCK: usize = 1024;
         if bytes.start < BLOCK {
@@ -151,6 +160,10 @@ fn indexed_locations_match_unicode_scalars_across_blocks() {
     let mut column = 1;
     for (i, ch) in text.char_indices().chain([(text.len(), '\0')]) {
         let span = source.span(i..i);
+        if i < text.len() {
+            let end = i + ch.len_utf8();
+            assert_eq!(source.span_of(&text[i..end]).bytes, i..end);
+        }
         assert_eq!((span.line, span.column), (line, column), "byte {i}");
         if ch == '\n' {
             line += 1;

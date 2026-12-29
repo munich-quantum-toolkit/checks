@@ -18,7 +18,7 @@
 use super::{STUBS, arguments, flags, option, sequence};
 use crate::{
     config::Settings,
-    diagnostic::{Source, Span, Violation},
+    diagnostic::{Source, Violation},
     relative,
     rules::{Check, Fix, NoxFile, Rule},
 };
@@ -62,13 +62,13 @@ fn configured<'a>(file: &'a NoxFile) -> &'a [(String, Range<usize>)] {
     file.patterns.get_or_init(|| {
         let mut paths = Vec::new();
         for call in file.calls(STUBS) {
-            let Some(items) = arguments(call, file.source)
-                .and_then(|a| sequence(a.stubgen?, file.source, "stubgen_args"))
+            let Some(items) = arguments(call, file.source.text)
+                .and_then(|a| sequence(a.stubgen?, file.source.text, "stubgen_args"))
             else {
                 continue;
             };
             let mut next = false;
-            for (node, arg) in flags(&items, file.source) {
+            for (node, arg) in flags(&items, file.source.text) {
                 let Some(arg) = arg else {
                     next = false;
                     continue;
@@ -112,7 +112,7 @@ fn missing(file: &NoxFile, paths: &BTreeSet<String>, settings: &Settings) -> Vec
                 && single_path(p)
         });
         findings.push(Violation {
-            primary: Span::new("noxfile.py", file.source, range.clone()),
+            primary: file.source.span(range.clone()),
             related: None,
             message: format!("Missing nanobind pattern file `{path}`"),
             help: "Check the pattern path against the files under `bindings/`".into(),

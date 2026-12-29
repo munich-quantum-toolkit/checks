@@ -21,7 +21,7 @@ mod sync;
 pub use sync::{PYTEST_COV, SELECTOR};
 
 use super::{Check, Fix, Project, Rule, nodes};
-use crate::diagnostic::{Span, Violation};
+use crate::diagnostic::{Source, Span, Violation};
 use anyhow::{Result, ensure};
 use std::{
     cell::OnceCell,
@@ -52,7 +52,7 @@ pub const SEQUENCE: Rule = rule!(
 );
 
 fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, &'a str, Node<'a>)> {
-    let source = file.source;
+    let source = file.source.text;
     let mut arguments = Vec::new();
     for call in file.all_calls() {
         let Some(helper) = call
@@ -116,7 +116,7 @@ pub(super) fn sequence<'t>(value: Node<'t>, source: &str, name: &str) -> Option<
 }
 
 fn sequences(file: &NoxFile) -> Vec<Violation> {
-    let source = file.source;
+    let source = file.source.text;
     let mut findings = Vec::new();
     for (_, name, value) in sequence_arguments(file) {
         let raw = &source[value.byte_range()];
@@ -130,7 +130,7 @@ fn sequences(file: &NoxFile) -> Vec<Violation> {
         }
         let replacement = item.map(|_| format!("[{raw}]"));
         findings.push(Violation {
-            primary: Span::new("noxfile.py", source, value.byte_range()),
+            primary: file.source.span(value.byte_range()),
             message: format!("MQT Nox expands `{name}` one character at a time"),
             help: "Pass a list with one item per argument".into(),
             related: None,
@@ -210,7 +210,7 @@ fn requested<'a>(call: Node, source: &'a str) -> Option<Vec<(&'a str, Range<usiz
 }
 
 pub struct NoxFile<'a> {
-    pub(super) source: &'a str,
+    pub(super) source: Source<'a>,
     tree: tree_sitter::Tree,
     sessions: OnceCell<Sessions<'a>>,
     script: OnceCell<Option<script::Script>>,
@@ -223,13 +223,18 @@ impl<'a> NoxFile<'a> {
     }
 
     pub(super) fn calls(&self, helper: &'static str) -> impl Iterator<Item = Node<'_>> {
-        super::nodes_at(&self.tree, self.source, helper).filter_map(move |(_, f)| {
+        super::nodes_at(&self.tree, self.source.text, helper).filter_map(move |(_, f)| {
             let call = f.parent()?;
             (call.kind() == "call"
                 && call.child_by_field_name("function") == Some(f)
-                && &self.source[f.byte_range()] == helper)
+                && &self.source.text[f.byte_range()] == helper)
                 .then_some(call)
         })
+    }
+
+    pub(super) fn first_call_span(&self, helper: &'static str) -> Option<Span> {
+        let function = self.calls(helper).next()?.child_by_field_name("function")?;
+        Some(self.source.span(function.byte_range()))
     }
 
     pub(super) fn has_session(&self, selector: &str) -> Option<bool> {
@@ -264,7 +269,7 @@ impl<'a> NoxFile<'a> {
             .ok_or_else(|| anyhow::anyhow!("Python parser interrupted"))?;
         ensure!(!tree.root_node().has_error(), "Cannot parse noxfile.py");
         Ok(Self {
-            source,
+            source: Source::new("noxfile.py", source),
             tree,
             sessions: OnceCell::new(),
             script: OnceCell::new(),
@@ -279,7 +284,7 @@ fn check(
     skipped: &mut Vec<String>,
     rule: &Rule,
 ) -> Vec<Violation> {
-    let source = file.source;
+    let source = file.source.text;
     let mut findings = Vec::new();
     if rule.code == SPELLING.code && !source.contains("groups") {
         return findings;
@@ -299,14 +304,14 @@ fn check(
             if rule.code == SPELLING.code {
                 // Implicit groups point at a helper or a boolean, never a group literal.
                 if &source[range.clone()] == name && super::package::valid_name(name) {
-                    findings.extend(project.spelling(&project.groups, name, || {
-                        Span::new("noxfile.py", source, range)
-                    }));
+                    findings.extend(
+                        project.spelling(&project.groups, name, || file.source.span(range)),
+                    );
                 }
             } else if !project.has_group(name) {
                 findings.push(Violation {
                     help: "Correct the request or declare the group in pyproject.toml".into(),
-                    primary: Span::new("noxfile.py", source, range),
+                    primary: file.source.span(range),
                     related: project.group_table(),
                     message: format!("Nox requests undeclared dependency group `{name}`"),
                     replacement: None,
@@ -327,7 +332,7 @@ struct Sessions<'a> {
 
 /// Unknown registrations must not turn a generated session into a false positive.
 fn session_names<'a>(file: &NoxFile<'a>) -> Sessions<'a> {
-    let source = file.source;
+    let source = file.source.text;
     let text = |node: Node| &source[node.byte_range()];
     let mut decorators = vec!["nox.session".to_owned()];
     let mut sessions = Sessions::default();

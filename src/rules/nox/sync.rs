@@ -20,7 +20,6 @@ use super::{
     sequence_arguments,
 };
 use crate::{
-    diagnostic::Span,
     rules::package::{requires, specifier},
     rules::tools::PYTEST_COV as COVERAGE_VERSION,
 };
@@ -41,7 +40,7 @@ fn arguments<'a>(value: tree_sitter::Node, source: &'a str) -> Option<Vec<&'a st
 }
 
 fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
-    let source = file.source;
+    let source = file.source.text;
     if !source.contains("install_args") {
         return vec![];
     }
@@ -58,8 +57,7 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
             args.push("--no-dev");
         }
         findings.extend(super::super::selectors::check(
-            "noxfile.py",
-            source,
+            &file.source,
             "uv sync",
             &args,
             project,
@@ -79,7 +77,7 @@ pub(super) fn test_calls<'a>(
     file: &'a NoxFile,
     known: impl Fn(tree_sitter::Node<'a>) -> bool,
 ) -> impl Iterator<Item = (tree_sitter::Node<'a>, tree_sitter::Node<'a>)> {
-    let source = file.source;
+    let source = file.source.text;
     file.all_calls().filter_map(move |call| {
         let function = call.child_by_field_name("function")?;
         if !matches!(
@@ -128,7 +126,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Violation> {
     {
         return vec![];
     }
-    let source = file.source;
+    let source = file.source.text;
     let mut seen = BTreeSet::new();
     let mut findings = Vec::new();
     let known = |value| {
@@ -180,7 +178,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Violation> {
         let range = at.unwrap_or_else(|| group.span().unwrap());
         findings.push(Violation {
             primary: project.source.span(range),
-            related: Some(Span::new("noxfile.py", source, function.byte_range())),
+            related: Some(file.source.span(function.byte_range())),
             message: format!(
                 "MQT Nox selects pytest from `{name}` without pytest-cov in its groups"
             ),

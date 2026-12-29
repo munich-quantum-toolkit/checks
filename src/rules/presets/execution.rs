@@ -75,12 +75,7 @@ fn retries(inputs: &Analysis) -> Result<Vec<Violation>> {
                 None
             };
             Ok(Violation {
-                primary: file.span(
-                    source
-                        .substr_range(token.unwrap_or(repeat.get()))
-                        .unwrap()
-                        .into(),
-                ),
+                primary: file.span_of(token.unwrap_or(repeat.get())),
                 related: None,
                 message: format!(
                     "Test preset `{}` masks failures by retrying until a test passes",
@@ -177,7 +172,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         .map(|(i, names)| {
             let (token, text) = edit(raw[i])?;
             Ok(Violation {
-                primary: file.span(source.substr_range(token).unwrap().into()),
+                primary: file.span_of(token),
                 related: None,
                 message: format!(
                     "CTest can pass without running tests for `{}`",

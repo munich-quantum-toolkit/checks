@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{
-    Check, Fix, NoxFile, Project, Rule, Span, Violation, keyword, literal, nodes, sync::test_calls,
+    Check, Fix, NoxFile, Project, Rule, Violation, keyword, literal, nodes, sync::test_calls,
 };
 use crate::rules::{numeric_version, package::python_minor};
 use std::collections::{BTreeMap, BTreeSet};
@@ -71,7 +71,7 @@ pub(super) fn resolve<'a>(
     file: &'a NoxFile,
     values: impl Iterator<Item = Node<'a>>,
 ) -> BTreeMap<usize, Node<'a>> {
-    let source = file.source;
+    let source = file.source.text;
     let mut result = BTreeMap::new();
     let mut named = BTreeMap::new();
     for value in values {
@@ -122,7 +122,7 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
     let Some([3, minimum, ..]) = numeric_version(floor) else {
         return vec![];
     };
-    let source = file.source;
+    let source = file.source.text;
     let mut findings = Vec::new();
     let values = test_calls(file, |_| false).filter_map(|(call, _)| interpreter(call, source));
     let mut seen = BTreeSet::new();
@@ -158,7 +158,7 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
                 replacement = Some(String::new());
             }
             findings.push(Violation {
-                primary: Span::new("noxfile.py", source, range),
+                primary: file.source.span(range),
                 related: Some(project.source.span(requirement.clone())),
                 message: format!(
                     "MQT Nox requests Python 3.{minor} below the project minimum of {floor}"

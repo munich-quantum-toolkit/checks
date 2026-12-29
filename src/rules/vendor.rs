@@ -19,7 +19,7 @@ use super::{Check, Fix, Rule};
 use crate::{
     Sources,
     config::Settings,
-    diagnostic::{Span, Violation},
+    diagnostic::{Source, Violation},
     discovery::discover,
     relative,
 };
@@ -147,9 +147,8 @@ struct Manifest<'a> {
 }
 
 pub struct Snapshot<'a> {
-    path: &'a str,
     root: &'a str,
-    source: &'a str,
+    source: Source<'a>,
     manifest: Manifest<'a>,
     files: &'a Sources,
     settings: &'a Settings,
@@ -159,9 +158,8 @@ impl<'a> Snapshot<'a> {
     pub(crate) fn parse(path: &'a str, files: &'a Sources, settings: &'a Settings) -> Result<Self> {
         let source = &files[path];
         Ok(Self {
-            path,
             root: path.strip_suffix("PROVENANCE.json").unwrap(),
-            source,
+            source: Source::new(path, source),
             manifest: serde_json::from_str(source).with_context(|| path.to_owned())?,
             files,
             settings,
@@ -183,10 +181,11 @@ impl<'a> Snapshot<'a> {
     fn finding(&self, token: &str, message: String) -> Violation {
         let range = self
             .source
+            .text
             .substr_range(token)
             .map_or(0..1, |r| r.start..r.end);
         Violation {
-            primary: Span::new(self.path, self.source, range),
+            primary: self.source.span(range),
             related: None,
             message,
             help: "Check the upstream snapshot and rerun the project's adoption procedure".into(),
@@ -197,7 +196,7 @@ impl<'a> Snapshot<'a> {
 
 fn version(snapshot: &Snapshot) -> Vec<Violation> {
     let actual = snapshot.manifest.embedded_version;
-    let directory = snapshot.path.rsplit('/').nth(1).unwrap();
+    let directory = snapshot.source.path.rsplit('/').nth(1).unwrap();
     if actual == directory {
         return vec![];
     }
@@ -216,6 +215,7 @@ fn members(snapshot: &Snapshot) -> Vec<Violation> {
     }
     let key = snapshot
         .source
+        .text
         .matches("\"files\"")
         .next()
         .unwrap_or(snapshot.manifest.embedded_version);

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, NoxFile, Rule, Span, Violation};
+use super::{Check, Fix, NoxFile, Rule, Violation};
 use crate::diagnostic::Source;
 use crate::rules::{
     Analysis,
@@ -109,7 +109,7 @@ fn version_mismatch(source: &Source, file: &NoxFile, dev: Pin, script: Pin) -> V
             dev.line, script.line
         ),
         primary: source.span(primary),
-        related: Some(Span::new("noxfile.py", file.source, script.range)),
+        related: Some(file.source.span(script.range)),
         help: "Choose a common mqt-nox line, then refresh the uv lockfile".into(),
         replacement,
     }
@@ -155,7 +155,7 @@ fn parse_script(file: &NoxFile) -> Result<Option<Script>> {
         #[serde(default)]
         dependencies: Vec<toml::Spanned<String>>,
     }
-    let source = file.source;
+    let source = file.source.text;
     let root = file.tree.root_node();
     let mut block = None;
     let mut import = None;
@@ -229,20 +229,14 @@ fn check_dependency(file: &NoxFile) -> Result<Vec<Violation>> {
             .requirements
             .iter()
             .filter_map(|(spec, range)| {
-                outdated(
-                    &Source::new("noxfile.py", file.source),
-                    range.clone(),
-                    "mqt-nox",
-                    spec,
-                    MINIMUM,
-                )
+                outdated(&file.source, range.clone(), "mqt-nox", spec, MINIMUM)
             })
             .collect());
     }
     Ok(vec![Violation {
         message: "Nox imports mqt.nox without declaring mqt-nox in script dependencies".into(),
-        primary: Span::new("noxfile.py", file.source, script.import.clone()),
-        related: Some(Span::new("noxfile.py", file.source, script.header.clone())),
+        primary: file.source.span(script.import.clone()),
+        related: Some(file.source.span(script.header.clone())),
         help: format!("Add `mqt-nox~={MINIMUM}` to the inline dependencies"),
         replacement: None,
     }])

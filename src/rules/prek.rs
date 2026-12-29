@@ -252,7 +252,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
     let Some(file) = inputs.nox()? else {
         return Ok(vec![]);
     };
-    let Some(call) = file.calls(STUBS).next() else {
+    let Some(primary) = file.first_call_span(STUBS) else {
         return Ok(vec![]);
     };
     let mut findings = Vec::new();
@@ -280,11 +280,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
         };
         let path = inputs.hook_config().unwrap_or(".pre-commit-config.yaml");
         findings.push(Violation {
-            primary: Span::new(
-                "noxfile.py",
-                file.source,
-                call.child_by_field_name("function").unwrap().byte_range(),
-            ),
+            primary: primary.clone(),
             related,
             message,
             help: format!("{help} in `{path}`"),
