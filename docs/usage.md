@@ -191,15 +191,15 @@ image with the project minimum and the shared minimum in
 [PKG110](rules/PKG110.md). The latter also checks the project's own uv
 requirement. [PKG109](rules/PKG109.md) finds ignored Coverage.py settings and
 can move them to their run or report table. [PKG111](rules/PKG111.md) raises the
-minimum versions of development tools in dependency groups.
-[PKG112](rules/PKG112.md) flags deprecated license classifiers and can remove
-them once the project declares a license expression. [PKG113](rules/PKG113.md)
-finds broad coverage patterns that can hide entire functions.
-[PKG114](rules/PKG114.md) checks that uv watches native build inputs for
-editable scikit-build-core installs. [PKG115](rules/PKG115.md) and
-[PKG116](rules/PKG116.md) add links to the project's documentation and changelog
-in the package metadata. [PKG117](rules/PKG117.md) separates persistent
-scikit-build-core directories by wheel tag and CMake build type.
+minimum versions of development tools in dependency groups and applies the same
+pytest minimum to direct test runs. [PKG112](rules/PKG112.md) flags deprecated
+license classifiers and can remove them once the project declares a license
+expression. [PKG113](rules/PKG113.md) finds broad coverage patterns that can
+hide entire functions. [PKG114](rules/PKG114.md) checks that uv watches native
+build inputs for editable scikit-build-core installs. [PKG115](rules/PKG115.md)
+and [PKG116](rules/PKG116.md) add links to the project's documentation and
+changelog in the package metadata. [PKG117](rules/PKG117.md) separates
+persistent scikit-build-core directories by wheel tag and CMake build type.
 [PKG118](rules/PKG118.md) resolves uv dependency groups in the package
 cibuildwheel is building. [PKG119](rules/PKG119.md) uses its native test groups
 in place of separate installation commands.

@@ -106,6 +106,10 @@ migration, a filter that matches no tests fails the job. ([#162])
 Investigate intermittent failures that become visible after this change.
 ([#163]) ([**@burgholzer**])
 
+For `PKG111`, check that direct test runners meet the configured pytest minimum.
+Update older environments with `uv sync --group test` if the project defines a
+`test` group. ([#164]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -232,6 +236,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#164]: https://github.com/munich-quantum-toolkit/checks/pull/164
 [#163]: https://github.com/munich-quantum-toolkit/checks/pull/163
 [#162]: https://github.com/munich-quantum-toolkit/checks/pull/162
 [#161]: https://github.com/munich-quantum-toolkit/checks/pull/161
