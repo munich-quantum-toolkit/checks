@@ -259,8 +259,25 @@ fn recognizes_doxygen_openers_without_requiring_a_space() {
         fs::read_to_string(&path).unwrap(),
         "//////////\n/// Size.\n/// @return Number of wires.\nint size();\n"
     );
-    for original in [
+    let qt = concat!(
         "/*!Size. More details. */\nint size();\n",
+        "/*! @brief Reset. */\nvoid reset();\n",
+        "/*! - Reads @p n. */\nvoid read(int n);\n",
+        "  /*!\r\n   * Description.\r\n   * @return Count.\r\n   */\r\n  int count();\r\n",
+    );
+    fs::write(&path, qt).unwrap();
+    check(dir.path(), &args, 0);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        concat!(
+            "/// @details\n/// Size. More details.\nint size();\n",
+            "/// @brief Reset.\nvoid reset();\n",
+            "/// @details\n/// - Reads @p n.\nvoid read(int n);\n",
+            "  /// @details\r\n  /// Description.\r\n  /// @return Count.\r\n  int count();\r\n",
+        )
+    );
+    for original in [
+        "/*! @brief Size. More details. */\nint size();\n",
         "/// Title.\n//////////\n/**Size. */\nint size();\n",
         "//// Title ////\n/**Size. */\nint size();\n",
     ] {

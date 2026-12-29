@@ -160,11 +160,15 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
                 .iter()
                 .any(|marker| next.starts_with(marker));
     let mut span = node.byte_range();
-    // Doxygen can apply different automatic brief settings to Qt and JavaDoc comments.
-    let mut replacement = if neighbor || source[start..].starts_with("/*!") {
+    let mut replacement = if neighbor {
         None
     } else {
-        doc_lines(body, indent, tail.ends_with('\r'))
+        doc_lines(
+            body,
+            indent,
+            tail.ends_with('\r'),
+            source[start..].starts_with("/*!"),
+        )
     };
     if separate && let Some(lines) = &mut replacement {
         span.start -= indent.len();
@@ -187,7 +191,7 @@ pub(super) fn splice(line: &str) -> bool {
     line.ends_with('\\') || line.ends_with("??/")
 }
 
-fn doc_lines(body: &str, indent: &str, crlf: bool) -> Option<String> {
+fn doc_lines(body: &str, indent: &str, crlf: bool, qt: bool) -> Option<String> {
     if body.contains("@verbatim") || body.contains("\\verbatim") {
         return None;
     }
@@ -230,19 +234,26 @@ fn doc_lines(body: &str, indent: &str, crlf: bool) -> Option<String> {
             result.push_str(text.strip_prefix(' ').unwrap_or(text));
         }
     }
-    // Doxygen treats a single /// line as a brief, even with automatic summaries off.
-    if !result.contains('\n') {
-        let line = result.strip_prefix("/// ")?;
-        if !(line.starts_with("@brief ") || line.starts_with("\\brief "))
-            || line
-                .split(['.', '?', '!'])
-                .skip(1)
-                .any(|s| s.starts_with(char::is_whitespace))
-        {
-            result.push_str(newline);
-            result.push_str(indent);
-            result.push_str("///");
+    let text = result.strip_prefix("/// ")?;
+    let brief = text.starts_with("@brief ") || text.starts_with("\\brief ");
+    let single_summary = brief
+        && !text
+            .split(['.', '?', '!'])
+            .skip(1)
+            .any(|s| s.starts_with(char::is_whitespace));
+    if qt {
+        // MQT leaves QT_AUTOBRIEF off, even when JAVADOC_AUTOBRIEF is on.
+        if brief && !single_summary {
+            return None;
         }
+        if !brief && !text.starts_with("@details") && !text.starts_with("\\details") {
+            return Some(format!("/// @details{newline}{indent}{result}"));
+        }
+    } else if !result.contains('\n') && !single_summary {
+        // A single /// line would be a brief even with automatic summaries off.
+        result.push_str(newline);
+        result.push_str(indent);
+        result.push_str("///");
     }
     Some(result)
 }
