@@ -154,3 +154,35 @@ fn ruff_can_drop_redundant_lists_but_keeps_more_specific_selections() {
         );
     }
 }
+
+#[test]
+fn keep_settings_in_their_own_table_when_inserting_a_sibling() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = root.join("pyproject.toml");
+    fs::write(root.join("renovate.json"), "{}").unwrap();
+    let run = |codes, allowed, status| {
+        check(
+            root,
+            &["--select", codes, "--fix", "--allow-migration", allowed],
+            status,
+        )
+    };
+    for (header, codes, key) in [
+        ("[tool.uv]", "LINT101,LINT102,PKG110", "required-version"),
+        (
+            "[tool.repo-review.ignore]",
+            "LINT101,DOC101,REV101",
+            "GH200",
+        ),
+    ] {
+        let source = format!("[project]\n{header}");
+        fs::write(&path, &source).unwrap();
+        run(codes, codes, 0);
+        let result = fs::read_to_string(&path).unwrap();
+        let (before, after) = result.split_once("[tool.ruff.lint]").unwrap();
+        assert!(before.contains(key) && !after.contains(key), "{result}");
+    }
+    fs::write(&path, "[project]\n[tool.repo-review.ignore]").unwrap();
+    run("LINT101,DOC101,REV101", "DOC101", 1);
+}

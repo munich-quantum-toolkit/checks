@@ -457,13 +457,19 @@ impl Plan {
                 report.diagnostics.extend(found);
             }
         }
-        report.diagnostics.sort_by(|a, b| {
-            (&a.primary.path, a.primary.bytes.start, a.code).cmp(&(
-                &b.primary.path,
-                b.primary.bytes.start,
-                b.code,
-            ))
-        });
+        report
+            .diagnostics
+            .sort_by(|a, b| diagnostic_order(a).cmp(&diagnostic_order(b)));
         Ok(report)
     }
+}
+
+fn diagnostic_order(f: &diagnostic::Finding) -> (&str, usize, bool, &str) {
+    // At a shared byte, insert keys into the current table before opening the next one.
+    let table = f.primary.bytes.is_empty()
+        && f.primary.path.ends_with(".toml")
+        && f.replacement
+            .as_deref()
+            .is_some_and(|s| s.trim_start().starts_with('['));
+    (&f.primary.path, f.primary.bytes.start, table, f.code)
 }

@@ -101,6 +101,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- Keep TOML settings in their own table when several fixes insert keys and a new
+  table at the same position. ([#148]) ([**@burgholzer**])
 - Follow the SDK version and installer pin into `cmake/InstallMLIR.cmake` when
   checking Core's MLIR release series ([CORE104]), installation guide
   ([CORE105]) and dev container ([CORE106]). Changes to either CMake file
@@ -572,6 +574,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#148]: https://github.com/munich-quantum-toolkit/checks/pull/148
 [#147]: https://github.com/munich-quantum-toolkit/checks/pull/147
 [#146]: https://github.com/munich-quantum-toolkit/checks/pull/146
 [#145]: https://github.com/munich-quantum-toolkit/checks/pull/145
