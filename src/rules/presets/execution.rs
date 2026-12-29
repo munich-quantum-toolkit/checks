@@ -41,7 +41,7 @@ pub const RETRY: Rule = rule!(
     },
 );
 
-fn retries(inputs: &Analysis) -> Result<Vec<Violation>> {
+fn retries(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let presets = inputs.presets()?;
     if presets.includes_files() {
         return Ok(vec![]);
@@ -61,9 +61,7 @@ fn retries(inputs: &Analysis) -> Result<Vec<Violation>> {
     if affected.peek().is_none() {
         return Ok(vec![]);
     }
-    let source = &inputs.files[PATH];
-    let file = Source::new(PATH, source);
-    let raw = raw_tests(source)?;
+    let raw = raw_tests(file.text)?;
     affected
         .map(|(i, preset)| {
             let execution = fields(raw[i])?["execution"];
@@ -146,7 +144,7 @@ impl Names {
     }
 }
 
-fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
+fn check(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let presets = inputs.presets()?;
     if presets.includes_files() {
         return Ok(vec![]);
@@ -163,10 +161,8 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
     if groups.is_empty() {
         return Ok(vec![]);
     }
-    let source = &inputs.files[PATH];
-    let file = Source::new(PATH, source);
     // Borrow the exact JSON tokens so edits preserve unrelated fields and whitespace.
-    let raw = raw_tests(source)?;
+    let raw = raw_tests(file.text)?;
     groups
         .into_iter()
         .map(|(i, names)| {

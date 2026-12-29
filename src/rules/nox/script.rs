@@ -58,7 +58,7 @@ impl NoxFile<'_> {
     }
 }
 
-fn development(inputs: &Analysis) -> Result<Vec<Violation>> {
+fn development(_: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let project = inputs.project()?;
     let Some((_, dev)) = project.group("dev") else {
         return Ok(vec![]);

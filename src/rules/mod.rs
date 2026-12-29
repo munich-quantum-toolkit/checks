@@ -282,14 +282,18 @@ impl<'a> Analysis<'a> {
         self.toml(package::PATH)
     }
 
-    pub(crate) fn toml(&self, path: &'a str) -> Result<&Project<'a>> {
-        crate::cached(&self.toml[path], || {
+    pub(crate) fn toml(&self, path: &str) -> Result<&Project<'a>> {
+        let (&path, slot) = self
+            .toml
+            .get_key_value(path)
+            .with_context(|| format!("Expected {path} in plan"))?;
+        crate::cached(slot, || {
             let source = self.files.get(path).map_or("", String::as_str);
             Project::parse(path, source).with_context(|| path.to_owned())
         })
     }
 
-    pub(super) fn first_toml(&self, paths: &[&'a str]) -> Result<Option<&Project<'a>>> {
+    pub(super) fn first_toml(&self, paths: &[&str]) -> Result<Option<&Project<'a>>> {
         paths
             .iter()
             .find(|&&path| self.files.contains_key(path))
@@ -323,7 +327,7 @@ pub enum Check {
     Configured {
         primary: &'static [&'static str],
         configs: &'static [&'static str],
-        run: fn(&Analysis) -> Result<Vec<Violation>>,
+        run: fn(&Source, &Analysis) -> Result<Vec<Violation>>,
     },
     Cpp {
         /// Number of bytes to parse, or None to skip this check.

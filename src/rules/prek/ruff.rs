@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Span, Violation, field_range};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Source, Violation, field_range};
 use crate::rules::{lint::RUFF_CONFIGS, setting_line, version_triplet};
 use anyhow::Result;
 use std::ops::Range;
@@ -69,11 +69,8 @@ fn priority(hook: &Hook) -> Option<u64> {
     hook.priority.as_ref()?.value.as_u64()
 }
 
-fn order(inputs: &Analysis) -> Result<Vec<Violation>> {
-    let Some(path) = inputs.hook_config() else {
-        return Ok(vec![]);
-    };
-    let source = &inputs.files[path];
+fn order(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
+    let source = file.text;
     if !source.contains(REPO) {
         return Ok(vec![]);
     }
@@ -114,7 +111,7 @@ fn order(inputs: &Analysis) -> Result<Vec<Violation>> {
         {
             continue;
         }
-        let root = inputs.toml_hooks(path)?;
+        let root = inputs.toml_hooks(file.path)?;
         let range = |hook: &Hook, index| -> Option<Range<usize>> {
             let item = super::hook_item(root, i, index);
             field_range(item, "priority", hook.priority.as_ref()?, source).ok()
@@ -133,8 +130,8 @@ fn order(inputs: &Analysis) -> Result<Vec<Violation>> {
             ("ruff-format", &last, &first),
         ] {
             findings.push(Violation {
-                primary: Span::new(path, source, primary.clone()),
-                related: Some(Span::new(path, source, other.clone())),
+                primary: file.span(primary.clone()),
+                related: Some(file.span(other.clone())),
                 message: format!(
                     "Priority of `{name}` lets Ruff fixes run during or after formatting"
                 ),
@@ -167,17 +164,14 @@ fn known_defaults(rev: &str) -> bool {
     matches!((minor, patch), (16, 5..=10) | (17, 0..=8)) && rev == format!("v0.{minor}.{patch}")
 }
 
-fn defaults(inputs: &Analysis) -> Result<Vec<Violation>> {
-    let Some(path) = inputs.hook_config() else {
-        return Ok(vec![]);
-    };
-    let source = &inputs.files[path];
+fn defaults(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
+    let source = file.text;
     if !source.contains(REPO) {
         return Ok(vec![]);
     }
     let hooks = inputs.hooks()?;
     let mut findings = Vec::new();
-    for (repo, h, item) in hooks.entries(inputs.toml_hooks(path)?) {
+    for (repo, h, item) in hooks.entries(inputs.toml_hooks(file.path)?) {
         // Only remove settings for tags with a verified hook manifest.
         if !repo.is_ruff()
             || !repo
@@ -199,7 +193,7 @@ fn defaults(inputs: &Analysis) -> Result<Vec<Violation>> {
             findings.push(Violation {
                 message: format!("`{id}` already uses this `{key}` setting"),
                 replacement: line.as_ref().map(|_| String::new()),
-                primary: Span::new(path, source, line.unwrap_or(span)),
+                primary: file.span(line.unwrap_or(span)),
                 related: None,
                 help: format!("Remove `{key}` to inherit the hook default"),
             });

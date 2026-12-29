@@ -31,7 +31,7 @@ pub const ANNOTATION: Rule = rule!(
     Check::Configured {
         primary: &[PATH],
         configs: RENOVATE_CONFIGS,
-        run: |inputs| Ok(check(inputs, &ANNOTATION)),
+        run: |_, inputs| Ok(check(inputs, &ANNOTATION)),
     },
 );
 
@@ -42,7 +42,7 @@ pub const REPOSITORY: Rule = rule!(
     Check::Configured {
         primary: &[PATH],
         configs: RENOVATE_CONFIGS,
-        run: |inputs| Ok(check(inputs, &REPOSITORY)),
+        run: |_, inputs| Ok(check(inputs, &REPOSITORY)),
     },
 );
 

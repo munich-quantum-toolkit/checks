@@ -27,7 +27,7 @@ pub const DOCUMENTATION: Rule = rule!(
     Check::Configured {
         primary: &[PATH],
         configs: &["README.md"],
-        run: |inputs| check(inputs, "Documentation"),
+        run: |_, inputs| check(inputs, "Documentation"),
     },
 );
 
@@ -38,7 +38,7 @@ pub const CHANGELOG: Rule = rule!(
     Check::Configured {
         primary: &[PATH],
         configs: &["CHANGELOG.md"],
-        run: |inputs| check(inputs, "Changelog"),
+        run: |_, inputs| check(inputs, "Changelog"),
     },
 );
 

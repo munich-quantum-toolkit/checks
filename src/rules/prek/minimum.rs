@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation, field_range};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Source, Violation, field_range};
 use crate::rules::{newline, tools::PREK, unquote, version_triplet};
 use anyhow::Result;
 
@@ -32,16 +32,13 @@ pub const RULE: Rule = rule!(
 
 const KEY: &str = "minimum_prek_version";
 
-fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
-    let Some(path) = inputs.hook_config() else {
-        return Ok(vec![]);
-    };
+fn check(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let hooks = inputs.hooks()?;
     if hooks.repos.is_empty() {
         return Ok(vec![]);
     }
-    let source = &inputs.files[path];
-    let toml = path.ends_with(".toml");
+    let source = file.text;
+    let toml = file.path.ends_with(".toml");
     let (range, replacement) = if let Some(setting) = &hooks.minimum_prek_version {
         let version = setting.value.as_str().unwrap_or_default();
         let release = version.split('+').next().unwrap();
@@ -51,7 +48,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         if parsed.is_some_and(|v| v > floor || (v == floor && pre.is_empty())) {
             return Ok(vec![]);
         }
-        let range = field_range(inputs.toml_hooks(path)?, KEY, setting, source)?;
+        let range = field_range(inputs.toml_hooks(file.path)?, KEY, setting, source)?;
         let edit = (!hooks.has_anchors
             && parsed.is_some()
             && unquote(&source[range.clone()]) == Some(version))
@@ -59,7 +56,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         (range, edit)
     } else if toml {
         inputs
-            .toml(path)?
+            .toml(file.path)?
             .missing_setting("prek", None, &format!("{KEY} = \"{PREK}\""))
             .unwrap_or_default()
     } else {
@@ -76,7 +73,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         (start..start, edit)
     };
     Ok(vec![Violation {
-        primary: Span::new(path, source, range),
+        primary: file.span(range),
         related: None,
         message: format!("The hook configuration must require prek {PREK} or newer"),
         help: format!("Set `{KEY}` to at least `{PREK}` and upgrade local prek installations"),

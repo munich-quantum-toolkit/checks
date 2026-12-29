@@ -20,7 +20,7 @@ use super::{
     package::{UV_CONFIGS, UV_MINIMUM},
     version_triplet,
 };
-use crate::diagnostic::{Span, Violation};
+use crate::diagnostic::{Source, Violation};
 use anyhow::Result;
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
@@ -58,7 +58,7 @@ pub(super) fn instruction<'a>(source: &'a str, pattern: &Regex) -> Option<Captur
     (!previous.is_some_and(|s| s.ends_with('\\'))).then_some(captures)
 }
 
-fn uv(inputs: &Analysis) -> Result<Vec<Violation>> {
+fn uv(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     static COPY: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"(?m-u)^[ \t]*(?i:COPY)[ \t]+--from=ghcr\.io/astral-sh/uv:([0-9.]+)",
@@ -66,7 +66,7 @@ fn uv(inputs: &Analysis) -> Result<Vec<Violation>> {
         ))
         .unwrap()
     });
-    let source = &inputs.files[DOCKERFILE];
+    let source = file.text;
     let stages = source
         .lines()
         .filter_map(|line| line.split_ascii_whitespace().next())
@@ -102,7 +102,7 @@ fn uv(inputs: &Analysis) -> Result<Vec<Violation>> {
     }
     let minimum = format!("{major}.{minor}.{patch}");
     Ok(vec![Violation {
-        primary: Span::new(DOCKERFILE, source, pin.range()),
+        primary: file.span(pin.range()),
         related,
         message: format!(
             "The dev container installs uv {} below the required {}",
