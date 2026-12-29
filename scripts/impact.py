@@ -36,6 +36,7 @@ from typing import Any
 PINS = Path(__file__).with_name("corpus.tsv")
 INPUTS = (
     ".gitignore",
+    ".ignore",
     ".gitattributes",
     "*.md",
     *(f"*.{ext}" for ext in ("c", "h", "cc", "hh", "cpp", "hpp", "cxx", "hxx", "cu", "cuh", "inc")),
@@ -74,6 +75,8 @@ INPUTS = (
     "/.renovaterc*",
     "/package.json",
 )
+# Sparse patterns without a leading slash match at any depth.
+INPUT_SPECS = tuple(":(glob)" + (p[1:] if p.startswith("/") else f"**/{p}") for p in INPUTS)
 
 
 def fetch(root: Path, repo: str, revision: str) -> None:
@@ -204,15 +207,13 @@ def compare() -> tuple[Path, Path, dict[str, Any]] | None:
             list(pool.map(fetch_missing, snapshots.values()))
         return None
 
-    # Sparse patterns without a leading slash match at any depth.
-    specs = [":(glob)" + (p[1:] if p.startswith("/") else f"**/{p}") for p in INPUTS]
     for root, _, revision in snapshots.values():
         if not (root / ".git").is_dir():
             parser.error(f"Fetch the pinned corpus first. Missing checkout at {root}")
         actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
         if actual != revision or subprocess.check_output(["git", "status", "--porcelain"], cwd=root):
             parser.error(f"Unexpected corpus changes in {root}")
-        files = subprocess.check_output(["git", "ls-files", "-t", "--", *specs], cwd=root)
+        files = subprocess.check_output(["git", "ls-files", "-t", "--", *INPUT_SPECS], cwd=root)
         if any(line.startswith(b"S ") for line in files.splitlines()):
             parser.error(f"Missing tracked inputs at {root}. Fetch into a new directory.")
 
