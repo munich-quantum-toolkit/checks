@@ -91,7 +91,7 @@ pub const UV: Rule = rule!(
     Fix::Migration,
     Check::Tool {
         configs: UV_CONFIGS,
-        run: uv,
+        run: |path, project| uv(path, project).into_iter().collect(),
     },
 );
 

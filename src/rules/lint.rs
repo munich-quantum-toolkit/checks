@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Project, Rule, package::PATH};
+use super::{Check, Fix, Project, Rule, package::PATH, setting_line};
 use crate::diagnostic::{Finding, Span};
 use std::ops::Range;
 
@@ -27,7 +27,7 @@ pub const RUFF: Rule = rule!(
     Fix::Migration,
     Check::Tool {
         configs: RUFF_CONFIGS,
-        run: ruff,
+        run: |path, project| ruff(path, project).into_iter().collect(),
     },
 );
 
@@ -37,7 +37,7 @@ pub const TY: Rule = rule!(
     Fix::Migration,
     Check::Tool {
         configs: &["ty.toml", PATH],
-        run: ty,
+        run: |path, project| ty(path, project).into_iter().collect(),
     },
 );
 
@@ -47,9 +47,67 @@ pub const DOCSTRINGS: Rule = rule!(
     Fix::Migration,
     Check::Tool {
         configs: RUFF_CONFIGS,
-        run: docstrings,
+        run: |path, project| docstrings(path, project).into_iter().collect(),
     },
 );
+
+pub const PREVIEW: Rule = rule!(
+    "LINT104",
+    "redundant-ruff-preview",
+    Fix::Migration,
+    Check::Tool {
+        configs: RUFF_CONFIGS,
+        run: preview,
+    },
+);
+
+fn preview(path: &str, project: &Project) -> Vec<Finding> {
+    let Some(root) = project.tool_config(path, "ruff") else {
+        return vec![];
+    };
+    // A parent can set an independent formatter or linter mode.
+    if root.get("extend").is_some() {
+        return vec![];
+    }
+    let Some(global) = root.get("preview").filter(|item| item.is_bool()) else {
+        return vec![];
+    };
+    let source = project.doc.raw();
+    ["format", "lint"]
+        .into_iter()
+        .filter_map(|section| {
+            let settings = root.get(section)?;
+            let local = settings.get("preview")?;
+            if local.as_bool() != global.as_bool() {
+                return None;
+            }
+            let span = local.span()?;
+            let line = settings
+                .as_table()
+                .and_then(|_| setting_line(source, &span, "preview"))
+                .map(|line| {
+                    // Preserve an unterminated last line when other migrations append a section.
+                    if !source.ends_with('\n')
+                        && let Some(prefix) = source[..line.start].strip_suffix('\n')
+                    {
+                        prefix.trim_end_matches('\r').len()
+                            ..source[..line.end].trim_end_matches(['\r', '\n']).len()
+                    } else {
+                        line
+                    }
+                });
+            Some(Finding {
+                code: PREVIEW.code,
+                severity: Default::default(),
+                message: format!("`{section}.preview` repeats the global Ruff preview setting"),
+                help: "Inherit `preview` so a global override affects both tools".into(),
+                related: Some(Span::new(path, source, global.span()?)),
+                replacement: line.as_ref().map(|_| String::new()),
+                primary: Span::new(path, source, line.unwrap_or(span)),
+            })
+        })
+        .collect()
+}
 
 fn docstrings(path: &str, project: &Project) -> Option<Finding> {
     let value = project
@@ -277,10 +335,17 @@ pub(super) fn missing(
         return Some((at..at, Some(format!("{config}{nl}{nl}"))));
     }
     let at = source[..at].trim_end().len();
-    let text = if at == 0 {
-        format!("{config}{nl}")
+    if at == 0 {
+        return Some((at..at, Some(format!("{config}{nl}"))));
+    }
+    // Append at the line boundary so removing the last setting cannot consume the insertion.
+    let (at, text) = if source.ends_with('\n')
+        && let Some(offset) = source[at..].find('\n')
+    {
+        (at + offset + 1, format!("{nl}{config}{nl}"))
     } else {
-        format!("{nl}{nl}{config}")
+        let trailing = source[at..].lines().next().unwrap_or_default();
+        (at + trailing.len(), format!("{nl}{nl}{config}"))
     };
     Some((at..at, Some(text)))
 }

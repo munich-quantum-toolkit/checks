@@ -86,6 +86,10 @@ Use `--fix --allow-migration PKG117` to update simple scikit-build-core paths.
 Adjust scripts that refer to the old build directory. Rebuild once per wheel tag
 and build type. ([#153]) ([**@burgholzer**])
 
+If you pass `--config preview=false` to Ruff, review the formatting diff before
+applying `LINT104`. The global override will now reach the formatter even where
+a matching local setting used to take precedence. ([#157]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -212,6 +216,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#157]: https://github.com/munich-quantum-toolkit/checks/pull/157
 [#153]: https://github.com/munich-quantum-toolkit/checks/pull/153
 [#152]: https://github.com/munich-quantum-toolkit/checks/pull/152
 [#151]: https://github.com/munich-quantum-toolkit/checks/pull/151

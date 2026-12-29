@@ -224,3 +224,60 @@ fn format_precedes_lint_even_if_its_subtables_come_first() {
         format!("[format]\ndocstring-code-format = true\n{source}")
     );
 }
+
+#[test]
+fn shared_ruff_preview_respects_overrides_and_independent_migrations() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("pyproject.toml");
+    let root = "[tool.ruff]\r\npreview = true\r\n";
+    let format = "[tool.ruff.format]\r\npreview = true";
+    let both = format!("{root}{format}\r\n[tool.ruff.lint]\r\npreview = true\r\n");
+    fs::write(&p, &both).unwrap();
+    let report = check_json(dir.path(), &["--select", "LINT104", "--fix"], 1);
+    let diagnostics = report["diagnostics"].as_array().unwrap();
+    assert_eq!(diagnostics.len(), 2);
+    assert_eq!(diagnostics[0]["primary"]["line"], 4);
+    assert_eq!(diagnostics[0]["related"]["line"], 2);
+    assert_eq!(fs::read_to_string(&p).unwrap(), both);
+    for source in [
+        both,
+        format!("{root}{format}\r\n"),
+        format!("{root}{format}  "),
+    ] {
+        fs::write(&p, &source).unwrap();
+        migrate(dir.path(), "LINT101,LINT103,LINT104", 0);
+        let expected = fs::read_to_string(&p).unwrap();
+        assert_eq!(expected.matches("preview").count(), 1);
+        assert_eq!(expected.ends_with('\n'), source.ends_with('\n'));
+        fs::write(&p, &source).unwrap();
+        migrate(dir.path(), "LINT104", 1);
+        migrate(dir.path(), "LINT101,LINT103", 0);
+        assert_eq!(fs::read_to_string(&p).unwrap(), expected);
+    }
+    let cfg = dir.path().join(".ruff.toml");
+    for valid in [
+        "preview = true\n[lint]\npreview = false\n",
+        "[format]\npreview = true\n",
+        "extend='base.toml'\npreview=true\n[format]\npreview=true\n",
+    ] {
+        fs::write(&cfg, valid).unwrap();
+        check(dir.path(), &["--select", "LINT104"], 0);
+    }
+    let manual = "preview=false\nlint={preview=false}\n[format]\npreview=false # keep separate\n";
+    fs::write(&cfg, manual).unwrap();
+    let result = check_json(
+        dir.path(),
+        &[
+            "--select",
+            "LINT104",
+            "--fix",
+            "--allow-migration",
+            "LINT104",
+        ],
+        1,
+    );
+    let issues = result["diagnostics"].as_array().unwrap();
+    assert_eq!(issues.len(), 2);
+    assert!(issues.iter().all(|issue| issue["replacement"].is_null()));
+    assert_eq!(fs::read_to_string(&cfg).unwrap(), manual);
+}
