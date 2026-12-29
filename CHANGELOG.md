@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Recognize redundant verification after MLIR file and string parsing in
+  [MLIR101], including literal verifying parser configurations, `.get()` and
+  negative assertions on `failed`. ([#125]) ([**@burgholzer**])
 - Flag `mod` alongside `module` on MLIR `ModuleOp` handles in [MLIR103]. The
   optional rename updates only the parameter's own uses. ([#124])
   ([**@burgholzer**])
@@ -484,6 +487,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#125]: https://github.com/munich-quantum-toolkit/checks/pull/125
 [#124]: https://github.com/munich-quantum-toolkit/checks/pull/124
 [#123]: https://github.com/munich-quantum-toolkit/checks/pull/123
 [#122]: https://github.com/munich-quantum-toolkit/checks/pull/122

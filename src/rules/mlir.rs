@@ -82,14 +82,16 @@ pub const VERIFY: Rule = rule!(
         applies: |_, source| {
             static PAIR: LazyLock<Regex> = LazyLock::new(|| {
                 Regex::new(concat!(
-                    // The preceding initializer must end in a context address or getter.
-                    r"(?:&[^();\s]+|\.get\(\))[\s\\]*\)[\s\\]*;[\s\\]*",
+                    // A direct context argument or a literal ParserConfig around it.
+                    r",[\s\\]*(?:(?:mlir::)?ParserConfig\s*\(\s*)?",
+                    r"(?:&|[^();\s]+\.get\(\))[^;]*\)[\s\\]*;[\s\\]*",
                     r"ASSERT_TRUE\s*\([^();]*\)\s*;\s*",
-                    r"(?:ASSERT|EXPECT)_TRUE\s*\([^);]*\bverify\s*\(",
+                    r"(?:ASSERT|EXPECT)_(?:TRUE|FALSE)\s*\([^);]*\bverify\s*\(",
                 ))
                 .unwrap()
             });
-            source.contains("parseSourceString<") && PAIR.is_match(source)
+            (source.contains("parseSourceString") || source.contains("parseSourceFile"))
+                && PAIR.is_match(source)
         },
         run: |file| {
             nodes(&file.tree)
@@ -121,43 +123,48 @@ fn redundant(file: &CppFile, statement: Node) -> Option<Finding> {
     let call = init.child_by_field_name("value")?;
     let function = call.child_by_field_name("function")?;
     let args = call.child_by_field_name("arguments")?;
-    let parser = text(function);
+    let compact = |node| text(node).split_ascii_whitespace().collect::<String>();
+    let parser = compact(function);
     if name.kind() != "identifier"
-        || !matches!(
-            parser.strip_prefix("mlir::").unwrap_or(parser),
-            "parseSourceString<ModuleOp>" | "parseSourceString<mlir::ModuleOp>"
-        )
         || !(parser.contains("mlir::")
             || source.contains("mlir/Parser/Parser.h")
             || source.contains("using namespace mlir;"))
-        || args.named_child_count() != 2
     {
         return None;
     }
-    // A ParserConfig argument can turn verification off.
+    let kind = parser
+        .strip_suffix("<mlir::ModuleOp>")
+        .or_else(|| parser.strip_suffix("<ModuleOp>"))
+        .unwrap_or(&parser);
+    // String parsers take an optional source name after the config. File
+    // parsers take an optional source manager before it.
+    let index = match (
+        kind.strip_prefix("mlir::").unwrap_or(kind),
+        args.named_child_count(),
+    ) {
+        ("parseSourceString", 2 | 3) | ("parseSourceFile", 2) => 1,
+        ("parseSourceFile", 3) => 2,
+        _ => return None,
+    };
+    let config = compact(args.named_child(index)?);
+    let context = config
+        .strip_prefix("mlir::ParserConfig(")
+        .or_else(|| config.strip_prefix("ParserConfig("))
+        .and_then(|args| args.strip_suffix(')'))
+        .map_or(config.as_str(), |args| {
+            args.strip_suffix(",true").unwrap_or(args)
+        });
     static CONTEXT: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^(?:&[a-zA-Z_]\w*|(?i:\w*(?:context|ctx)_?)\.get\(\))$").unwrap()
     });
-    if !CONTEXT.is_match(text(args.named_child(1)?)) {
+    if !CONTEXT.is_match(context) {
         return None;
     }
     let name = text(name);
-    let compact = |node| text(node).split_ascii_whitespace().collect::<String>();
     if compact(guard) != format!("ASSERT_TRUE({name});") {
         return None;
     }
-    let assertion = compact(statement);
-    let inner = assertion
-        .strip_prefix("ASSERT_TRUE(")
-        .or_else(|| assertion.strip_prefix("EXPECT_TRUE("))?
-        .strip_suffix(");")?;
-    let check = inner
-        .strip_prefix("succeeded(")
-        .or_else(|| inner.strip_prefix("mlir::succeeded("))
-        .or_else(|| inner.strip_prefix("llvm::succeeded("))
-        .and_then(|call| call.strip_suffix(')'))
-        .or_else(|| inner.strip_suffix(".succeeded()"))?;
-    if check.strip_prefix("mlir::").unwrap_or(check) != format!("verify(*{name})") {
+    if verified_handle(&compact(statement)) != Some(name) {
         return None;
     }
     let line = source[..statement.start_byte()].rfind('\n')? + 1;
@@ -179,4 +186,29 @@ fn redundant(file: &CppFile, statement: Node) -> Option<Finding> {
         help: "Keep the parse assertion and remove the immediate repeat verification".into(),
         replacement: Some(String::new()),
     })
+}
+
+fn verified_handle(assertion: &str) -> Option<&str> {
+    let inner = assertion
+        .strip_prefix("ASSERT_")
+        .or_else(|| assertion.strip_prefix("EXPECT_"))?
+        .strip_suffix(");")?;
+    let (inner, predicate) = if let Some(inner) = inner.strip_prefix("TRUE(") {
+        (inner, "succeeded")
+    } else {
+        (inner.strip_prefix("FALSE(")?, "failed")
+    };
+    let check = inner.strip_suffix(&format!(".{predicate}()")).or_else(|| {
+        inner
+            .strip_prefix("mlir::")
+            .or_else(|| inner.strip_prefix("llvm::"))
+            .unwrap_or(inner)
+            .strip_prefix(&format!("{predicate}("))?
+            .strip_suffix(')')
+    })?;
+    let check = check.strip_prefix("mlir::").unwrap_or(check);
+    let argument = check.strip_prefix("verify(")?.strip_suffix(')')?;
+    argument
+        .strip_prefix('*')
+        .or_else(|| argument.strip_suffix(".get()"))
 }
