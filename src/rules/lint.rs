@@ -163,7 +163,7 @@ pub(super) fn after_header(
     (at..at, Some(format!("{}{setting}", newline(source))))
 }
 
-fn missing(
+pub(super) fn missing(
     path: &str,
     project: &Project,
     tool: &str,

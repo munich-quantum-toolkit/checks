@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PREK107]** · `rumdl-reference-checks` · Opt-in migration\
+  Require the rumdl check hook and enable shortcut reference checks in its
+  configuration. ([#130]) ([**@burgholzer**])
 - **[DOC108]** · `restructuredtext-page` · Diagnostic only\
   Flag every reStructuredText page in `docs/` and `doc/` so it can be converted
   to MyST Markdown. ([#128]) ([**@burgholzer**])
@@ -46,6 +49,11 @@ the version and [review the changes](UPGRADING.md) before upgrading.
   checking Core's MLIR release series ([CORE104]), installation guide
   ([CORE105]) and dev container ([CORE106]). Changes to either CMake file
   trigger all three checks. ([#123]) ([**@burgholzer**])
+
+### Removed
+
+- Retire [REL104] and [REL107]. Use rumdl for unresolved Markdown references and
+  verify dotted release headings separately. ([#130]) ([**@burgholzer**])
 
 ## [0.0.3] - 2026-12-28
 
@@ -504,6 +512,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#130]: https://github.com/munich-quantum-toolkit/checks/pull/130
 [#129]: https://github.com/munich-quantum-toolkit/checks/pull/129
 [#128]: https://github.com/munich-quantum-toolkit/checks/pull/128
 [#127]: https://github.com/munich-quantum-toolkit/checks/pull/127
@@ -695,6 +704,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PREK104]: docs/rules/PREK104.md
 [PREK105]: docs/rules/PREK105.md
 [PREK106]: docs/rules/PREK106.md
+[PREK107]: docs/rules/PREK107.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md
@@ -706,10 +716,10 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [REL101]: docs/rules/REL101.md
 [REL102]: docs/rules/REL102.md
 [REL103]: docs/rules/REL103.md
-[REL104]: docs/rules/REL104.md
+[REL104]: https://github.com/munich-quantum-toolkit/checks/blob/v0.0.3/docs/rules/REL104.md
 [REL105]: docs/rules/REL105.md
 [REL106]: docs/rules/REL106.md
-[REL107]: docs/rules/REL107.md
+[REL107]: https://github.com/munich-quantum-toolkit/checks/blob/v0.0.3/docs/rules/REL107.md
 [REL108]: docs/rules/REL108.md
 [REN101]: docs/rules/REN101.md
 [REN102]: docs/rules/REN102.md

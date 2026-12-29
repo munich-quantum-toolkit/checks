@@ -16,6 +16,7 @@
 // limitations under the License.
 
 pub(super) mod order;
+pub(super) mod rumdl;
 pub(super) mod ty;
 pub(super) mod uv;
 

@@ -16,6 +16,7 @@
         | \.devcontainer/Dockerfile
         | vendor/[^/]+/[^/]+/(?:PROVENANCE\.json|LICENSE)
         | noxfile\.py | pyproject\.toml | mqt-checks\.toml
+        | (?:\.?|\.config/)rumdl\.toml
         | \.?ruff\.toml | ty\.toml | uv\.toml
         | prek\.toml | \.pre-commit-config\.ya?ml
         | (?:\.(?:github|gitlab)/)?renovate\.json[5c]?

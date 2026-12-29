@@ -187,6 +187,8 @@ checks that Ruff fixes run before formatting when priorities are explicit.
 meets the project minimum. [PREK105](rules/PREK105.md) checks the groups and
 extras passed to the ty hook. [PREK106](rules/PREK106.md) catches filename
 arguments that prevent the project check from running.
+[PREK107](rules/PREK107.md) requires a rumdl check hook with MD052 shortcut
+references enabled.
 
 ### QDMI · Device discovery
 
@@ -211,14 +213,12 @@ dispatch, [QISKIT103](rules/QISKIT103.md) flags repeated minor versions and
 [REL103](rules/REL103.md) sorts contributor definitions by login. The visible
 credits stay in place. If [REL101](rules/REL101.md) finds a PR number mismatch,
 the command reports it for review even after fixing other issues in that file.
-[REL104](rules/REL104.md) flags unresolved PR references.
 [REL105](rules/REL105.md) reports unresolved contributor links and repairs
 emphasis when one existing GitHub profile identifies the same login.
 [REL106](rules/REL106.md) corrects `/pulls/NUMBER` in GitHub PR links. If a
 correction enables sorting, the same `--fix` or `--diff` includes both edits
-when both rules are selected. [REL107](rules/REL107.md) flags release headings
-with no matching link definition. [REL108](rules/REL108.md) can switch a
-single-tag comparison to the matching GitHub release.
+when both rules are selected. [REL108](rules/REL108.md) can switch a single-tag
+comparison to the matching GitHub release.
 
 ### REN · Renovate
 

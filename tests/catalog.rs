@@ -195,3 +195,21 @@ fn each_rule_is_linked_and_has_one_attributed_changelog_entry() {
         assert!(!current, "Unregistered rule {code}");
     }
 }
+
+// rumdl's MD052 ignores dotted shortcut labels such as [0.0.1].
+#[test]
+fn release_headings_link_to_a_definition() {
+    for text in [
+        include_str!("../CHANGELOG.md"),
+        include_str!("../UPGRADING.md"),
+    ] {
+        let parser = pulldown_cmark::Parser::new(text);
+        for heading in text.lines().filter_map(|s| s.strip_prefix("## [")) {
+            let (label, _) = heading.split_once(']').unwrap();
+            assert!(
+                parser.reference_definitions().get(label).is_some(),
+                "Missing release link for [{label}]"
+            );
+        }
+    }
+}
