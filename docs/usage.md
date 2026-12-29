@@ -88,6 +88,7 @@ their respective preset lists in `CMakePresets.json`.
 [CMAKE104](rules/CMAKE104.md) compares source build instructions to the root
 `cmake_minimum_required` declaration. [CMAKE105](rules/CMAKE105.md) requires
 standard shared presets for local builds, tests, coverage and lint.
+[CMAKE106](rules/CMAKE106.md) makes CTest fail on an empty test selection.
 
 ### CORE · MQT Core
 
