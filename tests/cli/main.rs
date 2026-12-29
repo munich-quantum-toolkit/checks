@@ -50,7 +50,8 @@ fn project_with_hooks() -> tempfile::TempDir {
     .unwrap();
     fs::write(
         root.join("prek.toml"),
-        r#"repos=[
+        r#"minimum_prek_version="0.6.0"
+repos=[
             {repo="local",hooks=[{id="rumdl"}]},
             {repo="https://github.com/henryiii/validate-pyproject-schema-store",hooks=[{id="validate-pyproject"}]}
         ]"#,

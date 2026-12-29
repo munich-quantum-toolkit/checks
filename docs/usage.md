@@ -197,6 +197,8 @@ checks that Ruff fixes run before formatting when priorities are explicit.
 check from running. [PREK107](rules/PREK107.md) requires a rumdl check hook with
 MD052 shortcut references enabled. [PREK108](rules/PREK108.md) requires the
 shared `validate-pyproject` hook to check Python metadata and Trove classifiers.
+[PREK109](rules/PREK109.md) requires an explicit minimum prek version so
+contributors running a global install get the same floor as the dev group.
 
 ### QDMI · Device discovery
 
@@ -316,6 +318,8 @@ incomplete analysis in strict mode. Diagnostics go to stderr in text mode.
 Both prek and pre-commit can use the same hook. It requires uv on the PATH.
 
 ```yaml
+minimum_prek_version: "0.6.0"
+
 repos:
   - repo: https://github.com/munich-quantum-toolkit/checks
     rev: v0.0.3

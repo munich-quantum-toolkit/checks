@@ -44,6 +44,10 @@ Review `--diff --allow-migration PKG111` for updates to testing, documentation
 and development tools. After applying them, run `uv lock` and exercise the
 affected sessions. ([#136]) ([**@burgholzer**])
 
+For globally installed hooks, run `uv tool install --upgrade prek` before
+applying `--fix --allow-migration PREK109`. This sets the minimum supported
+runner in the hook configuration. ([#143]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -170,6 +174,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#143]: https://github.com/munich-quantum-toolkit/checks/pull/143
 [#136]: https://github.com/munich-quantum-toolkit/checks/pull/136
 [#134]: https://github.com/munich-quantum-toolkit/checks/pull/134
 [#133]: https://github.com/munich-quantum-toolkit/checks/pull/133

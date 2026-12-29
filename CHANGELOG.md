@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PREK109]** · `minimum-prek-version` · Opt-in migration\
+  Require prek 0.6.0 or newer in the active hook configuration as well as in
+  development dependencies. ([#143]) ([**@burgholzer**])
 - **[CPP108]** · `redundant-doxygen-brief` · Safe fix\
   Drop `@brief` from standalone `///` lines that already supply a Doxygen
   summary. ([#142]) ([**@burgholzer**])
@@ -557,6 +560,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#143]: https://github.com/munich-quantum-toolkit/checks/pull/143
 [#142]: https://github.com/munich-quantum-toolkit/checks/pull/142
 [#141]: https://github.com/munich-quantum-toolkit/checks/pull/141
 [#140]: https://github.com/munich-quantum-toolkit/checks/pull/140
@@ -770,6 +774,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [PREK106]: docs/rules/PREK106.md
 [PREK107]: docs/rules/PREK107.md
 [PREK108]: docs/rules/PREK108.md
+[PREK109]: docs/rules/PREK109.md
 [QDMI101]: docs/rules/QDMI101.md
 [QDMI102]: docs/rules/QDMI102.md
 [QDMI103]: docs/rules/QDMI103.md

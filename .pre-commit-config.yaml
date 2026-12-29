@@ -4,9 +4,11 @@
 #
 # To install pre-commit hooks that run every time you commit:
 #
-#     uv tool install prek
+#     uv tool install --upgrade prek
 #     prek install
 #
+
+minimum_prek_version: "0.6.0"
 
 ci:
   autoupdate_commit_msg: "⬆️🪝 update pre-commit hooks"

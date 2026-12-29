@@ -225,6 +225,7 @@ jobs:
 select = ["ALL"]
 [per-file-ignores]
 ".github/workflows/ci.yml" = ["CI101"]
+".pre-commit-config.yml" = ["PREK"]
 "#,
     )
     .unwrap();
