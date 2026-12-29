@@ -45,6 +45,13 @@ repos=[{repo="local",hooks=[
         let issues = report["diagnostics"].as_array().unwrap();
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0]["code"], "PREK102");
+        let related = &issues[0]["related"];
+        assert_eq!(related["path"], config);
+        assert_eq!(related["line"], 6);
+        assert_eq!(
+            related["bytes"]["start"],
+            hooks.find("ruff-format").unwrap()
+        );
         assert!(
             issues[0]["message"]
                 .as_str()

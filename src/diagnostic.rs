@@ -27,7 +27,7 @@ pub enum Severity {
     Error,
 }
 
-#[derive(Debug, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Span {
     pub path: String,
     /// Half-open UTF-8 byte offsets from the start of the file.
