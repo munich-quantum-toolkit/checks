@@ -24,7 +24,7 @@ pub mod rules;
 use anyhow::{Context, Result, ensure};
 use config::Settings;
 use diagnostic::{Finding, Report, Violation};
-use discovery::Tree;
+use discovery::{Configs, Tree};
 use rules::{
     Analysis, Check, CppFile, DEPENDENCIES, Dependencies, INSTALL, Release, Rule, SETUP, Sdk,
     Workflow,
@@ -70,15 +70,6 @@ fn relative(path: &Path) -> Result<String> {
     Ok(parts.join("/"))
 }
 
-fn first_config(configs: &[&'static str]) -> Result<Option<&'static str>> {
-    for &path in configs {
-        if Path::new(path).try_exists()? {
-            return Ok(Some(path));
-        }
-    }
-    Ok(None)
-}
-
 pub struct Plan {
     settings: Settings,
     // Supporting inputs have no primary checks of their own.
@@ -98,6 +89,7 @@ fn cached<T>(cell: &OnceCell<T>, parse: impl FnOnce() -> Result<T>) -> Result<&T
 impl Plan {
     pub fn new(settings: Settings, paths: &[PathBuf]) -> Result<Self> {
         let mut tasks = Tasks::new();
+        let mut known = Configs::default();
         let mut requested: BTreeSet<_> =
             paths.iter().map(|p| relative(p)).collect::<Result<_>>()?;
         // A hook receiving the standalone config must reevaluate every selected rule.
@@ -115,7 +107,7 @@ impl Plan {
             .any(|r| matches!(r.check, Check::Release(_)))
         {
             for file in ["CHANGELOG.md", "UPGRADING.md"] {
-                if selected(file) && Path::new(file).try_exists()? {
+                if selected(file) && known.present(file)? {
                     releases.insert(file.to_owned());
                 }
             }
@@ -171,18 +163,32 @@ impl Plan {
         let mut filenames = BTreeSet::new();
         for &rule in &settings.rules {
             let allowed = |path: &str| settings.allows(rule, path);
-            let mut pair = |tasks: &mut Tasks, primary: &str, related: &str| -> Result<()> {
-                let stubs = matches!(rule.check, Check::StubLayout(_));
-                let sdk = matches!(rule.check, Check::Sdk { .. });
-                if (touched(&[primary, related])
-                    || (stubs && layout)
-                    || (sdk && touched(&[INSTALL])))
-                    && allowed(primary)
-                    && allowed(related)
-                    && Path::new(primary).try_exists()?
-                    && Path::new(related).try_exists()?
-                {
-                    if sdk && Path::new(INSTALL).try_exists()? {
+            let many = |tasks: &mut Tasks, paths: &BTreeSet<String>| {
+                for path in paths {
+                    if allowed(path) {
+                        tasks.entry(path.clone()).or_default().push(rule);
+                    }
+                }
+            };
+            let mut fixed =
+                |primary: &[&'static str], related: &[&'static str], required| -> Result<()> {
+                    let stubs = matches!(rule.check, Check::StubLayout(_));
+                    let sdk = matches!(rule.check, Check::Sdk { .. });
+                    if !(touched(primary)
+                        || touched(related)
+                        || (stubs && layout)
+                        || (sdk && touched(&[INSTALL])))
+                    {
+                        return Ok(());
+                    }
+                    let Some(path) = known.first(primary)?.filter(|path| allowed(path)) else {
+                        return Ok(());
+                    };
+                    let support = known.first(related)?;
+                    if (required && support.is_none()) || support.is_some_and(|p| !allowed(p)) {
+                        return Ok(());
+                    }
+                    if sdk && known.present(INSTALL)? {
                         if !allowed(INSTALL) {
                             return Ok(());
                         }
@@ -191,47 +197,32 @@ impl Plan {
                     if stubs {
                         filenames.extend(tree.stubs.iter().cloned());
                     }
-                    tasks.entry(related.into()).or_default();
-                    tasks.entry(primary.into()).or_default().push(rule);
-                }
-                Ok(())
-            };
-            let many = |tasks: &mut Tasks, paths: &BTreeSet<String>| {
-                for path in paths {
-                    if allowed(path) {
-                        tasks.entry(path.clone()).or_default().push(rule);
+                    if let Some(config) = support {
+                        tasks.entry(config.into()).or_default();
                     }
-                }
-            };
-            let mut configured =
-                |primary: &[&'static str], configs: &[&'static str]| -> Result<()> {
-                    if (touched(primary) || touched(configs))
-                        && let Some(path) = first_config(primary)?
-                        && allowed(path)
-                    {
-                        if let Some(config) = first_config(configs)? {
-                            if !allowed(config) {
-                                return Ok(());
-                            }
-                            tasks.entry(config.into()).or_default();
-                        }
-                        tasks.entry(path.into()).or_default().push(rule);
-                    }
+                    tasks.entry(path.into()).or_default().push(rule);
                     Ok(())
                 };
+            let mut pair = |primary, related| {
+                if allowed(primary) && allowed(related) {
+                    fixed(&[primary], &[related], true)
+                } else {
+                    Ok(())
+                }
+            };
             match rule.check {
                 Check::Snapshot { .. } => {}
-                Check::Tool { configs, .. } => configured(configs, &[])?,
+                Check::Tool { configs, .. } => fixed(configs, &[], false)?,
                 Check::Configured {
                     primary, configs, ..
-                } => configured(primary, configs)?,
-                Check::Project(_) => configured(&["pyproject.toml"], &[])?,
-                Check::Cmake(_) => configured(&[DEPENDENCIES], &[])?,
-                Check::Script(_) => configured(&["noxfile.py"], &[])?,
-                Check::Nox(_) => configured(&["noxfile.py"], &["pyproject.toml"])?,
+                } => fixed(primary, configs, false)?,
+                Check::Project(_) => fixed(&["pyproject.toml"], &[], false)?,
+                Check::Cmake(_) => fixed(&[DEPENDENCIES], &[], false)?,
+                Check::Script(_) => fixed(&["noxfile.py"], &[], false)?,
+                Check::Nox(_) => fixed(&["noxfile.py"], &["pyproject.toml"], false)?,
                 Check::MarkdownProject(_) => {
                     if tree.rst.is_empty() {
-                        configured(&["pyproject.toml"], &[])?;
+                        fixed(&["pyproject.toml"], &[], false)?;
                     } else if project && allowed("pyproject.toml") {
                         filenames.extend(tree.rst.iter().filter(|path| allowed(path)).cloned());
                     }
@@ -243,10 +234,10 @@ impl Plan {
                         }
                     }
                 }
-                Check::Sdk { target, .. } => pair(&mut tasks, target, SETUP)?,
-                Check::CmakeProject(_) => pair(&mut tasks, DEPENDENCIES, "pyproject.toml")?,
-                Check::NoxProject(_) => pair(&mut tasks, "pyproject.toml", "noxfile.py")?,
-                Check::StubLayout(_) => pair(&mut tasks, "noxfile.py", "pyproject.toml")?,
+                Check::Sdk { target, .. } => pair(target, SETUP)?,
+                Check::CmakeProject(_) => pair(DEPENDENCIES, "pyproject.toml")?,
+                Check::NoxProject(_) => pair("pyproject.toml", "noxfile.py")?,
+                Check::StubLayout(_) => pair("noxfile.py", "pyproject.toml")?,
                 Check::Markdown(_) => many(&mut tasks, &tree.markdown),
                 Check::Cpp { .. } => many(&mut tasks, &tree.cpp),
                 Check::Release(_) => many(&mut tasks, &releases),
@@ -255,17 +246,14 @@ impl Plan {
                         // The first existing file owns the diagnostic. The rest are supporting inputs.
                         let mut primary = Some(rule);
                         for &path in paths {
-                            if Path::new(path).try_exists()? {
+                            if known.present(path)? {
                                 tasks.entry(path.into()).or_default().extend(primary.take());
                             }
                         }
                     }
                 }
                 Check::StubPatterns(_) | Check::PatternPaths(_) => {
-                    if !patterns
-                        || !allowed("noxfile.py")
-                        || !Path::new("noxfile.py").try_exists()?
-                    {
+                    if !patterns || !allowed("noxfile.py") || !known.present("noxfile.py")? {
                         continue;
                     }
                     let paths = tree.patterns.iter().filter(|p| allowed(p));
@@ -294,7 +282,7 @@ impl Plan {
                     if configs == [WORKFLOWS] {
                         // Only the names of sibling workflows are needed.
                         filenames.extend(discovered.iter().cloned());
-                    } else if let Some(config) = first_config(configs)? {
+                    } else if let Some(config) = known.first(configs)? {
                         if !allowed(config) {
                             continue;
                         }
@@ -307,7 +295,7 @@ impl Plan {
                 Check::ProjectDocs {
                     metadata, applies, ..
                 } => {
-                    if !allowed(metadata) || !Path::new(metadata).try_exists()? {
+                    if !allowed(metadata) || !known.present(metadata)? {
                         continue;
                     }
                     let mut active = false;
