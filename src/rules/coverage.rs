@@ -15,8 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Project, Rule, package::PATH};
-use crate::diagnostic::{Span, Violation};
+use super::{Check, Fix, Project, Rule};
+use crate::diagnostic::Violation;
 use std::ops::Range;
 use toml_edit::{Item, TableLike};
 
@@ -65,7 +65,7 @@ fn exclusions(project: &Project) -> Vec<Violation> {
 }
 
 fn misplaced(project: &Project) -> Vec<Violation> {
-    let source = project.doc.raw();
+    let source = project.source.text;
     let Some(coverage) = project.get(&["tool", "coverage"]) else {
         return vec![];
     };
@@ -73,7 +73,7 @@ fn misplaced(project: &Project) -> Vec<Violation> {
         return vec![];
     };
     let finding = |names: &str, range, replacement| Violation {
-        primary: Span::new(PATH, source, range),
+        primary: project.source.span(range),
         related: None,
         message: format!("Coverage.py ignores {names} under [tool.coverage]"),
         help: "Put each option in a section such as [tool.coverage.run] or [tool.coverage.report]"

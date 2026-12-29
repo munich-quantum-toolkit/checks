@@ -117,8 +117,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
         .ends_with(".toml")
         .then(|| inputs.toml(path))
         .transpose()?;
-    let Some((project, root)) = project.and_then(|p| Some((p, p.tool_config(path, "rumdl")?)))
-    else {
+    let Some((project, root)) = project.and_then(|p| Some((p, p.tool_config("rumdl")?))) else {
         return Ok(finding(
             0..0,
             "Missing rumdl configuration for Markdown references",
@@ -147,14 +146,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
             option.is_bool().then(|| "true".into()),
         )
     } else {
-        lint::missing(
-            path,
-            project,
-            "rumdl",
-            Some("MD052"),
-            "shortcut-syntax = true",
-        )
-        .unwrap_or_default()
+        lint::missing(project, "rumdl", Some("MD052"), "shortcut-syntax = true").unwrap_or_default()
     };
     Ok(finding(
         range,

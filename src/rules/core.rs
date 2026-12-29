@@ -17,9 +17,9 @@
 
 use super::{
     Check, Fix, Project, Rule,
-    package::{PATH, Pin, pin},
+    package::{Pin, pin},
 };
-use crate::diagnostic::{Span, Violation};
+use crate::diagnostic::{Source, Violation};
 use regex::Regex;
 use std::sync::LazyLock;
 use toml_edit::Value;
@@ -45,7 +45,6 @@ impl Project<'_> {
 }
 
 fn check(project: &Project, rule: &Rule) -> Vec<Violation> {
-    let source = project.doc.raw();
     let mut findings = Vec::new();
     let Some(build) = project.core_requirement(&["build-system", "requires"]) else {
         return findings;
@@ -61,8 +60,8 @@ fn check(project: &Project, rule: &Rule) -> Vec<Violation> {
             return findings;
         }
         findings.push(Violation {
-            primary: Span::new(PATH, source, other.range.clone()),
-            related: Some(Span::new(PATH, source, build.range.clone())),
+            primary: project.source.span(other.range.clone()),
+            related: Some(project.source.span(build.range.clone())),
             message: format!(
                 "The {field} requires MQT Core {} but the build system requires {}",
                 other.line, build.line
@@ -76,13 +75,13 @@ fn check(project: &Project, rule: &Rule) -> Vec<Violation> {
         && let Some(runtime) = runtime
     {
         project.wheel_values("repair-wheel-command", |value| {
-            exclusions(value, source, &runtime, &mut findings);
+            exclusions(value, &project.source, &runtime, &mut findings);
         });
     }
     findings
 }
 
-fn exclusions(value: &Value, source: &str, runtime: &Pin, findings: &mut Vec<Violation>) {
+fn exclusions(value: &Value, file: &Source, runtime: &Pin, findings: &mut Vec<Violation>) {
     static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"[^\s\\'"]+"#).unwrap());
     static LIBRARY: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^libmqt-core-[a-zA-Z0-9_-]+\.so\.([0-9]+\.[0-9]+)$").unwrap()
@@ -96,7 +95,7 @@ fn exclusions(value: &Value, source: &str, runtime: &Pin, findings: &mut Vec<Vio
         return;
     }
     // Require one-to-one token positions across TOML line continuations.
-    let words: Vec<_> = WORD.find_iter(&source[span.clone()]).collect();
+    let words: Vec<_> = WORD.find_iter(&file.text[span.clone()]).collect();
     let [tool, subcommand, args @ ..] = words.as_slice() else {
         return;
     };
@@ -128,8 +127,8 @@ fn exclusions(value: &Value, source: &str, runtime: &Pin, findings: &mut Vec<Vio
         }
         let end = span.start + word.end();
         findings.push(Violation {
-            primary: Span::new(PATH, source, end - line.len()..end),
-            related: Some(Span::new(PATH, source, runtime.range.clone())),
+            primary: file.span(end - line.len()..end),
+            related: Some(file.span(runtime.range.clone())),
             message: format!(
                 "The exclusion for `{library}` disagrees with MQT Core {}",
                 runtime.line

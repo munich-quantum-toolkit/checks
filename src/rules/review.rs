@@ -86,7 +86,7 @@ impl Project<'_> {
         if ignore.is_some_and(|t| t.get(code).is_some()) {
             return vec![];
         }
-        let source = self.doc.raw();
+        let source = self.source.text;
         let setting = format!(r#"{code} = "{reason}""#);
         let (table, line) = match ignore {
             Some(item) if !item.as_table().is_some_and(|t| t.is_dotted()) => {
@@ -96,7 +96,7 @@ impl Project<'_> {
         };
         let (range, replacement) = super::lint::insert_key(source, table, ignore, code, &line);
         vec![Violation {
-            primary: Span::new(PATH, source, range),
+            primary: self.source.span(range),
             related: None,
             message: format!("Missing repo-review waiver for `{code}`"),
             help: format!("Add `{setting}` to `[tool.repo-review.ignore]`"),
@@ -161,7 +161,7 @@ fn typos(inputs: &Analysis) -> Result<Vec<Violation>> {
     }
     Ok(vec![Violation {
         message: "PC160 mentions typos but no local `typos` hook was found".into(),
-        primary: Span::new(PATH, project.doc.raw(), range),
+        primary: project.source.span(range),
         related: None,
         help: "Check the `typos` hook or update the repo-review waiver".into(),
         replacement: None,

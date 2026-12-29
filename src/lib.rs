@@ -424,10 +424,9 @@ impl Plan {
                         check(release.get_or_init(|| Release::parse(path, source)))
                     }
                     Check::Configured { run, .. } => run(&inputs)?,
-                    Check::Tool { run, .. } => run(path, inputs.toml(path)?),
-                    Check::Project(check) | Check::MarkdownProject(check) => {
-                        check(inputs.project()?)
-                    }
+                    Check::Tool { run: check, .. }
+                    | Check::Project(check)
+                    | Check::MarkdownProject(check) => check(inputs.toml(path)?),
                     Check::PatternPaths(check) => check(nox()?, &self.filenames, settings),
                     Check::StubPatterns(check) => check(nox()?, path, source),
                     Check::StubLayout(check) => check(nox()?, inputs.project()?, &self.filenames),

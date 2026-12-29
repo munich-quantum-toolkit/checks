@@ -63,7 +63,7 @@ fn development(inputs: &Analysis) -> Result<Vec<Violation>> {
     let Some((_, dev)) = project.group("dev") else {
         return Ok(vec![]);
     };
-    let source = project.doc.raw();
+    let source = &project.source;
     if let Some(pin) = pin(dev, "mqt-nox")
         && let Some(file) = inputs.nox()?
         && let Some(script) = file.script()?
@@ -90,19 +90,13 @@ fn development(inputs: &Analysis) -> Result<Vec<Violation>> {
         .iter()
         .filter_map(|value| {
             let spec = specifier(value.as_str()?, "mqt-nox")?;
-            outdated(
-                &Source::new(PATH, source),
-                value.span()?,
-                "mqt-nox",
-                spec,
-                MINIMUM,
-            )
+            outdated(source, value.span()?, "mqt-nox", spec, MINIMUM)
         })
         .collect())
 }
 
-fn version_mismatch(source: &str, file: &NoxFile, dev: Pin, script: Pin) -> Violation {
-    let (primary, replacement) = match source[dev.range.clone()].find(dev.spec) {
+fn version_mismatch(source: &Source, file: &NoxFile, dev: Pin, script: Pin) -> Violation {
+    let (primary, replacement) = match source.text[dev.range.clone()].find(dev.spec) {
         Some(i) => {
             let start = dev.range.start + i;
             (start..start + dev.spec.len(), upgrade(&dev, &script))
@@ -114,7 +108,7 @@ fn version_mismatch(source: &str, file: &NoxFile, dev: Pin, script: Pin) -> Viol
             "The dev group targets mqt-nox {}, expected {} for the script and shared minimum",
             dev.line, script.line
         ),
-        primary: Span::new(PATH, source, primary),
+        primary: source.span(primary),
         related: Some(Span::new("noxfile.py", file.source, script.range)),
         help: "Choose a common mqt-nox line, then refresh the uv lockfile".into(),
         replacement,

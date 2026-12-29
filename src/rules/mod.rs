@@ -280,11 +280,19 @@ impl<'a> Analysis<'a> {
         self.toml(package::PATH)
     }
 
-    pub(crate) fn toml(&self, path: &str) -> Result<&Project<'a>> {
+    pub(crate) fn toml(&self, path: &'a str) -> Result<&Project<'a>> {
         crate::cached(&self.toml[path], || {
             let source = self.files.get(path).map_or("", String::as_str);
-            Project::parse(source).with_context(|| path.to_owned())
+            Project::parse(path, source).with_context(|| path.to_owned())
         })
+    }
+
+    pub(super) fn first_toml(&self, paths: &[&'a str]) -> Result<Option<&Project<'a>>> {
+        paths
+            .iter()
+            .find(|&&path| self.files.contains_key(path))
+            .map(|path| self.toml(path))
+            .transpose()
     }
 
     pub fn nox(&self) -> Result<Option<&NoxFile<'a>>> {
@@ -336,7 +344,7 @@ pub enum Check {
     MarkdownProject(fn(&Project) -> Vec<Violation>),
     Tool {
         configs: &'static [&'static str],
-        run: fn(&str, &Project) -> Vec<Violation>,
+        run: fn(&Project) -> Vec<Violation>,
     },
     Project(fn(&Project) -> Vec<Violation>),
     PatternPaths(fn(&NoxFile, &BTreeSet<String>, &crate::config::Settings) -> Vec<Violation>),

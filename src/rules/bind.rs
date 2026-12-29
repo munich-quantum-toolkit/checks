@@ -20,7 +20,7 @@ pub(super) mod patterns;
 use super::{
     Check, Fix, NoxFile, Project, Rule,
     nox::{keyword, literal},
-    package::{PATH, module_name, requires, valid_name},
+    package::{module_name, requires, valid_name},
 };
 use crate::diagnostic::{Span, Violation};
 use std::collections::{BTreeMap, BTreeSet};
@@ -76,7 +76,7 @@ fn dependency(project: &Project, file: &NoxFile) -> Option<Violation> {
     }
     let (at, replacement) = add_requirement(project, build).unzip();
     Some(Violation {
-        primary: Span::new(PATH, project.doc.raw(), at.unwrap_or(build.span()?)),
+        primary: project.source.span(at.unwrap_or(build.span()?)),
         related: Some(Span::new(
             "noxfile.py",
             file.source,
@@ -89,7 +89,7 @@ fn dependency(project: &Project, file: &NoxFile) -> Option<Violation> {
 }
 
 fn add_requirement(project: &Project, build: &Array) -> Option<(std::ops::Range<usize>, String)> {
-    let source = project.doc.raw();
+    let source = project.source.text;
     let mut requirements = project
         .doc
         .get("build-system")?

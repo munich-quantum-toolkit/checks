@@ -116,14 +116,12 @@ impl Analysis<'_> {
         })
     }
 
-    fn toml_repos(&self, path: &str) -> Result<Option<&Item>> {
+    fn toml_repos(&self, path: &'static str) -> Result<Option<&Item>> {
         if !path.ends_with(".toml") {
             return Ok(None);
         }
         let doc = self.toml(path)?;
-        Ok(doc
-            .tool_config(path, "prek")
-            .and_then(|root| root.get("repos")))
+        Ok(doc.tool_config("prek").and_then(|root| root.get("repos")))
     }
 
     pub(super) fn select_hook(&self, selector: &str, kind: Option<&str>) -> Result<Selection<'_>> {

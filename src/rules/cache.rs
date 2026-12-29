@@ -15,8 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Fix, Project, Rule, package::PATH};
-use crate::diagnostic::{Span, Violation};
+use super::{Check, Fix, Project, Rule};
+use crate::diagnostic::Violation;
 use toml_edit::Item;
 
 pub const NATIVE: Rule = rule!(
@@ -57,7 +57,6 @@ fn check(project: &Project) -> Vec<Violation> {
     {
         return vec![];
     }
-    let source = project.doc.raw();
     let setting = project.get(&["tool", "uv", "cache-keys"]);
     let keys = setting.and_then(Item::as_array);
     let mut missing = INPUTS.to_vec();
@@ -89,7 +88,7 @@ fn check(project: &Project) -> Vec<Violation> {
         .or_else(|| setting.and_then(Item::span))
         .unwrap_or_else(|| backend.span().unwrap());
     vec![Violation {
-        primary: Span::new(PATH, source, range),
+        primary: project.source.span(range),
         related: None,
         message: format!("Native build cache keys omit {}", missing.join(", ")),
         help: "Add the missing file entries to `tool.uv.cache-keys` for local rebuilds".into(),
@@ -112,7 +111,7 @@ fn directory(project: &Project) -> Option<Violation> {
     if missing.is_empty() {
         return None;
     }
-    let source = project.doc.raw();
+    let source = project.source.text;
     let range = setting.span()?;
     let raw = &source[range.clone()];
     let mut parts: Vec<_> = dir.split('/').collect();
@@ -127,7 +126,7 @@ fn directory(project: &Project) -> Option<Violation> {
         raw.replace(dir, &parts.join("/"))
     });
     Some(Violation {
-        primary: Span::new(PATH, source, range),
+        primary: project.source.span(range),
         related: None,
         message: format!(
             "Persistent scikit-build-core directory omits {}",

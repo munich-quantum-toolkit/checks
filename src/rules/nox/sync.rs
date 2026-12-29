@@ -20,7 +20,7 @@ use super::{
 };
 use crate::{
     diagnostic::Span,
-    rules::package::{PATH, requires, specifier},
+    rules::package::{requires, specifier},
     rules::tools::PYTEST_COV as COVERAGE_VERSION,
 };
 use std::collections::BTreeSet;
@@ -184,7 +184,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Violation> {
         let (at, replacement) = edit.unzip();
         let range = at.unwrap_or_else(|| group.span().unwrap());
         findings.push(Violation {
-            primary: Span::new(PATH, project.doc.raw(), range),
+            primary: project.source.span(range),
             related: Some(Span::new("noxfile.py", source, function.byte_range())),
             message: format!(
                 "MQT Nox selects pytest from `{name}` without pytest-cov in its groups"

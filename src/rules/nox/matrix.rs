@@ -18,10 +18,7 @@
 use super::{
     Check, Fix, NoxFile, Project, Rule, Span, Violation, keyword, literal, nodes, sync::test_calls,
 };
-use crate::rules::{
-    numeric_version,
-    package::{PATH, python_minor},
-};
+use crate::rules::{numeric_version, package::python_minor};
 use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 
@@ -162,7 +159,7 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
             }
             findings.push(Violation {
                 primary: Span::new("noxfile.py", source, range),
-                related: Some(Span::new(PATH, project.doc.raw(), requirement.clone())),
+                related: Some(project.source.span(requirement.clone())),
                 message: format!(
                     "MQT Nox requests Python 3.{minor} below the project minimum of {floor}"
                 ),
