@@ -53,6 +53,14 @@ struct Repo {
     hooks: Vec<Hook>,
 }
 
+impl Repo {
+    fn is_remote(&self, repository: &str) -> bool {
+        self.repo
+            .as_deref()
+            .is_some_and(|url| url.strip_suffix(".git").unwrap_or(url) == repository)
+    }
+}
+
 #[derive(Deserialize)]
 struct Hook {
     id: Spanned<String>,
@@ -158,7 +166,7 @@ impl Analysis<'_> {
             }
             // Other remote manifests can supply stages that override the root defaults.
             let stages = if hook.stages.is_empty()
-                && (repo.repo.as_deref() == Some("local") || repo.is_ty())
+                && (repo.repo.as_deref() == Some("local") || repo.is_remote(ty::REPO))
             {
                 &config.default_stages
             } else {

@@ -54,8 +54,8 @@ fn standard<'a>(
     root: Option<&'a Item>,
 ) -> impl Iterator<Item = (&'a Hook, Option<&'a Item>)> {
     hooks.entries(root).filter_map(|(repo, hook, item)| {
-        let url = repo.repo.as_deref().unwrap_or_default();
-        (url == "builtin" || url.trim_end_matches(".git") == STANDARD).then_some((hook, item))
+        (repo.repo.as_deref() == Some("builtin") || repo.is_remote(STANDARD))
+            .then_some((hook, item))
     })
 }
 

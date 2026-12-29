@@ -89,13 +89,7 @@ fn check(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
         if hook.id.value != "validate-pyproject" {
             continue;
         }
-        if global
-            && repo
-                .repo
-                .as_deref()
-                .is_some_and(|url| url.trim_end_matches(".git") == STORE)
-            && validates(hook, &hooks.default_stages)
-        {
+        if global && repo.is_remote(STORE) && validates(hook, &hooks.default_stages) {
             return Ok(vec![]);
         }
         range = Some(field_range(item, "id", &hook.id, source)?);

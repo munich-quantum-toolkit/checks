@@ -21,14 +21,6 @@ use anyhow::Result;
 use std::ops::Range;
 
 const REPO: &str = "https://github.com/astral-sh/ruff-pre-commit";
-impl super::Repo {
-    fn is_ruff(&self) -> bool {
-        self.repo
-            .as_deref()
-            .is_some_and(|url| url.strip_suffix(".git").unwrap_or(url) == REPO)
-    }
-}
-
 pub const ORDER: Rule = rule!(
     "PREK103",
     "ruff-hook-order",
@@ -77,7 +69,7 @@ fn order(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let mut findings = Vec::new();
     let hooks = inputs.hooks()?;
     for (i, repo) in hooks.repos.iter().enumerate() {
-        if !repo.is_ruff() {
+        if !repo.is_remote(REPO) {
             continue;
         }
         let unique = |name: &str| {
@@ -173,7 +165,7 @@ fn defaults(file: &Source, inputs: &Analysis) -> Result<Vec<Violation>> {
     let mut findings = Vec::new();
     for (repo, h, item) in hooks.entries(inputs.toml_hooks(file.path)?) {
         // Only remove settings for tags with a verified hook manifest.
-        if !repo.is_ruff()
+        if !repo.is_remote(REPO)
             || !repo
                 .rev
                 .as_ref()
