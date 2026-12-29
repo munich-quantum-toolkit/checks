@@ -17,7 +17,7 @@
 
 use super::{Check, Fix, Rule, Version, argument, commands};
 use crate::{
-    diagnostic::{Finding, Span},
+    diagnostic::{Finding, Source, Span},
     rules::devcontainer::{self, DOCKERFILE},
 };
 use anyhow::Result;
@@ -25,9 +25,10 @@ use pulldown_cmark::{Event, Options, Parser, Tag};
 use regex::Regex;
 use std::ops::Range;
 use std::sync::LazyLock;
-use tree_sitter::Tree;
+use tree_sitter::{Node, Tree};
 
 pub const SETUP: &str = "cmake/SetupMLIR.cmake";
+pub const INSTALL: &str = "cmake/InstallMLIR.cmake";
 const GUIDE: &str = "docs/installation.md";
 
 pub const SERIES: Rule = rule!(
@@ -43,8 +44,8 @@ pub const SERIES: Rule = rule!(
             vec![Finding {
                 code: SERIES.code,
                 severity: Default::default(),
-                primary: sdk.pin(),
-                related: Some(Span::new(SETUP, sdk.source, sdk.series.range.clone())),
+                primary: Span::new(SETUP, sdk.setup, sdk.series.range.clone()),
+                related: Some(sdk.pin()),
                 message: format!(
                     "SDK {} is outside the required MLIR {} series",
                     sdk.version.text, sdk.series.text
@@ -68,28 +69,58 @@ pub const DEFAULT: Rule = rule!(
 );
 
 pub struct Sdk<'a> {
-    source: &'a str,
+    setup: &'a str,
+    source: Source<'a>,
     installer: Option<Range<usize>>,
     series: Version<'a>,
     version: Version<'a>,
 }
 
 impl<'a> Sdk<'a> {
-    pub fn parse(source: &'a str, skipped: &mut Vec<String>) -> Result<Option<Self>> {
-        let Some(tree) = super::parse(source, SETUP, skipped)? else {
+    pub fn parse(
+        setup: &'a str,
+        install: Option<&'a str>,
+        skipped: &mut Vec<String>,
+    ) -> Result<Option<Self>> {
+        const SERIES_KEY: &str = "MQT_MLIR_MIN_VERSION";
+        const VERSION_KEY: &str = "MQT_CORE_MLIR_VERSION";
+        let Some(tree) = super::parse(setup, SETUP, skipped)? else {
             return Ok(None);
         };
-        let (Some(version), Some(series)) = (
-            setting(&tree, source, "MQT_CORE_MLIR_VERSION", 3),
-            setting(&tree, source, "MQT_MLIR_MIN_VERSION", 2),
-        ) else {
+        let Some(series) = setting(&tree, setup, SERIES_KEY, 2) else {
+            return Ok(None);
+        };
+        let split = commands(&tree, setup).any(|(name, cmd, list)| {
+            name.eq_ignore_ascii_case("include")
+                && cmd.parent() == Some(tree.root_node())
+                && argument(setup, list) == "${CMAKE_CURRENT_LIST_DIR}/InstallMLIR.cmake"
+        });
+        let (source, tree) = if split {
+            let Some(text) = install else {
+                skipped.push(format!("{SETUP} includes missing {INSTALL}"));
+                return Ok(None);
+            };
+            let Some(extra) = super::parse(text, INSTALL, skipped)? else {
+                return Ok(None);
+            };
+            if assignments(&tree, setup, VERSION_KEY).next().is_some()
+                || assignments(&extra, text, SERIES_KEY).next().is_some()
+            {
+                return Ok(None);
+            }
+            (Source::new(INSTALL, text), extra)
+        } else {
+            (Source::new(SETUP, setup), tree)
+        };
+        let Some(version) = setting(&tree, source.text, VERSION_KEY, 3) else {
             return Ok(None);
         };
         Ok(Some(Self {
-            source,
+            setup,
             series,
             version,
-            installer: installer(&tree, source),
+            installer: installer(&tree, source.text),
+            source,
         }))
     }
 
@@ -98,23 +129,34 @@ impl<'a> Sdk<'a> {
     }
 
     fn pin(&self) -> Span {
-        Span::new(SETUP, self.source, self.version.range.clone())
+        self.source.span(self.version.range.clone())
     }
+}
+
+fn assignments<'a>(
+    tree: &'a Tree,
+    source: &'a str,
+    key: &'a str,
+) -> impl Iterator<Item = (&'a str, Node<'a>, Node<'a>)> {
+    commands(tree, source).filter(move |(name, _, list)| {
+        if !name.eq_ignore_ascii_case("set") && !name.eq_ignore_ascii_case("unset") {
+            return false;
+        }
+        let mut cursor = list.walk();
+        list.named_children(&mut cursor)
+            .find(|n| n.kind() == "argument")
+            .is_some_and(|n| argument(source, n) == key)
+    })
 }
 
 fn setting<'a>(tree: &Tree, source: &'a str, key: &str, components: usize) -> Option<Version<'a>> {
     let mut result = None;
-    for (name, command, list) in commands(tree, source) {
-        if !name.eq_ignore_ascii_case("set") && !name.eq_ignore_ascii_case("unset") {
-            continue;
-        }
+    for (name, command, list) in assignments(tree, source, key) {
         let mut cursor = list.walk();
         let mut args = list
             .named_children(&mut cursor)
-            .filter(|n| n.kind() == "argument");
-        if !args.next().is_some_and(|n| argument(source, n) == key) {
-            continue;
-        }
+            .filter(|n| n.kind() == "argument")
+            .skip(1);
         if result.is_some()
             || !name.eq_ignore_ascii_case("set")
             || command.parent()? != tree.root_node()
@@ -287,12 +329,12 @@ fn container(sdk: &Sdk, source: &str) -> Vec<Finding> {
     ]
     .into_iter()
     .filter_map(|(name, current, target)| {
-        let pin = &sdk.source[target.clone()];
+        let pin = &sdk.source.text[target.clone()];
         (source[current.clone()] != *pin).then(|| Finding {
             code: CONTAINER.code,
             severity: Default::default(),
             primary: Span::new(DOCKERFILE, source, current),
-            related: Some(Span::new(SETUP, sdk.source, target.clone())),
+            related: Some(sdk.source.span(target.clone())),
             message: format!("Dev container {name} differs from CMake"),
             help: "Update the installer and SDK version together".into(),
             replacement: Some(pin.into()),

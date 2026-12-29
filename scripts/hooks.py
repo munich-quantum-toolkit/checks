@@ -107,6 +107,7 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
             "CMakePresets.json",
             "cmake/ExternalDependencies.cmake",
             "cmake/SetupMLIR.cmake",
+            "cmake/InstallMLIR.cmake",
             ".devcontainer/Dockerfile",
             "vendor/demo/1.0/PROVENANCE.json",
             "vendor/demo/1.0/LICENSE",

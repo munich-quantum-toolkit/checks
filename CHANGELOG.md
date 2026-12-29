@@ -17,6 +17,13 @@ the version and [review the changes](UPGRADING.md) before upgrading.
   ([DOC107]) with `--fix`. Only remove inputs on the verified MQT Workflows
   release. ([#122]) ([**@burgholzer**])
 
+### Fixed
+
+- Follow the SDK version and installer pin into `cmake/InstallMLIR.cmake` when
+  checking Core's MLIR release series ([CORE104]), installation guide
+  ([CORE105]) and dev container ([CORE106]). Changes to either CMake file
+  trigger all three checks. ([#123]) ([**@burgholzer**])
+
 ## [0.0.3] - 2026-12-28
 
 _An unconfigured check now runs all 98 rules as errors. Read the
@@ -474,6 +481,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#123]: https://github.com/munich-quantum-toolkit/checks/pull/123
 [#122]: https://github.com/munich-quantum-toolkit/checks/pull/122
 [#119]: https://github.com/munich-quantum-toolkit/checks/pull/119
 [#118]: https://github.com/munich-quantum-toolkit/checks/pull/118

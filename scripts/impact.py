@@ -45,6 +45,7 @@ INPUTS = (
     "/CMakePresets.json",
     "/cmake/ExternalDependencies.cmake",
     "/cmake/SetupMLIR.cmake",
+    "/cmake/InstallMLIR.cmake",
     "/.devcontainer/Dockerfile",
     "/mlir/.clang-tidy",
     "/bindings/mlir/.clang-tidy",

@@ -39,7 +39,7 @@ pub use ci::Workflow;
 mod cmake;
 pub use cmake::{
     Dependencies, PATH as DEPENDENCIES,
-    sdk::{SETUP, Sdk},
+    sdk::{INSTALL, SETUP, Sdk},
 };
 pub(crate) use cmake::{ROOT as CMAKE_ROOT, cmake_minimum};
 mod core;
