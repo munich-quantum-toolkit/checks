@@ -110,7 +110,9 @@ fn nox101_tracks_helper_defaults_and_explicit_groups() {
         "mqt.nox.minimums(s)\n",
         "mqt.nox.qiskit(s)\n",
         "mqt.nox.stubs(s, modules=['mqt.example'])\n",
-        "mqt.nox.utils.install(s, groups=('test-runner',))\n",
+        "wrapper(mqt.nox.utils.install(s, groups=('test-runner',)))\n",
+        "other.mqt.nox.docs(s)\n",
+        "mqt.nox.tests_extra(s, groups=dynamic)\n",
         "mqt.nox.utils.install(s)\n",
         "other.docs(s, **kwargs)\n",
     );

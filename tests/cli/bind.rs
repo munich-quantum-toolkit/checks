@@ -132,6 +132,10 @@ mqt.nox.stubs(session, modules=("mqt.demo",))
 mqt.nox.stubs(session, **options)
 mqt.nox.stubs(session, modules=f"mqt.{name}")
 other.stubs(session, modules="mqt.demo")
+other.mqt.nox.stubs(session)
+mqt.nox.stubs_extra(session)
+other(mqt.nox.stubs)
+print("mqt.nox.stubs(s)")
 "#;
     let path = dir.path().join("noxfile.py");
     fs::write(&path, source).unwrap();
