@@ -159,6 +159,8 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Fixed
 
+- `REL105` preserves links whose one-sided emphasis already resolves to a
+  destination. ([#180]) ([**@burgholzer**])
 - `CPP107` and `CPP108` ignore example markers inside C++ strings and ordinary
   comments so later Doxygen commands still get checked. ([#179])
   ([**@burgholzer**])
@@ -656,6 +658,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#180]: https://github.com/munich-quantum-toolkit/checks/pull/180
 [#179]: https://github.com/munich-quantum-toolkit/checks/pull/179
 [#176]: https://github.com/munich-quantum-toolkit/checks/pull/176
 [#175]: https://github.com/munich-quantum-toolkit/checks/pull/175

@@ -48,7 +48,7 @@ impl<'a> Release<'a> {
             .filter(super::docs::outside_alt_text())
             .filter_map(|(event, span)| {
                 let Event::Start(Tag::Link {
-                    link_type: LinkType::Shortcut | LinkType::ShortcutUnknown,
+                    link_type: kind @ (LinkType::Shortcut | LinkType::ShortcutUnknown),
                     ..
                 }) = event
                 else {
@@ -56,6 +56,8 @@ impl<'a> Release<'a> {
                 };
                 let label = &source[span.clone()];
                 if !label.contains('@')
+                    // Even a one-sided label can already resolve to a different destination.
+                    || kind == LinkType::Shortcut && label.contains('*')
                     || label.starts_with("[**@") && label.ends_with("**]")
                     || source[span.end..].starts_with(':')
                     || source[..span.start].ends_with('[')

@@ -152,6 +152,7 @@ fn release_references_use_active_markdown_and_unambiguous_profiles() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("UPGRADING.md");
     let source = r#"- ([#42], [#42]) ([**@Ada]) ([@bob]) ([@unknown]) ([**@both])
+- [**@Lin] and [@Kim**] have their own destinations.
 - [#1](https://example.org) [#2][] [escaped][#3] ![#4] `[#5]` \[#6]
 - ![Example ![nested [#9]](nested.png) [@Ada]](credit.png)
 <!-- [#7] -->
@@ -160,6 +161,10 @@ fn release_references_use_active_markdown_and_unambiguous_profiles() {
 [#8] [@bob]
 ```
 
+[**@lin]: https://example.org/one
+[@kim**]: https://example.org/two
+[**@Lin**]: https://github.com/Lin
+[**@Kim**]: https://github.com/Kim
 [**@ada**]: https://github.com/Ada
 [**@bob**]: https://github.com/other
 [@both]: https://github.com/both
