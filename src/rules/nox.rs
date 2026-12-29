@@ -54,7 +54,7 @@ pub const SEQUENCE: Rule = rule!(
 fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, &'a str, Node<'a>)> {
     let source = file.source;
     let mut arguments = Vec::new();
-    for call in nodes(&file.tree).filter(|n| n.kind() == "call") {
+    for call in file.all_calls() {
         let Some(helper) = call
             .child_by_field_name("function")
             .and_then(|f| source[f.byte_range()].strip_prefix("mqt.nox."))
@@ -218,18 +218,18 @@ pub struct NoxFile<'a> {
 }
 
 impl<'a> NoxFile<'a> {
+    fn all_calls(&self) -> impl Iterator<Item = Node<'_>> {
+        nodes(&self.tree).filter(|n| n.kind() == "call")
+    }
+
     pub(super) fn calls(&self, helper: &'static str) -> impl Iterator<Item = Node<'_>> {
-        self.source
-            .contains(helper)
-            .then_some(&self.tree)
-            .into_iter()
-            .flat_map(nodes)
-            .filter(move |node| {
-                node.kind() == "call"
-                    && node
-                        .child_by_field_name("function")
-                        .is_some_and(|f| &self.source[f.byte_range()] == helper)
-            })
+        super::nodes_at(&self.tree, self.source, helper).filter_map(move |(_, f)| {
+            let call = f.parent()?;
+            (call.kind() == "call"
+                && call.child_by_field_name("function") == Some(f)
+                && &self.source[f.byte_range()] == helper)
+                .then_some(call)
+        })
     }
 
     pub(super) fn has_session(&self, selector: &str) -> Option<bool> {
@@ -284,7 +284,7 @@ fn check(
     if rule.code == SPELLING.code && !source.contains("groups") {
         return findings;
     }
-    for call in nodes(&file.tree).filter(|n| n.kind() == "call") {
+    for call in file.all_calls() {
         let Some(groups) = requested(call, source) else {
             if rule.code == RULE.code {
                 skipped.push(format!(

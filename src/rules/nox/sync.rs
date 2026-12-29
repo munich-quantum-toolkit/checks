@@ -80,27 +80,25 @@ pub(super) fn test_calls<'a>(
     known: impl Fn(tree_sitter::Node<'a>) -> bool,
 ) -> impl Iterator<Item = (tree_sitter::Node<'a>, tree_sitter::Node<'a>)> {
     let source = file.source;
-    super::nodes(&file.tree)
-        .filter(|n| n.kind() == "call")
-        .filter_map(move |call| {
-            let function = call.child_by_field_name("function")?;
-            if !matches!(
-                &source[function.byte_range()],
-                "mqt.nox.tests" | "mqt.nox.minimums" | "mqt.nox.qiskit"
-            ) {
-                return None;
-            }
-            let args = call.child_by_field_name("arguments")?;
-            let custom = args.named_children(&mut args.walk()).any(|arg| {
-                arg.kind() == "dictionary_splat"
-                    || match keyword(arg, source) {
-                        Some(("install_args", value)) => !known(value),
-                        Some(("extra_deps", _)) => true,
-                        _ => false,
-                    }
-            });
-            (!custom).then_some((call, function))
-        })
+    file.all_calls().filter_map(move |call| {
+        let function = call.child_by_field_name("function")?;
+        if !matches!(
+            &source[function.byte_range()],
+            "mqt.nox.tests" | "mqt.nox.minimums" | "mqt.nox.qiskit"
+        ) {
+            return None;
+        }
+        let args = call.child_by_field_name("arguments")?;
+        let custom = args.named_children(&mut args.walk()).any(|arg| {
+            arg.kind() == "dictionary_splat"
+                || match keyword(arg, source) {
+                    Some(("install_args", value)) => !known(value),
+                    Some(("extra_deps", _)) => true,
+                    _ => false,
+                }
+        });
+        (!custom).then_some((call, function))
+    })
 }
 
 fn has_plugin(deps: &toml_edit::Array) -> bool {

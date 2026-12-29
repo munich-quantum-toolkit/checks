@@ -414,6 +414,21 @@ fn unquote(raw: &str) -> Option<&str> {
     }
 }
 
+/// Locate each literal candidate in the parsed prefix without walking unrelated subtrees.
+fn nodes_at<'a>(
+    tree: &'a tree_sitter::Tree,
+    source: &'a str,
+    marker: &'static str,
+) -> impl Iterator<Item = (usize, tree_sitter::Node<'a>)> {
+    let root = tree.root_node();
+    source[..root.end_byte()]
+        .match_indices(marker)
+        .filter_map(move |(start, _)| {
+            root.named_descendant_for_byte_range(start, start + marker.len())
+                .map(|n| (start, n))
+        })
+}
+
 fn nodes(tree: &tree_sitter::Tree) -> impl Iterator<Item = tree_sitter::Node<'_>> {
     subtree(tree.root_node())
 }

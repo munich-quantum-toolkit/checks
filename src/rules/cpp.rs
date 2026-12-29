@@ -451,16 +451,11 @@ pub struct CppFile<'a> {
 }
 
 impl<'a> CppFile<'a> {
-    /// Look up the syntax around each literal candidate without walking the entire tree.
     pub(super) fn nodes_at(
         &self,
         marker: &'static str,
     ) -> impl Iterator<Item = tree_sitter::Node<'_>> {
-        let root = self.tree.root_node();
-        self.source
-            .text
-            .match_indices(marker)
-            .filter_map(move |(at, _)| root.named_descendant_for_byte_range(at, at + marker.len()))
+        super::nodes_at(&self.tree, self.source.text, marker).map(|(_, node)| node)
     }
 
     pub fn supports(path: &Path) -> bool {

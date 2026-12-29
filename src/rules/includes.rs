@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, CppFile, Fix, Rule, cpp::splice, nodes};
+use super::{Check, CppFile, Fix, Rule, cpp::splice, nodes_at};
 use crate::diagnostic::Violation;
 use tree_sitter::Node;
 
@@ -115,9 +115,9 @@ pub(super) fn preamble_end(source: &str) -> Option<usize> {
 }
 
 fn directives<'a>(file: &'a CppFile) -> impl Iterator<Item = (Node<'a>, Node<'a>)> {
-    nodes(&file.tree)
-        .filter(|n| n.kind() == "preproc_include")
-        .filter_map(|n| Some((n, n.child_by_field_name("path")?)))
+    nodes_at(&file.tree, file.source.text, "#")
+        .filter(|(at, n)| n.start_byte() == *at && n.kind() == "preproc_include")
+        .filter_map(|(_, n)| Some((n, n.child_by_field_name("path")?)))
 }
 
 /// Recover an omitted line break or trailing spaces when the include itself parsed cleanly.
