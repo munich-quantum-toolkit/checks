@@ -203,6 +203,41 @@ before-test = "uv pip install --only-binary cryptography --group TEST.BASE"
 }
 
 #[test]
+fn license_classifiers_require_an_explicit_license_before_removal() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pyproject.toml");
+    let source = "[project]
+license = 'MIT'
+classifiers = [
+    'License :: OSI Approved :: MIT License',
+    'License :: OSI Approved', # explain
+    'Topic :: Software Development',
+]
+";
+    let args = ["--select", "PKG112", "--fix", "--allow-migration", "PKG112"];
+    fs::write(&path, source).unwrap();
+    let result = check_json(dir.path(), &args[..3], 1);
+    assert_eq!(result["diagnostics"].as_array().unwrap().len(), 2);
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    let result = check_json(dir.path(), &args, 1);
+    let remaining = result["diagnostics"].as_array().unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert!(remaining[0]["replacement"].is_null());
+    let corrected = source.replace("    'License :: OSI Approved :: MIT License',\n", "");
+    assert_eq!(fs::read_to_string(&path).unwrap(), corrected);
+
+    for license in ["", "license = {file = 'LICENSE'}", "license = '  '"] {
+        let manual = source.replace("license = 'MIT'", license);
+        fs::write(&path, &manual).unwrap();
+        let result = check_json(dir.path(), &args, 1);
+        assert_eq!(result["diagnostics"].as_array().unwrap().len(), 2);
+        assert_eq!(fs::read_to_string(&path).unwrap(), manual);
+    }
+    fs::write(&path, source.replace("License ::", "Private :: License ::")).unwrap();
+    check_json(dir.path(), &args, 0);
+}
+
+#[test]
 fn python_classifiers_keep_supported_minors_and_review_ambiguous_edits() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pyproject.toml");

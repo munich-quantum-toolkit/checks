@@ -70,7 +70,14 @@ pub const CLASSIFIER: Rule = rule!(
     "PKG107",
     "unsupported-python-classifier",
     Fix::Migration,
-    Check::Project(|project| project.classifiers()),
+    Check::Project(|project| project.python_classifiers()),
+);
+
+pub const LICENSE: Rule = rule!(
+    "PKG112",
+    "license-classifier",
+    Fix::Migration,
+    Check::Project(|project| project.license_classifiers()),
 );
 
 pub(super) const PATH: &str = "pyproject.toml";
@@ -279,21 +286,68 @@ impl<'a> Project<'a> {
         Some((v.as_str()?.trim().strip_prefix(">=")?.trim(), v.span()?))
     }
 
-    fn classifiers(&self) -> Vec<Finding> {
+    fn classifiers(&self) -> impl Iterator<Item = &Value> {
+        self.get(&["project", "classifiers"])
+            .and_then(Item::as_array)
+            .into_iter()
+            .flatten()
+    }
+
+    fn classifier_edit(&self, item: &Value, can_remove: bool) -> (Span, Option<String>) {
+        let source = self.doc.raw();
+        let mut range = item.span().unwrap();
+        let start = source[..range.start].rfind('\n').map_or(0, |p| p + 1);
+        let mut replacement = None;
+        if can_remove
+            && self.literal(item).is_some()
+            && source[start..range.start].trim().is_empty()
+            && let Some((tail, _)) = source[range.end..].split_once('\n')
+            && tail.trim() == ","
+        {
+            range = start..range.end + tail.len() + 1;
+            replacement = Some(String::new());
+        }
+        (Span::new(PATH, source, range), replacement)
+    }
+
+    fn license_classifiers(&self) -> Vec<Finding> {
+        let license = self.get(&["project", "license"]);
+        let can_remove = license
+            .and_then(Item::as_str)
+            .is_some_and(|s| !s.trim().is_empty());
+        self.classifiers()
+            .filter_map(|item| {
+                let text = item.as_str()?;
+                if !text.starts_with("License ::") {
+                    return None;
+                }
+                let (primary, replacement) = self.classifier_edit(item, can_remove);
+                Some(Finding {
+                    code: LICENSE.code,
+                    severity: Default::default(),
+                    primary,
+                    related: license
+                        .and_then(Item::span)
+                        .map(|range| Span::new(PATH, self.doc.raw(), range)),
+                    message: format!("PEP 639 deprecates the `{text}` classifier"),
+                    help:
+                        "Declare the SPDX expression in `project.license` and remove the classifier"
+                            .into(),
+                    replacement,
+                })
+            })
+            .collect()
+    }
+
+    fn python_classifiers(&self) -> Vec<Finding> {
         let Some((floor, requirement)) = self.python_minimum() else {
             return vec![];
         };
         let Some([3, minimum, ..]) = super::numeric_version(floor) else {
             return vec![];
         };
-        let Some(list) = self
-            .get(&["project", "classifiers"])
-            .and_then(Item::as_array)
-        else {
-            return vec![];
-        };
         let versions = || {
-            list.iter().filter_map(|item| {
+            self.classifiers().filter_map(|item| {
                 let text = item
                     .as_str()?
                     .strip_prefix("Programming Language :: Python :: ")?;
@@ -305,22 +359,11 @@ impl<'a> Project<'a> {
         let source = self.doc.raw();
         let mut findings = Vec::new();
         for (minor, item) in versions().filter(|(minor, _)| *minor < minimum) {
-            let mut range = item.span().unwrap();
-            let start = source[..range.start].rfind('\n').map_or(0, |p| p + 1);
-            let mut replacement = None;
-            if can_remove
-                && self.literal(item).is_some()
-                && source[start..range.start].trim().is_empty()
-                && let Some((tail, _)) = source[range.end..].split_once('\n')
-                && tail.trim() == ","
-            {
-                range = start..range.end + tail.len() + 1;
-                replacement = Some(String::new());
-            }
+            let (primary, replacement) = self.classifier_edit(item, can_remove);
             findings.push(Finding {
                 code: CLASSIFIER.code,
                 severity: Default::default(),
-                primary: Span::new(PATH, source, range),
+                primary,
                 related: Some(Span::new(PATH, source, requirement.clone())),
                 message: format!("Python 3.{minor} is below the required minimum of {floor}"),
                 help: "Remove the outdated classifier or revise the Python requirement".into(),
