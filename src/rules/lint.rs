@@ -252,13 +252,38 @@ fn ty(path: &str, project: &Project) -> Option<Finding> {
     })
 }
 
-pub(super) fn after_header(
+pub(super) fn insert_key(
     source: &str,
-    range: Range<usize>,
+    table: &toml_edit::Item,
+    siblings: Option<&toml_edit::Item>,
+    name: &str,
     setting: &str,
 ) -> (Range<usize>, Option<String>) {
-    let line = source[range.start..].lines().next().unwrap_or_default();
-    let at = range.start + line.len();
+    let range = table.span().unwrap_or_default();
+    if !table
+        .as_table()
+        .is_some_and(|t| !t.is_dotted() && !t.is_implicit())
+    {
+        return (range, None);
+    }
+    // Insert in name order without rearranging existing keys or their comments.
+    let previous = siblings.and_then(|item| {
+        let (_, value) = item
+            .as_table()?
+            .iter()
+            .take_while(|(k, v)| *k < name && v.is_str())
+            .last()?;
+        value.span()
+    });
+    after_line(
+        source,
+        previous.map_or(range.start, |span| span.end),
+        setting,
+    )
+}
+
+fn after_line(source: &str, start: usize, setting: &str) -> (Range<usize>, Option<String>) {
+    let at = start + source[start..].lines().next().unwrap_or_default().len();
     (at..at, Some(format!("{}{setting}", newline(source))))
 }
 
@@ -292,7 +317,7 @@ pub(super) fn missing(
             return Some((range, None));
         }
         if table.is_some_and(|t| !t.is_implicit()) {
-            return Some(after_header(source, range, setting));
+            return Some(after_line(source, range.start, setting));
         }
     }
     if let Some(item) = root.or_else(|| project.get(&["tool"]))

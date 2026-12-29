@@ -144,9 +144,7 @@ fn add_waivers_only_for_configured_tools() {
         "[tool.repo-review]",
         "[tool.repo-review]\nignore.X='other'",
     ] {
-        fs::write(&project, config).unwrap();
-        check(root, &args, 0);
-        let got = fs::read_to_string(&project).unwrap();
+        let got = super::migrate_in_both_orders(&project, config, "DOC101", "REV101");
         assert!(got.contains("GH200 = \"We use Renovate instead of Dependabot\""));
         assert!(got.contains("PC170 = \"Documentation uses MyST Markdown\""));
         check(root, &args, 0);
