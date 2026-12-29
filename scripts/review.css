@@ -387,8 +387,17 @@ textarea {
 #next {
   width: 100%;
 }
-#saved {
-  margin: 10px 0 18px;
+#saved,
+#restored {
+  margin: 10px 0;
+}
+details {
+  margin-bottom: 18px;
+}
+summary {
+  color: var(--blue);
+  cursor: pointer;
+  margin-bottom: 8px;
 }
 footer {
   padding-top: 16px;
