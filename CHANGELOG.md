@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### Changed
 
+- Extend [CPP106] to Qt-style `/*!` documentation. Preserve the separation
+  between summaries and details under the Doxygen settings used by MQT projects.
+  ([#126]) ([**@burgholzer**])
 - Recognize redundant verification after MLIR file and string parsing in
   [MLIR101], including literal verifying parser configurations, `.get()` and
   negative assertions on `failed`. ([#125]) ([**@burgholzer**])
@@ -487,6 +490,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#126]: https://github.com/munich-quantum-toolkit/checks/pull/126
 [#125]: https://github.com/munich-quantum-toolkit/checks/pull/125
 [#124]: https://github.com/munich-quantum-toolkit/checks/pull/124
 [#123]: https://github.com/munich-quantum-toolkit/checks/pull/123
