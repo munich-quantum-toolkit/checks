@@ -45,7 +45,7 @@ fn lint_policy_follows_tool_precedence_and_preserves_overrides() {
     );
     assert_eq!(
         report["inputs"],
-        serde_json::json!([".ruff.toml", "ty.toml"])
+        serde_json::json!([".ruff.toml", "pyproject.toml", "ty.toml"])
     );
     assert_eq!(report["diagnostics"].as_array().unwrap().len(), 2);
     migrate(root, "LINT101,LINT102", 0);
@@ -280,4 +280,73 @@ fn shared_ruff_preview_respects_overrides_and_independent_migrations() {
     assert_eq!(issues.len(), 2);
     assert!(issues.iter().all(|issue| issue["replacement"].is_null()));
     assert_eq!(fs::read_to_string(&cfg).unwrap(), manual);
+}
+
+#[test]
+fn ruff_namespace_uses_build_layout_and_the_active_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let p = root.join("pyproject.toml");
+    let project = "[project]\nimport-namespaces = ['demo', 'demo.plugins']\n[build-system]\nbuild-backend = 'scikit_build_core.build'\n[tool.scikit-build]\nwheel.packages = ['python/demo']\n";
+    fs::write(&p, project).unwrap();
+    let cfg = root.join(".ruff.toml");
+    let source = "namespace-packages = ['other', 'demo'] # keep\r\n";
+    fs::write(&cfg, source).unwrap();
+    let report = check_json(root, &["--select", "LINT105", "--fix", "pyproject.toml"], 1);
+    let issue = &report["diagnostics"][0];
+    assert_eq!(issue["primary"]["path"], ".ruff.toml");
+    assert_eq!(issue["related"]["line"], 2);
+    assert_eq!(fs::read_to_string(&cfg).unwrap(), source);
+    check(
+        root,
+        &[
+            "--select",
+            "LINT105",
+            "--fix",
+            "--allow-migration",
+            "LINT105",
+            ".ruff.toml",
+        ],
+        0,
+    );
+    assert_eq!(
+        fs::read_to_string(&cfg).unwrap(),
+        source.replace("'demo'", "'python/demo'")
+    );
+    assert_eq!(fs::read_to_string(&p).unwrap(), project);
+    for valid in [
+        "namespace-packages = ['./python/demo/']",
+        "namespace-packages = ['python']",
+        "extend = 'base.toml'",
+    ] {
+        fs::write(&cfg, valid).unwrap();
+        check(root, &["--select", "LINT105"], 0);
+    }
+    fs::remove_file(cfg).unwrap();
+    fs::write(
+        &p,
+        project.replace("'python/demo'", "'python/demo', 'extras/demo'"),
+    )
+    .unwrap();
+    check(root, &["--select", "LINT105"], 0);
+}
+
+#[test]
+fn ruff_namespace_migration_composes_with_new_tables() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("pyproject.toml");
+    let source = "[project]\nimport-namespaces = ['demo']\n[build-system]\nbuild-backend = 'maturin'\n[tool.maturin]\nmodule-name = 'demo.ffi'\npython-source = 'bindings'\n";
+    fs::write(&p, source).unwrap();
+    migrate(dir.path(), "LINT101,LINT102,LINT103,LINT105", 0);
+    let expected = fs::read_to_string(&p).unwrap();
+    assert!(expected.contains("[tool.ruff]\nnamespace-packages = [ \"bindings/demo\" ]"));
+    for (first, rest) in [
+        ("LINT101,LINT102,LINT103", "LINT105"),
+        ("LINT105", "LINT101,LINT102,LINT103"),
+    ] {
+        fs::write(&p, source).unwrap();
+        migrate(dir.path(), first, 1);
+        migrate(dir.path(), rest, 0);
+        assert_eq!(fs::read_to_string(&p).unwrap(), expected);
+    }
 }

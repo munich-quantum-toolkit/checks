@@ -94,6 +94,10 @@ Rerun the wheel tests after applying `PKG119`. With `test-groups`, cibuildwheel
 installs the wheel before the test dependencies. Review platform overrides and
 custom installer flags together. ([#160]) ([**@burgholzer**])
 
+After applying `LINT105`, run `ruff check --no-fix` and review import sorting
+and unused suppressions. Ruff now recognizes first-party modules inside the
+namespace. ([#161]) ([**@burgholzer**])
+
 ## [0.0.3]
 
 Upgrade to `mqt-checks==0.0.3` and pin the [Git hook] to `v0.0.3`. Start with a
@@ -220,6 +224,7 @@ uvx mqt-checks@0.0.1 check --select DOC102 --diff
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#161]: https://github.com/munich-quantum-toolkit/checks/pull/161
 [#160]: https://github.com/munich-quantum-toolkit/checks/pull/160
 [#157]: https://github.com/munich-quantum-toolkit/checks/pull/157
 [#153]: https://github.com/munich-quantum-toolkit/checks/pull/153

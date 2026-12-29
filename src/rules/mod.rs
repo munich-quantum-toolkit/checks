@@ -137,6 +137,7 @@ pub const RULES: &[Rule] = &[
     lint::TY,
     lint::DOCSTRINGS,
     lint::PREVIEW,
+    lint::namespace::RULE,
     mlir::VERIFY,
     handles::CONST,
     handles::MODULE,
