@@ -41,6 +41,45 @@ pub const TY: Rule = rule!(
     },
 );
 
+pub const DOCSTRINGS: Rule = rule!(
+    "LINT103",
+    "ruff-docstring-code-format",
+    Fix::Migration,
+    Check::Tool {
+        configs: RUFF_CONFIGS,
+        run: docstrings,
+    },
+);
+
+fn docstrings(path: &str, project: &Project) -> Option<Finding> {
+    let value = project
+        .tool_config(path, "ruff")
+        .and_then(|root| root.get("format")?.get("docstring-code-format"));
+    let (range, replacement) = if let Some(value) = value {
+        if value.as_bool() == Some(true) {
+            return None;
+        }
+        (value.span()?, value.is_bool().then(|| "true".into()))
+    } else {
+        missing(
+            path,
+            project,
+            "ruff",
+            Some("format"),
+            "docstring-code-format = true",
+        )?
+    };
+    Some(Finding {
+        code: DOCSTRINGS.code,
+        severity: Default::default(),
+        message: "Ruff does not explicitly format docstring examples".into(),
+        primary: Span::new(path, project.doc.raw(), range),
+        related: project_header(path, project, "ruff"),
+        help: "Enable `format.docstring-code-format` and review `ruff format --diff`".into(),
+        replacement,
+    })
+}
+
 fn ruff(path: &str, project: &Project) -> Option<Finding> {
     let root = project.tool_config(path, "ruff");
     let lint = root.and_then(|r| r.get("lint"));
@@ -201,26 +240,40 @@ pub(super) fn missing(
     {
         return Some((item.span()?, None));
     }
-    // Insert at a sibling header when possible. Keep Ruff before ty in either migration order.
-    let (name, before) = if path == PATH {
-        (
-            section.map_or_else(|| format!("tool.{tool}"), |s| format!("tool.{tool}.{s}")),
-            root.or_else(|| project.get(&["tool", "ty", "rules"]))
-                .or_else(|| project.get(&["tool", "ty"])),
-        )
+    let name = if path == PATH {
+        section.map_or_else(|| format!("tool.{tool}"), |s| format!("tool.{tool}.{s}"))
     } else {
-        (
-            section?.to_owned(),
-            project.doc.as_table().iter().next().map(|(_, i)| i),
-        )
+        section?.to_owned()
     };
-    let start = before
-        .and_then(|item| item.span())
-        .map(|r| source[..r.start].rfind('\n').map_or(0, |p| p + 1))
-        .filter(|&p| source[p..].trim_start().starts_with('['));
+    // Insert before the next sibling so partial migrations use the same order as a combined fix.
+    let lint = root
+        .and_then(|table| table.get("lint"))
+        .filter(|_| section == Some("format"));
+    let uv = || project.get(&["tool", "uv"]);
+    let before = match (path, tool) {
+        (PATH, "ruff") => lint.or_else(|| project.get(&["tool", "ty"])).or_else(uv),
+        (PATH, "ty") => root.or_else(uv),
+        (PATH, _) => root,
+        (_, "ruff") => lint,
+        _ => project.doc.as_table().iter().next().map(|(_, i)| i),
+    };
+    let start = before.and_then(|item| {
+        let table = item.as_table()?;
+        // A child header can precede its parent, e.g. [tool.ruff.lint.isort].
+        table
+            .iter()
+            .filter_map(|(_, v)| v.as_table()?.span())
+            .chain(table.span())
+            .map(|r| source[..r.start].rfind('\n').map_or(0, |p| p + 1))
+            .filter(|&p| source[p..].trim_start().starts_with('['))
+            .min()
+    });
     let config = format!("[{name}]{nl}{setting}");
     let at = start.unwrap_or(source.len());
-    if start.is_some() && (root.is_some() || at == 0) {
+    if tool == "ruff" && path != PATH && (at == 0 || source.ends_with('\n')) {
+        return Some((at..at, Some(format!("{config}{nl}"))));
+    }
+    if start.is_some() && (at == 0 || (tool != "ruff" && root.is_some())) {
         return Some((at..at, Some(format!("{config}{nl}{nl}"))));
     }
     let at = source[..at].trim_end().len();

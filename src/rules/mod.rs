@@ -130,6 +130,7 @@ pub const RULES: &[Rule] = &[
     docs::install::SELECTOR,
     lint::RUFF,
     lint::TY,
+    lint::DOCSTRINGS,
     mlir::VERIFY,
     handles::CONST,
     handles::MODULE,
