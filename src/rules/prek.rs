@@ -16,6 +16,7 @@
 // limitations under the License.
 
 pub(super) mod order;
+pub(super) mod project;
 pub(super) mod rumdl;
 pub(super) mod ty;
 
@@ -26,12 +27,15 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use serde::Deserialize;
+use serde_json::Value;
 
 #[derive(Default, Deserialize)]
 pub(super) struct Hooks {
     repos: Vec<Repo>,
     #[serde(default)]
     default_stages: Vec<String>,
+    files: Option<Value>,
+    exclude: Option<Value>,
     #[serde(skip)]
     has_anchors: bool,
 }
@@ -48,12 +52,13 @@ struct Hook {
     alias: Option<String>,
     entry: Option<String>,
     language: Option<String>,
-    priority: Option<serde_saphyr::Spanned<serde_json::Value>>,
+    priority: Option<serde_saphyr::Spanned<Value>>,
     #[serde(default)]
     args: Vec<serde_saphyr::Spanned<String>>,
     pass_filenames: Option<serde_saphyr::Spanned<bool>>,
-    files: Option<String>,
-    exclude: Option<String>,
+    files: Option<Value>,
+    exclude: Option<Value>,
+    additional_dependencies: Option<Vec<String>>,
     #[serde(default)]
     types: Vec<String>,
     #[serde(default)]
@@ -154,13 +159,27 @@ impl Hook {
         self.args.iter().map(|arg| arg.value.as_str())
     }
 
+    fn at_commit(&self, defaults: &[String]) -> bool {
+        runs_at(
+            if self.stages.is_empty() {
+                defaults
+            } else {
+                &self.stages
+            },
+            "pre-commit",
+        )
+    }
+
     fn accepts(&self, kind: &str) -> bool {
+        self.always_run || self.matches_type(kind)
+    }
+
+    fn matches_type(&self, kind: &str) -> bool {
         let tag =
             |s: &String| s == kind || matches!(s.as_str(), "file" | "text" | "non-executable");
-        self.always_run
-            || (self.types.iter().all(tag)
-                && (self.types_or.is_empty() || self.types_or.iter().any(tag))
-                && !self.exclude_types.iter().any(tag))
+        self.types.iter().all(tag)
+            && (self.types_or.is_empty() || self.types_or.iter().any(tag))
+            && !self.exclude_types.iter().any(tag)
     }
 }
 

@@ -155,6 +155,7 @@ pub const RULES: &[Rule] = &[
     prek::ty::SELECTOR,
     prek::ty::FILENAMES,
     prek::rumdl::RULE,
+    prek::project::RULE,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,

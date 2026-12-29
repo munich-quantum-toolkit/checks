@@ -190,7 +190,8 @@ checks that Ruff fixes run before formatting when priorities are explicit.
 [PREK105](rules/PREK105.md) checks the groups and extras passed to the ty hook.
 [PREK106](rules/PREK106.md) catches filename arguments that prevent the project
 check from running. [PREK107](rules/PREK107.md) requires a rumdl check hook with
-MD052 shortcut references enabled.
+MD052 shortcut references enabled. [PREK108](rules/PREK108.md) requires the
+shared `validate-pyproject` hook to check Python metadata and Trove classifiers.
 
 ### QDMI · Device discovery
 
