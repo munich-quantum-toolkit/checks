@@ -12,6 +12,9 @@ the version and [review the changes](UPGRADING.md) before upgrading.
 
 ### New rules
 
+- **[PKG111]** · `development-tool-minimum` · Opt-in migration\
+  Require recent development tools in dependency groups while preserving runtime
+  and SDK requirements. ([#136]) ([**@burgholzer**])
 - **[PKG110]** · `minimum-uv-version` · Opt-in migration\
   Require uv 0.13.17 or newer in Python projects and uv configurations. ([#133])
   ([**@burgholzer**])
@@ -532,6 +535,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 
 <!-- PR links (sorted by PR number in descending order) -->
 
+[#136]: https://github.com/munich-quantum-toolkit/checks/pull/136
 [#135]: https://github.com/munich-quantum-toolkit/checks/pull/135
 [#134]: https://github.com/munich-quantum-toolkit/checks/pull/134
 [#133]: https://github.com/munich-quantum-toolkit/checks/pull/133
@@ -724,6 +728,7 @@ _For first-time setup, see [`UPGRADING.md`](UPGRADING.md#001)._
 [DOC106]: docs/rules/DOC106.md
 [DOC107]: docs/rules/DOC107.md
 [PKG110]: docs/rules/PKG110.md
+[PKG111]: docs/rules/PKG111.md
 [PREK101]: docs/rules/PREK101.md
 [PREK102]: docs/rules/PREK102.md
 [PREK103]: docs/rules/PREK103.md

@@ -177,6 +177,8 @@ checks Python version classifiers against `requires-python`.
 minimum and the shared minimum in [PKG110](rules/PKG110.md). The latter also
 checks the project's own uv requirement. [PKG109](rules/PKG109.md) finds ignored
 Coverage.py settings and can move them to their run or report table.
+[PKG111](rules/PKG111.md) raises the minimum versions of development tools in
+dependency groups.
 
 ### PREK · Git hooks
 

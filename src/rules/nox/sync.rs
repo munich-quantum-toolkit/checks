@@ -21,6 +21,7 @@ use super::{
 use crate::{
     diagnostic::Span,
     rules::package::{PATH, requires, specifier},
+    rules::tools::PYTEST_COV as COVERAGE_VERSION,
 };
 use std::collections::BTreeSet;
 
@@ -165,7 +166,11 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
             let edit = if spec.contains([';', '@']) || pytest.next().is_some() {
                 None
             } else {
-                project.add_requirement(group, "pytest-cov", r#""pytest-cov>=7.1""#)
+                project.add_requirement(
+                    group,
+                    "pytest-cov",
+                    &format!(r#""pytest-cov>={COVERAGE_VERSION}""#),
+                )
             };
             Some((name, group, edit))
         });
@@ -186,7 +191,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
             message: format!(
                 "MQT Nox selects pytest from `{name}` without pytest-cov in its groups"
             ),
-            help: "Include pytest-cov>=7.1 for --cov-config and refresh the uv lockfile".into(),
+            help: format!("Include pytest-cov>={COVERAGE_VERSION} for --cov-config and refresh the uv lockfile"),
             replacement,
         });
     }

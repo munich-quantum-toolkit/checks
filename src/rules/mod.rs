@@ -64,6 +64,7 @@ mod release;
 pub use release::Release;
 mod review;
 mod selectors;
+mod tools;
 pub(crate) mod vendor;
 
 use crate::diagnostic::Finding;
@@ -146,6 +147,7 @@ pub const RULES: &[Rule] = &[
     devcontainer::UV,
     coverage::OPTIONS,
     package::UV,
+    tools::DEPENDENCIES,
     prek::MISSING,
     prek::FILTERED,
     prek::order::RUFF,
