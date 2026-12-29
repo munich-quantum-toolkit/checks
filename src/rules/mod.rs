@@ -70,7 +70,7 @@ mod tools;
 pub(crate) mod vendor;
 mod wheel;
 
-use crate::diagnostic::Finding;
+use crate::diagnostic::Violation;
 use anyhow::{Context, Result};
 use serde::Serialize;
 use std::{
@@ -235,7 +235,7 @@ impl std::fmt::Display for Fix {
     }
 }
 
-impl Finding {
+impl crate::diagnostic::Finding {
     pub fn fix(&self) -> Fix {
         if self.replacement.is_none() {
             return Fix::None;
@@ -295,16 +295,16 @@ impl<'a> Analysis<'a> {
     }
 }
 
-type WorkflowCheck = fn(&Workflow, &str, &Analysis, &mut Vec<String>) -> Result<Vec<Finding>>;
+type WorkflowCheck = fn(&Workflow, &str, &Analysis, &mut Vec<String>) -> Result<Vec<Violation>>;
 
 pub enum Check {
     Snapshot {
         contents: bool,
-        run: fn(&vendor::Snapshot) -> Vec<Finding>,
+        run: fn(&vendor::Snapshot) -> Vec<Violation>,
     },
     RelatedFiles {
         paths: &'static [&'static str],
-        run: fn(&str, &crate::Sources) -> Vec<Finding>,
+        run: fn(&str, &crate::Sources) -> Vec<Violation>,
     },
     Workflow {
         configs: &'static [&'static str],
@@ -313,38 +313,38 @@ pub enum Check {
     Configured {
         primary: &'static [&'static str],
         configs: &'static [&'static str],
-        run: fn(&Analysis) -> Result<Vec<Finding>>,
+        run: fn(&Analysis) -> Result<Vec<Violation>>,
     },
     Cpp {
         applies: fn(&str, &str) -> bool,
-        run: fn(&CppFile) -> Vec<Finding>,
+        run: fn(&CppFile) -> Vec<Violation>,
     },
     Sdk {
         target: &'static str,
-        run: fn(&Sdk, &str) -> Vec<Finding>,
+        run: fn(&Sdk, &str) -> Vec<Violation>,
     },
-    Cmake(fn(&Dependencies) -> Vec<Finding>),
-    CmakeProject(fn(&Dependencies, &Project) -> Vec<Finding>),
-    Release(fn(&Release) -> Vec<Finding>),
-    Markdown(fn(&str, &str) -> Vec<Finding>),
+    Cmake(fn(&Dependencies) -> Vec<Violation>),
+    CmakeProject(fn(&Dependencies, &Project) -> Vec<Violation>),
+    Release(fn(&Release) -> Vec<Violation>),
+    Markdown(fn(&str, &str) -> Vec<Violation>),
     ProjectDocs {
         applies: fn(&str) -> bool,
         metadata: &'static str,
-        run: fn(&str, &str, &Analysis) -> Result<Vec<Finding>>,
+        run: fn(&str, &str, &Analysis) -> Result<Vec<Violation>>,
     },
-    Rst(fn(&str, &str) -> Vec<Finding>),
-    MarkdownProject(fn(&Project) -> Vec<Finding>),
+    Rst(fn(&str, &str) -> Vec<Violation>),
+    MarkdownProject(fn(&Project) -> Vec<Violation>),
     Tool {
         configs: &'static [&'static str],
-        run: fn(&str, &Project) -> Vec<Finding>,
+        run: fn(&str, &Project) -> Vec<Violation>,
     },
-    Project(fn(&Project) -> Vec<Finding>),
-    PatternPaths(fn(&NoxFile, &BTreeSet<String>, &crate::config::Settings) -> Vec<Finding>),
-    StubPatterns(fn(&NoxFile, &str, &str) -> Vec<Finding>),
-    StubLayout(fn(&NoxFile, &Project, &BTreeSet<String>) -> Vec<Finding>),
-    NoxProject(fn(&Project, &NoxFile) -> Result<Vec<Finding>>),
-    Nox(fn(&NoxFile, &Project, &mut Vec<String>) -> Vec<Finding>),
-    Script(fn(&NoxFile) -> Result<Vec<Finding>>),
+    Project(fn(&Project) -> Vec<Violation>),
+    PatternPaths(fn(&NoxFile, &BTreeSet<String>, &crate::config::Settings) -> Vec<Violation>),
+    StubPatterns(fn(&NoxFile, &str, &str) -> Vec<Violation>),
+    StubLayout(fn(&NoxFile, &Project, &BTreeSet<String>) -> Vec<Violation>),
+    NoxProject(fn(&Project, &NoxFile) -> Result<Vec<Violation>>),
+    Nox(fn(&NoxFile, &Project, &mut Vec<String>) -> Vec<Violation>),
+    Script(fn(&NoxFile) -> Result<Vec<Violation>>),
 }
 
 impl Rule {

@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule};
-use crate::diagnostic::Finding;
+use crate::diagnostic::Violation;
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -55,7 +55,7 @@ fn applies(path: &str, source: &str) -> bool {
     path.ends_with(".inc") && source.contains("MQT_QISKIT_VERSION(")
 }
 
-fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
+fn check(file: &CppFile, rule: &Rule) -> Vec<Violation> {
     // CMake reads one registration per line. Only the current generated range can be edited.
     static ROW: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
@@ -81,13 +81,11 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
 
     let mut findings = Vec::new();
     let mut emit = |primary, related, message, help: &str, replacement| {
-        findings.push(Finding {
-            code: rule.code,
+        findings.push(Violation {
             primary: file.source.span(primary),
             related: Some(file.source.span(related)),
             message,
             help: help.into(),
-            severity: Default::default(),
             replacement,
         });
     };

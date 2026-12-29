@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, Rule, Span, Step, Workflow, yaml_range};
+use super::{Analysis, Check, Fix, Rule, Span, Step, Violation, Workflow, yaml_range};
 use anyhow::Result;
 use regex::Regex;
 use std::{collections::BTreeSet, ops::Range, sync::LazyLock};
@@ -114,7 +114,7 @@ fn exception_span(source: &str, bytes: Range<usize>, name: &str) -> Range<usize>
     }
 }
 
-fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
+fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
     for (job, call) in &wf.jobs {
@@ -130,9 +130,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                         "if: always()",
                         wf.has_anchors,
                     );
-                    findings.push(Finding {
-                        code: rule.code,
-                        severity: Default::default(),
+                    findings.push(Violation {
                         primary: Span::new(path, source, span),
                         related: None,
                         message: format!(
@@ -162,9 +160,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                     }
                     let bytes = yaml_range(input, source)?;
                     let span = exception_span(source, bytes, &name);
-                    findings.push(Finding {
-                        code: rule.code,
-                        severity: Default::default(),
+                    findings.push(Violation {
                         primary: Span::new(path, source, span),
                         related: Some(Span::new(path, source, range.clone())),
                         message: format!(

@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule, nodes};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use regex::Regex;
 use std::sync::LazyLock;
 use tree_sitter::Node;
@@ -57,9 +57,7 @@ pub const MIRROR: Rule = rule!(
                     start..start + text[start..].lines().next().unwrap_or("").len(),
                 )
             };
-            vec![Finding {
-                code: MIRROR.code,
-                severity: Default::default(),
+            vec![Violation {
                 primary: span(path, source),
                 related: mirror.map(|s| span(other, s)),
                 message: if mirror.is_some() {
@@ -102,7 +100,7 @@ pub const VERIFY: Rule = rule!(
     },
 );
 
-fn redundant(file: &CppFile, statement: Node) -> Option<Finding> {
+fn redundant(file: &CppFile, statement: Node) -> Option<Violation> {
     let source = file.source.text;
     let text = |node: Node| &source[node.byte_range()];
     if !text(statement).contains("verify") || statement.parent()?.kind() != "compound_statement" {
@@ -177,9 +175,7 @@ fn redundant(file: &CppFile, statement: Node) -> Option<Finding> {
     {
         return None;
     }
-    Some(Finding {
-        code: VERIFY.code,
-        severity: Default::default(),
+    Some(Violation {
         primary: file.source.span(line..end),
         related: Some(file.source.span(function.byte_range())),
         message: format!("Default MLIR parsing already verified `{name}`"),

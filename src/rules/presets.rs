@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Analysis, CMAKE_ROOT, Check, Fix, Rule, docs::commands};
-use crate::diagnostic::{Finding, Source};
+use crate::diagnostic::{Source, Violation};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
@@ -46,7 +46,7 @@ pub const REQUIRED: Rule = rule!(
     },
 );
 
-fn required(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn required(inputs: &Analysis) -> Result<Vec<Violation>> {
     let Some(cmake) = inputs.files.get(CMAKE_ROOT) else {
         return Ok(vec![]);
     };
@@ -77,9 +77,7 @@ fn required(inputs: &Analysis) -> Result<Vec<Finding>> {
             format!("This CMake project has no shared `{PATH}`"),
         )
     };
-    Ok(vec![Finding {
-        code: REQUIRED.code,
-        severity: Default::default(),
+    Ok(vec![Violation {
         primary: Source::new(path, text).span(0..0),
         related: None,
         message,
@@ -197,7 +195,7 @@ fn command<'a, 'b>(
     Some((stage, entries, name))
 }
 
-fn check(path: &str, source: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
+fn check(path: &str, source: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
     if !source.contains("--preset") {
         return Ok(vec![]);
     }
@@ -209,9 +207,7 @@ fn check(path: &str, source: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
     let mut findings = Vec::new();
     for (stage, entries, name) in commands(source).filter_map(|line| command(line, presets)) {
         if !entries.has(name) {
-            findings.push(Finding {
-                code: DOCUMENTED.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary: file.span(source.substr_range(name).unwrap().into()),
                 related: None,
                 message: format!("Unknown CMake {stage} preset `{name}`"),

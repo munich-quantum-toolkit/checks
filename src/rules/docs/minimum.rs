@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Finding, Fix, Rule, Source, Span};
+use super::{Check, Fix, Rule, Source, Span, Violation};
 use crate::rules::{CMAKE_ROOT, numeric_version, package};
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use regex::Regex;
@@ -75,7 +75,7 @@ fn check(
     rule: &Rule,
     metadata: &str,
     floor: Option<(&str, Range<usize>)>,
-) -> Vec<Finding> {
+) -> Vec<Violation> {
     static CLAIM: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"\b(CMake|Python)\s+(?:(>=|≥)\s*)?([0-9]+\.[0-9]+(?:\.[0-9]+)?)",
@@ -150,9 +150,7 @@ fn check(
         {
             continue;
         }
-        findings.push(Finding {
-            code: rule.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: document.span(span),
             related: Some(Span::new(file, metadata, anchor.clone())),
             message: format!(

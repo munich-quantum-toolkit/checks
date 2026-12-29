@@ -22,7 +22,7 @@ use super::{
     nox::{keyword, literal},
     package::{PATH, module_name, requires, valid_name},
 };
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use std::collections::{BTreeMap, BTreeSet};
 use toml_edit::Array;
 use tree_sitter::Node;
@@ -64,7 +64,7 @@ pub const OUTPUT: Rule = rule!(
     Check::Script(|file| Ok(output(file))),
 );
 
-fn dependency(project: &Project, file: &NoxFile) -> Option<Finding> {
+fn dependency(project: &Project, file: &NoxFile) -> Option<Violation> {
     let call = file.calls(STUBS).next()?;
     let (_, build) = project.group("build")?;
     if project
@@ -75,9 +75,7 @@ fn dependency(project: &Project, file: &NoxFile) -> Option<Finding> {
         return None;
     }
     let (at, replacement) = add_requirement(project, build).unzip();
-    Some(Finding {
-        code: DEPENDENCY.code,
-        severity: Default::default(),
+    Some(Violation {
         primary: Span::new(PATH, project.doc.raw(), at.unwrap_or(build.span()?)),
         related: Some(Span::new(
             "noxfile.py",
@@ -149,7 +147,7 @@ fn arguments<'a>(call: Node<'a>, source: &str) -> Option<StubCall<'a>> {
     Some(result)
 }
 
-fn modules(file: &NoxFile) -> Vec<Finding> {
+fn modules(file: &NoxFile) -> Vec<Violation> {
     let source = file.source;
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
@@ -182,9 +180,7 @@ fn modules(file: &NoxFile) -> Vec<Finding> {
                 .map(|_| format!("[{raw}]")),
             _ => continue,
         };
-        findings.push(Finding {
-            code: MODULES.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new("noxfile.py", source, target.byte_range()),
             related: None,
             message: "Stub generation needs a nonempty sequence of module names".into(),
@@ -211,7 +207,7 @@ fn names<'a>(node: Node<'a>, source: &'a str) -> Vec<(&'a str, Node<'a>)> {
     }
 }
 
-fn collisions(file: &NoxFile) -> Vec<Finding> {
+fn collisions(file: &NoxFile) -> Vec<Violation> {
     let mut findings = Vec::new();
     for call in file.calls(STUBS) {
         let Some(list) = arguments(call, file.source).and_then(|a| a.modules) else {
@@ -221,9 +217,7 @@ fn collisions(file: &NoxFile) -> Vec<Finding> {
         for (name, node) in names(list, file.source) {
             let base = name.rsplit('.').next().unwrap();
             if let Some((previous, first)) = seen.get(base) {
-                findings.push(Finding {
-                    code: COLLISION.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: Span::new("noxfile.py", file.source, node.byte_range()),
                     related: Some(Span::new("noxfile.py", file.source, first.byte_range())),
                     message: format!(
@@ -252,7 +246,7 @@ fn option<'a>(arg: &'a str, short: &str, long: &str) -> Option<&'a str> {
     }
 }
 
-fn output(file: &NoxFile) -> Vec<Finding> {
+fn output(file: &NoxFile) -> Vec<Violation> {
     let source = file.source;
     let span = |n: Node| Span::new("noxfile.py", source, n.byte_range());
     let mut findings = Vec::new();
@@ -298,9 +292,7 @@ fn output(file: &NoxFile) -> Vec<Finding> {
             } else {
                 "A single output file is incompatible with recursive stub generation"
             };
-            findings.push(Finding {
-                code: OUTPUT.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary: span(if replacement.is_some() { keyword } else { node }),
                 related: output_dir.map(span),
                 message: message.into(),
@@ -313,7 +305,7 @@ fn output(file: &NoxFile) -> Vec<Finding> {
     findings
 }
 
-fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<Finding> {
+fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<Violation> {
     let Some(dist) = project
         .get(&["project", "name"])
         .and_then(|n| n.as_str())
@@ -342,9 +334,7 @@ fn coverage(file: &NoxFile, project: &Project, stubs: &BTreeSet<String>) -> Vec<
             {
                 continue;
             }
-            findings.push(Finding {
-                code: COVERAGE.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary: Span::new("noxfile.py", file.source, node.byte_range()),
                 related: None,
                 message: format!("No generated stub for `{name}` under `python/{dir}`"),

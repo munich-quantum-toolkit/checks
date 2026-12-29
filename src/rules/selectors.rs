@@ -16,11 +16,11 @@
 // limitations under the License.
 
 use super::{
-    Project, Rule,
+    Project,
     package::{PATH, canonical, unique, valid_name},
     unquote,
 };
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 
 pub(super) fn candidate(text: &str) -> bool {
     [
@@ -90,30 +90,23 @@ fn command(line: &str) -> Option<(&str, Vec<&str>)> {
     Some((command, args))
 }
 
-pub(super) fn shell(
-    rule: &Rule,
-    path: &str,
-    source: &str,
-    line: &str,
-    project: &Project,
-) -> Vec<Finding> {
+pub(super) fn shell(path: &str, source: &str, line: &str, project: &Project) -> Vec<Violation> {
     if candidate(line)
         && let Some((command, args)) = command(line)
     {
-        return check(rule, path, source, command, &args, project);
+        return check(path, source, command, &args, project);
     }
     vec![]
 }
 
 /// Keep source slices so a flag and its value can share one edit without reformatting.
 pub(super) fn check(
-    rule: &Rule,
     path: &str,
     source: &str,
     command: &str,
     args: &[&str],
     project: &Project,
-) -> Vec<Finding> {
+) -> Vec<Violation> {
     let extras = project.extras().map(|(_, names)| names);
     if project.get(&["tool", "uv", "workspace"]).is_some() {
         return vec![];
@@ -167,7 +160,7 @@ pub(super) fn check(
         let Some(expected) = expected else { continue };
         let range = |token| source.substr_range(token).unwrap();
         if expected.contains_key(&key) {
-            findings.extend(project.spelling(rule, expected, name, || {
+            findings.extend(project.spelling(expected, name, || {
                 Span::new(path, source, range(name).into())
             }));
             continue;
@@ -199,9 +192,7 @@ pub(super) fn check(
                 replacement = Some(format!("{switch}{between}{}", declaration.get()));
             }
         }
-        findings.push(Finding {
-            code: rule.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(path, source, bytes.into()),
             related: alternate
                 .and_then(|key| key.span())

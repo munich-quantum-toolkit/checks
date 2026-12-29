@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule, includes};
-use crate::diagnostic::Finding;
+use crate::diagnostic::Violation;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -57,13 +57,13 @@ fn candidate(source: &str) -> bool {
         })
 }
 
-fn comparisons(file: &CppFile) -> Vec<Finding> {
+fn comparisons(file: &CppFile) -> Vec<Violation> {
     file.nodes_at("_TRUE")
         .filter_map(|name| comparison(file, name))
         .collect()
 }
 
-fn comparison(file: &CppFile, name: tree_sitter::Node) -> Option<Finding> {
+fn comparison(file: &CppFile, name: tree_sitter::Node) -> Option<Violation> {
     let text = file.source.text;
     let kind = text[name.byte_range()].strip_suffix("_TRUE")?;
     if !matches!(kind, "EXPECT" | "ASSERT") {
@@ -97,14 +97,12 @@ fn comparison(file: &CppFile, name: tree_sitter::Node) -> Option<Finding> {
     }
     let left = &text[expr.child_by_field_name("left")?.byte_range()];
     let right = &text[expr.child_by_field_name("right")?.byte_range()];
-    Some(Finding {
-        code: COMPARISON.code,
+    Some(Violation {
         primary: file.source.span(call.byte_range()),
         message: format!("Use `{kind}_{op}` to show both operands on failure"),
         help: "Compare the values directly and verify the operands can bind to const references"
             .into(),
         replacement: Some(format!("{kind}_{op}({left}, {right})")),
-        severity: Default::default(),
         related: None,
     })
 }

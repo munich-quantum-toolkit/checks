@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, yaml_range};
+use super::{Analysis, Check, Fix, Rule, Span, Violation, Workflow, yaml_range};
 use anyhow::Result;
 use regex::Regex;
 use serde::de::{Deserializer, Error, MapAccess, Visitor};
@@ -118,7 +118,7 @@ fn check_maps(
     path: &str,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
-) -> Result<Vec<Finding>> {
+) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
     for (job, call) in &wf.jobs {
@@ -139,9 +139,7 @@ fn check_maps(
             let declared = match names(raw, additional) {
                 Ok(names) => names,
                 Err(err) => {
-                    findings.push(Finding {
-                        code: FORMAT.code,
-                        severity: Default::default(),
+                    findings.push(Violation {
                         primary: Span::new(path, source, range),
                         related: None,
                         message: format!("Job `{job}` has invalid `{field}`: {err}"),
@@ -166,9 +164,7 @@ fn check_maps(
                         !wf.has_anchors && source[s.end + 1..].trim_start().starts_with(':')
                     })
                     .map(|_| key.clone());
-                findings.push(Finding {
-                    code: FORMAT.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: Span::new(path, source, span.unwrap_or_else(|| range.clone())),
                     related: None,
                     message: format!("Job `{job}` extends `{name}` with the wrong capitalization"),
@@ -186,7 +182,7 @@ fn check_conditions(
     path: &str,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
-) -> Result<Vec<Finding>> {
+) -> Result<Vec<Violation>> {
     static CONTAINS: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"(?i)\bcontains\s*\(\s*fromjson\s*\(\s*needs\.([a-z_][a-z0-9_-]*)",
@@ -237,9 +233,7 @@ fn check_conditions(
                     range.start + i + caps.get(2).unwrap().start() - caps.get(0).unwrap().start();
                 start..start + name.len()
             });
-            findings.push(Finding {
-                code: MISSING.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary: Span::new(path, source, span),
                 related: Some(super::location(path, source, uses)?),
                 message: format!(

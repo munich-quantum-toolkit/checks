@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Rule, lint, numeric_version};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -117,7 +117,7 @@ impl Project<'_> {
     }
 }
 
-fn uv(path: &str, project: &Project) -> Option<Finding> {
+fn uv(path: &str, project: &Project) -> Option<Violation> {
     let source = project.doc.raw();
     let setting = format!("required-version = \">={UV_MINIMUM}\"");
     let (range, replacement) = if let Some(value) = project.uv_requirement(path) {
@@ -138,9 +138,7 @@ fn uv(path: &str, project: &Project) -> Option<Finding> {
     } else {
         lint::missing(path, project, "uv", None, &setting)?
     };
-    Some(Finding {
-        code: UV.code,
-        severity: Default::default(),
+    Some(Violation {
         message: format!("Require uv {UV_MINIMUM} or newer"),
         primary: Span::new(path, source, range),
         related: None,
@@ -309,7 +307,7 @@ impl<'a> Project<'a> {
         (Span::new(PATH, source, range), replacement)
     }
 
-    fn license_classifiers(&self) -> Vec<Finding> {
+    fn license_classifiers(&self) -> Vec<Violation> {
         let license = self.get(&["project", "license"]);
         let can_remove = license
             .and_then(Item::as_str)
@@ -321,9 +319,7 @@ impl<'a> Project<'a> {
                     return None;
                 }
                 let (primary, replacement) = self.array_line_edit(item, can_remove);
-                Some(Finding {
-                    code: LICENSE.code,
-                    severity: Default::default(),
+                Some(Violation {
                     primary,
                     related: license
                         .and_then(Item::span)
@@ -338,7 +334,7 @@ impl<'a> Project<'a> {
             .collect()
     }
 
-    fn python_classifiers(&self) -> Vec<Finding> {
+    fn python_classifiers(&self) -> Vec<Violation> {
         let Some((floor, requirement)) = self.python_minimum() else {
             return vec![];
         };
@@ -359,9 +355,7 @@ impl<'a> Project<'a> {
         let mut findings = Vec::new();
         for (minor, item) in versions().filter(|(minor, _)| *minor < minimum) {
             let (primary, replacement) = self.array_line_edit(item, can_remove);
-            findings.push(Finding {
-                code: CLASSIFIER.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary,
                 related: Some(Span::new(PATH, source, requirement.clone())),
                 message: format!("Python 3.{minor} is below the required minimum of {floor}"),
@@ -466,7 +460,7 @@ impl<'a> Project<'a> {
         Some(Span::new(PATH, self.doc.raw(), key.span()?))
     }
 
-    fn declarations(&self, rule: &Rule) -> Vec<Finding> {
+    fn declarations(&self, rule: &Rule) -> Vec<Violation> {
         let mut findings = Vec::new();
         let span = |key: &Key| key.span().map(|r| Span::new(PATH, self.doc.raw(), r));
         for keys in self.groups.values() {
@@ -491,9 +485,7 @@ impl<'a> Project<'a> {
                     continue;
                 };
                 let Some(primary) = span(key) else { continue };
-                findings.push(Finding {
-                    code: rule.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary,
                     related,
                     message,
@@ -513,7 +505,7 @@ impl<'a> Project<'a> {
             .filter_map(|entry| entry.as_inline_table()?.get("include-group"))
     }
 
-    fn cycles(&self) -> Vec<Finding> {
+    fn cycles(&self) -> Vec<Violation> {
         let mut findings = Vec::new();
         let mut seen = BTreeSet::new();
         let mut active = BTreeSet::new();
@@ -545,9 +537,7 @@ impl<'a> Project<'a> {
                     && let Some(range) = link.span()
                 {
                     let source = self.doc.raw();
-                    findings.push(Finding {
-                        code: CYCLE.code,
-                        severity: Default::default(),
+                    findings.push(Violation {
                         primary: Span::new(PATH, source, range),
                         related: key.span().map(|r| Span::new(PATH, source, r)),
                         message: format!(
@@ -563,7 +553,7 @@ impl<'a> Project<'a> {
         findings
     }
 
-    fn check(&self, rule: &Rule) -> Vec<Finding> {
+    fn check(&self, rule: &Rule) -> Vec<Violation> {
         let mut findings = if rule.code == SPELLING.code {
             self.extra_references(rule)
         } else {
@@ -602,7 +592,7 @@ impl<'a> Project<'a> {
         (text == raw).then_some(text)
     }
 
-    fn extra_references(&self, rule: &Rule) -> Vec<Finding> {
+    fn extra_references(&self, rule: &Rule) -> Vec<Violation> {
         let Some((name, known)) = self.extras() else {
             return vec![];
         };
@@ -617,11 +607,9 @@ impl<'a> Project<'a> {
                 let primary =
                     || Span::new(PATH, source, source.substr_range(extra).unwrap().into());
                 if rule.code == SPELLING.code {
-                    findings.extend(self.spelling(rule, known, extra, primary));
+                    findings.extend(self.spelling(known, extra, primary));
                 } else if !known.contains_key(&canonical(extra)) {
-                    findings.push(Finding {
-                        code: rule.code,
-                        severity: Default::default(),
+                    findings.push(Violation {
                         primary: primary(),
                         related: None,
                         message: format!("`{name}` does not declare the `{extra}` extra"),
@@ -658,7 +646,7 @@ impl<'a> Project<'a> {
         findings
     }
 
-    fn reference(&self, value: &Value, field: &str, rule: &Rule, findings: &mut Vec<Finding>) {
+    fn reference(&self, value: &Value, field: &str, rule: &Rule, findings: &mut Vec<Violation>) {
         let Some(raw) = self.literal(value) else {
             return;
         };
@@ -669,11 +657,9 @@ impl<'a> Project<'a> {
             }
             let primary = || Span::new(PATH, source, source.substr_range(name).unwrap().into());
             if rule.code == SPELLING.code {
-                findings.extend(self.spelling(rule, &self.groups, name, primary));
+                findings.extend(self.spelling(&self.groups, name, primary));
             } else if !self.has_group(name) {
-                findings.push(Finding {
-                    code: rule.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: primary(),
                     related: self.group_table(),
                     message: format!("`{field}` requests undeclared dependency group `{name}`"),
@@ -696,18 +682,15 @@ impl<'a> Project<'a> {
 
     pub(super) fn spelling(
         &self,
-        rule: &Rule,
         declarations: &Names,
         name: &str,
         primary: impl FnOnce() -> Span,
-    ) -> Option<Finding> {
+    ) -> Option<Violation> {
         let key = unique(declarations, name)?;
         if key.get() == name {
             return None;
         }
-        Some(Finding {
-            code: rule.code,
-            severity: Default::default(),
+        Some(Violation {
             primary: primary(),
             related: key
                 .span()

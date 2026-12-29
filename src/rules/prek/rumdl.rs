@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Span};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Span, Violation};
 use crate::rules::{lint, package::PATH};
 use anyhow::Result;
 use toml_edit::Item;
@@ -85,15 +85,13 @@ fn disabled(root: &Item, rule: Option<&Item>) -> bool {
             && !listed("extend-enable"))
 }
 
-fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
     let (path, source) = INPUTS
         .iter()
         .find_map(|&p| inputs.files.get_key_value(p))
         .unwrap();
     let finding = |range, message: &str, help: &str, replacement| {
-        vec![Finding {
-            code: RULE.code,
-            severity: Default::default(),
+        vec![Violation {
             message: message.into(),
             primary: Span::new(path, source, range),
             related: None,

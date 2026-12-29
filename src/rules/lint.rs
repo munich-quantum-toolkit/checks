@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Project, Rule, package::PATH, setting_line};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use std::ops::Range;
 
 pub(super) mod namespace;
@@ -63,7 +63,7 @@ pub const PREVIEW: Rule = rule!(
     },
 );
 
-fn preview(path: &str, project: &Project) -> Vec<Finding> {
+fn preview(path: &str, project: &Project) -> Vec<Violation> {
     let Some(root) = project.tool_config(path, "ruff") else {
         return vec![];
     };
@@ -98,9 +98,7 @@ fn preview(path: &str, project: &Project) -> Vec<Finding> {
                         line
                     }
                 });
-            Some(Finding {
-                code: PREVIEW.code,
-                severity: Default::default(),
+            Some(Violation {
                 message: format!("`{section}.preview` repeats the global Ruff preview setting"),
                 help: "Inherit `preview` so a global override affects both tools".into(),
                 related: Some(Span::new(path, source, global.span()?)),
@@ -111,7 +109,7 @@ fn preview(path: &str, project: &Project) -> Vec<Finding> {
         .collect()
 }
 
-fn docstrings(path: &str, project: &Project) -> Option<Finding> {
+fn docstrings(path: &str, project: &Project) -> Option<Violation> {
     let value = project
         .tool_config(path, "ruff")
         .and_then(|root| root.get("format")?.get("docstring-code-format"));
@@ -129,9 +127,7 @@ fn docstrings(path: &str, project: &Project) -> Option<Finding> {
             "docstring-code-format = true",
         )?
     };
-    Some(Finding {
-        code: DOCSTRINGS.code,
-        severity: Default::default(),
+    Some(Violation {
         message: "Ruff does not explicitly format docstring examples".into(),
         primary: Span::new(path, project.doc.raw(), range),
         related: project_header(path, project, "ruff"),
@@ -140,7 +136,7 @@ fn docstrings(path: &str, project: &Project) -> Option<Finding> {
     })
 }
 
-fn ruff(path: &str, project: &Project) -> Option<Finding> {
+fn ruff(path: &str, project: &Project) -> Option<Violation> {
     let root = project.tool_config(path, "ruff");
     let lint = root.and_then(|r| r.get("lint"));
     let value = |name| {
@@ -156,9 +152,7 @@ fn ruff(path: &str, project: &Project) -> Option<Finding> {
             .flat_map(|list| list.iter())
     };
     if let Some(ignore) = ignores().find(|s| s.as_str() == Some("ALL")) {
-        return Some(Finding {
-            code: RUFF.code,
-            severity: Default::default(),
+        return Some(Violation {
             message: "Ruff ignores `ALL`, so only more specific selectors take effect".into(),
             primary: Span::new(path, source, ignore.span()?),
             help: "Review the blanket ignore before selecting `ALL`".into(),
@@ -211,9 +205,7 @@ fn ruff(path: &str, project: &Project) -> Option<Finding> {
         };
         missing(path, project, "ruff", Some("lint"), setting)?
     };
-    Some(Finding {
-        code: RUFF.code,
-        severity: Default::default(),
+    Some(Violation {
         message: "Ruff does not explicitly select `ALL`".into(),
         primary: Span::new(path, source, range),
         related: project_header(path, project, "ruff"),
@@ -230,7 +222,7 @@ pub(super) fn newline(source: &str) -> &str {
     }
 }
 
-fn ty(path: &str, project: &Project) -> Option<Finding> {
+fn ty(path: &str, project: &Project) -> Option<Violation> {
     let source = project.doc.raw();
     let rules = project.tool_config(path, "ty").and_then(|r| r.get("rules"));
     let (range, replacement) = if let Some(all) = rules.and_then(|r| r.get("all")) {
@@ -241,9 +233,7 @@ fn ty(path: &str, project: &Project) -> Option<Finding> {
     } else {
         missing(path, project, "ty", Some("rules"), "all = \"error\"")?
     };
-    Some(Finding {
-        code: TY.code,
-        severity: Default::default(),
+    Some(Violation {
         message: "ty does not enable all rules as errors".into(),
         primary: Span::new(path, source, range),
         related: project_header(path, project, "ty"),

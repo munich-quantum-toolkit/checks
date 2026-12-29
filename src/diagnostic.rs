@@ -100,6 +100,15 @@ impl<'a> Source<'a> {
     }
 }
 
+/// A rule describes the occurrence. The engine supplies its identity and configured severity.
+pub struct Violation {
+    pub message: String,
+    pub primary: Span,
+    pub related: Option<Span>,
+    pub help: String,
+    pub replacement: Option<String>,
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Finding {
     pub code: &'static str,

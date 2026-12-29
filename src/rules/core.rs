@@ -19,7 +19,7 @@ use super::{
     Check, Fix, Project, Rule,
     package::{PATH, Pin, pin},
 };
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use regex::Regex;
 use std::sync::LazyLock;
 use toml_edit::Value;
@@ -44,7 +44,7 @@ impl Project<'_> {
     }
 }
 
-fn check(project: &Project, rule: &Rule) -> Vec<Finding> {
+fn check(project: &Project, rule: &Rule) -> Vec<Violation> {
     let source = project.doc.raw();
     let mut findings = Vec::new();
     let Some(build) = project.core_requirement(&["build-system", "requires"]) else {
@@ -60,9 +60,7 @@ fn check(project: &Project, rule: &Rule) -> Vec<Finding> {
         if rule.code == EXCLUSION.code {
             return findings;
         }
-        findings.push(Finding {
-            code: REQUIREMENTS.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(PATH, source, other.range.clone()),
             related: Some(Span::new(PATH, source, build.range.clone())),
             message: format!(
@@ -84,7 +82,7 @@ fn check(project: &Project, rule: &Rule) -> Vec<Finding> {
     findings
 }
 
-fn exclusions(value: &Value, source: &str, runtime: &Pin, findings: &mut Vec<Finding>) {
+fn exclusions(value: &Value, source: &str, runtime: &Pin, findings: &mut Vec<Violation>) {
     static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"[^\s\\'"]+"#).unwrap());
     static LIBRARY: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^libmqt-core-[a-zA-Z0-9_-]+\.so\.([0-9]+\.[0-9]+)$").unwrap()
@@ -129,9 +127,7 @@ fn exclusions(value: &Value, source: &str, runtime: &Pin, findings: &mut Vec<Fin
             continue;
         }
         let end = span.start + word.end();
-        findings.push(Finding {
-            code: EXCLUSION.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(PATH, source, end - line.len()..end),
             related: Some(Span::new(PATH, source, runtime.range.clone())),
             message: format!(

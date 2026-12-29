@@ -17,7 +17,7 @@
 
 use super::{Check, Fix, Rule, Version, argument, commands};
 use crate::{
-    diagnostic::{Finding, Source, Span},
+    diagnostic::{Source, Span, Violation},
     rules::devcontainer::{self, DOCKERFILE},
 };
 use anyhow::Result;
@@ -41,9 +41,7 @@ pub const SERIES: Rule = rule!(
             if sdk.compatible() {
                 return vec![];
             }
-            vec![Finding {
-                code: SERIES.code,
-                severity: Default::default(),
+            vec![Violation {
                 primary: Span::new(SETUP, sdk.setup, sdk.series.range.clone()),
                 related: Some(sdk.pin()),
                 message: format!(
@@ -178,7 +176,7 @@ fn setting<'a>(tree: &Tree, source: &'a str, key: &str, components: usize) -> Op
     result
 }
 
-fn documented(sdk: &Sdk, source: &str) -> Vec<Finding> {
+fn documented(sdk: &Sdk, source: &str) -> Vec<Violation> {
     if !sdk.compatible() || !source.contains("MQT_CORE_MLIR_VERSION") {
         return vec![];
     }
@@ -217,9 +215,7 @@ fn documented(sdk: &Sdk, source: &str) -> Vec<Finding> {
     if &source[range.clone()] == sdk.version.text {
         return vec![];
     }
-    vec![Finding {
-        code: DEFAULT.code,
-        severity: Default::default(),
+    vec![Violation {
         primary: Span::new(GUIDE, source, range),
         related: Some(sdk.pin()),
         message: format!(
@@ -313,7 +309,7 @@ fn recipe(source: &str) -> Option<(Range<usize>, Range<usize>)> {
     ))
 }
 
-fn container(sdk: &Sdk, source: &str) -> Vec<Finding> {
+fn container(sdk: &Sdk, source: &str) -> Vec<Violation> {
     let Some(rev) = &sdk.installer else {
         return vec![];
     };
@@ -330,9 +326,7 @@ fn container(sdk: &Sdk, source: &str) -> Vec<Finding> {
     .into_iter()
     .filter_map(|(name, current, target)| {
         let pin = &sdk.source.text[target.clone()];
-        (source[current.clone()] != *pin).then(|| Finding {
-            code: CONTAINER.code,
-            severity: Default::default(),
+        (source[current.clone()] != *pin).then(|| Violation {
             primary: Span::new(DOCKERFILE, source, current),
             related: Some(sdk.source.span(target.clone())),
             message: format!("Dev container {name} differs from CMake"),

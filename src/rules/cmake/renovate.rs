@@ -17,7 +17,7 @@
 
 use super::{Bindings, Dependencies, PATH, argument, binding, nodes};
 use crate::{
-    diagnostic::{Finding, Span},
+    diagnostic::{Span, Violation},
     rules::{Analysis, Check, Fix, Rule, review::RENOVATE_CONFIGS},
 };
 use regex::Regex;
@@ -46,7 +46,7 @@ pub const REPOSITORY: Rule = rule!(
     },
 );
 
-fn check(inputs: &Analysis, rule: &Rule) -> Vec<Finding> {
+fn check(inputs: &Analysis, rule: &Rule) -> Vec<Violation> {
     let Some(Dependencies {
         source,
         tree: Some(tree),
@@ -84,7 +84,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Vec<Finding> {
 
 enum Annotation<'a> {
     Matched(&'a str),
-    Missed(Finding),
+    Missed(Violation),
 }
 
 fn annotation<'a>(source: &'a str, comment: Node) -> Option<Annotation<'a>> {
@@ -113,9 +113,7 @@ fn annotation<'a>(source: &'a str, comment: Node) -> Option<Annotation<'a>> {
             return Some(Annotation::Matched(repo));
         }
     }
-    Some(Annotation::Missed(Finding {
-        code: ANNOTATION.code,
-        severity: Default::default(),
+    Some(Annotation::Missed(Violation {
         primary: Span::new(PATH, source, start..end),
         related: None,
         message: format!("The MQT Renovate preset cannot read the pin for `{repo}`"),
@@ -151,13 +149,11 @@ pub(super) struct Link<'a> {
 }
 
 impl Link<'_> {
-    fn finding(&self, source: &str) -> Finding {
+    fn finding(&self, source: &str) -> Violation {
         let span = |text| Span::new(PATH, source, source.substr_range(text).unwrap().into());
-        Finding {
-            code: REPOSITORY.code,
+        Violation {
             primary: span(self.annotated),
             related: Some(span(self.url)),
-            severity: Default::default(),
             message: format!(
                 "Renovate tracks `{}` but FetchContent uses `{}`",
                 self.annotated, self.repository

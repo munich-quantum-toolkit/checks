@@ -18,7 +18,7 @@
 use super::{STUBS, arguments, literal, option};
 use crate::{
     config::Settings,
-    diagnostic::{Finding, Source, Span},
+    diagnostic::{Source, Span, Violation},
     relative,
     rules::{Check, Fix, NoxFile, Rule},
 };
@@ -86,7 +86,7 @@ fn configured<'a>(file: &'a NoxFile) -> &'a [(String, Range<usize>)] {
     })
 }
 
-fn missing(file: &NoxFile, paths: &BTreeSet<String>, settings: &Settings) -> Vec<Finding> {
+fn missing(file: &NoxFile, paths: &BTreeSet<String>, settings: &Settings) -> Vec<Violation> {
     let references = configured(file);
     let mut findings = Vec::new();
     for (path, range) in references {
@@ -105,20 +105,18 @@ fn missing(file: &NoxFile, paths: &BTreeSet<String>, settings: &Settings) -> Vec
                 && !p.contains(['\\', '\'', '"'])
                 && !p.contains(char::is_control)
         });
-        findings.push(Finding {
-            code: MISSING.code,
+        findings.push(Violation {
             primary: Span::new("noxfile.py", file.source, range.clone()),
             related: None,
             message: format!("Missing nanobind pattern file `{path}`"),
             help: "Check the pattern path against the files under `bindings/`".into(),
-            severity: Default::default(),
             replacement: replacement.cloned(),
         });
     }
     findings
 }
 
-fn shadowed(file: &NoxFile, path: &str, source: &str) -> Vec<Finding> {
+fn shadowed(file: &NoxFile, path: &str, source: &str) -> Vec<Violation> {
     if !configured(file).iter().any(|(p, _)| p == path) {
         return vec![];
     }
@@ -156,13 +154,11 @@ fn shadowed(file: &NoxFile, path: &str, source: &str) -> Vec<Finding> {
         } else {
             start..start + query.len()
         };
-        findings.push(Finding {
-            code: SHADOWED.code,
+        findings.push(Violation {
             primary: locations.span(range),
             related: Some(locations.span(earlier..earlier + query.len())),
             message: "An earlier identical nanobind pattern always wins".into(),
             help: "Keep the intended replacement in the first block".into(),
-            severity: Default::default(),
             replacement: editable.then(String::new),
         });
     }

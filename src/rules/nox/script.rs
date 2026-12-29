@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Finding, Fix, NoxFile, Rule, Span};
+use super::{Check, Fix, NoxFile, Rule, Span, Violation};
 use crate::diagnostic::Source;
 use crate::rules::{
     Analysis,
@@ -58,7 +58,7 @@ impl NoxFile<'_> {
     }
 }
 
-fn development(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn development(inputs: &Analysis) -> Result<Vec<Violation>> {
     let project = inputs.project()?;
     let Some((_, dev)) = project.group("dev") else {
         return Ok(vec![]);
@@ -91,7 +91,6 @@ fn development(inputs: &Analysis) -> Result<Vec<Finding>> {
         .filter_map(|value| {
             let spec = specifier(value.as_str()?, "mqt-nox")?;
             outdated(
-                &VERSIONS,
                 &Source::new(PATH, source),
                 value.span()?,
                 "mqt-nox",
@@ -102,7 +101,7 @@ fn development(inputs: &Analysis) -> Result<Vec<Finding>> {
         .collect())
 }
 
-fn version_mismatch(source: &str, file: &NoxFile, dev: Pin, script: Pin) -> Finding {
+fn version_mismatch(source: &str, file: &NoxFile, dev: Pin, script: Pin) -> Violation {
     let (primary, replacement) = match source[dev.range.clone()].find(dev.spec) {
         Some(i) => {
             let start = dev.range.start + i;
@@ -110,9 +109,7 @@ fn version_mismatch(source: &str, file: &NoxFile, dev: Pin, script: Pin) -> Find
         }
         None => (dev.range, None),
     };
-    Finding {
-        code: VERSIONS.code,
-        severity: Default::default(),
+    Violation {
         message: format!(
             "The dev group targets mqt-nox {}, expected {} for the script and shared minimum",
             dev.line, script.line
@@ -229,7 +226,7 @@ fn parse_script(file: &NoxFile) -> Result<Option<Script>> {
     }))
 }
 
-fn check_dependency(file: &NoxFile) -> Result<Vec<Finding>> {
+fn check_dependency(file: &NoxFile) -> Result<Vec<Violation>> {
     let Some(script) = file.script()? else {
         return Ok(vec![]);
     };
@@ -239,7 +236,6 @@ fn check_dependency(file: &NoxFile) -> Result<Vec<Finding>> {
             .iter()
             .filter_map(|(spec, range)| {
                 outdated(
-                    &DEPENDENCY,
                     &Source::new("noxfile.py", file.source),
                     range.clone(),
                     "mqt-nox",
@@ -249,9 +245,7 @@ fn check_dependency(file: &NoxFile) -> Result<Vec<Finding>> {
             })
             .collect());
     }
-    Ok(vec![Finding {
-        code: DEPENDENCY.code,
-        severity: Default::default(),
+    Ok(vec![Violation {
         message: "Nox imports mqt.nox without declaring mqt-nox in script dependencies".into(),
         primary: Span::new("noxfile.py", file.source, script.import.clone()),
         related: Some(Span::new("noxfile.py", file.source, script.header.clone())),

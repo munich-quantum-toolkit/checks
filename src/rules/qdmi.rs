@@ -19,7 +19,7 @@ use super::{
     Check, Fix, Project, Rule,
     package::{PATH, module_name},
 };
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use std::ops::Range;
 use toml_edit::Item;
 
@@ -65,7 +65,7 @@ fn anchors<'a>(project: &'a Project) -> impl Iterator<Item = (&'a str, &'a str, 
         .filter_map(|(name, item)| Some((name, item.as_str()?, item.span()?)))
 }
 
-fn invalid_anchors(project: &Project) -> Vec<Finding> {
+fn invalid_anchors(project: &Project) -> Vec<Violation> {
     let source = project.doc.raw();
     let entries: Vec<_> = anchors(project).collect();
     let mut findings = Vec::new();
@@ -82,9 +82,7 @@ fn invalid_anchors(project: &Project) -> Vec<Finding> {
                 .is_some_and(|(path, _)| std::path::Path::new(path).starts_with(anchor))
             && (literal == format!("'{anchor}'") || literal == format!("\"{anchor}\"")))
         .then(|| literal.replace('/', "."));
-        findings.push(Finding {
-            code: ANCHOR.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(PATH, source, bytes.clone()),
             related: None,
             message: format!("QDMI entry point `{name}` needs a dotted Python module name"),
@@ -95,7 +93,7 @@ fn invalid_anchors(project: &Project) -> Vec<Finding> {
     findings
 }
 
-fn layout(project: &Project) -> Vec<Finding> {
+fn layout(project: &Project) -> Vec<Violation> {
     let Some((path, span)) = install_dir(project) else {
         return vec![];
     };
@@ -106,9 +104,7 @@ fn layout(project: &Project) -> Vec<Finding> {
         if !module_name(anchor) || anchor.split('.').zip(path.split('/')).all(|(a, b)| a == b) {
             continue;
         }
-        findings.push(Finding {
-            code: LAYOUT.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(PATH, source, bytes),
             related: Some(Span::new(PATH, source, span.clone())),
             message: format!(
@@ -122,7 +118,7 @@ fn layout(project: &Project) -> Vec<Finding> {
     findings
 }
 
-fn overlap(project: &Project) -> Vec<Finding> {
+fn overlap(project: &Project) -> Vec<Violation> {
     let mut entries: Vec<_> = anchors(project)
         .filter(|(_, name, _)| module_name(name))
         .collect();
@@ -140,9 +136,7 @@ fn overlap(project: &Project) -> Vec<Finding> {
             parent = Some((anchor, bytes));
             continue;
         };
-        findings.push(Finding {
-            code: OVERLAP.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(PATH, source, bytes),
             related: Some(Span::new(PATH, source, span.clone())),
             message: format!(

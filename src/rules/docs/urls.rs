@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Finding, Fix, Project, Regex, Rule, Span, package, readme};
+use super::{Check, Fix, Project, Regex, Rule, Span, Violation, package, readme};
 use crate::rules::{Analysis, lint, package::PATH};
 use anyhow::Result;
 use std::{collections::BTreeSet, sync::LazyLock};
@@ -27,7 +27,7 @@ pub const DOCUMENTATION: Rule = rule!(
     Check::Configured {
         primary: &[PATH],
         configs: &["README.md"],
-        run: |inputs| check(inputs, &DOCUMENTATION, "Documentation"),
+        run: |inputs| check(inputs, "Documentation"),
     },
 );
 
@@ -38,7 +38,7 @@ pub const CHANGELOG: Rule = rule!(
     Check::Configured {
         primary: &[PATH],
         configs: &["CHANGELOG.md"],
-        run: |inputs| check(inputs, &CHANGELOG, "Changelog"),
+        run: |inputs| check(inputs, "Changelog"),
     },
 );
 
@@ -113,13 +113,13 @@ fn documentation(project: &Project, readme: &str) -> BTreeSet<String> {
     links
 }
 
-fn check(inputs: &Analysis, rule: &Rule, name: &str) -> Result<Vec<Finding>> {
-    Ok(missing(inputs.project()?, inputs.files, rule, name)
+fn check(inputs: &Analysis, name: &str) -> Result<Vec<Violation>> {
+    Ok(missing(inputs.project()?, inputs.files, name)
         .into_iter()
         .collect())
 }
 
-fn missing(project: &Project, files: &crate::Sources, rule: &Rule, name: &str) -> Option<Finding> {
+fn missing(project: &Project, files: &crate::Sources, name: &str) -> Option<Violation> {
     let urls = project.get(&["project", "urls"])?;
     if urls
         .as_table_like()?
@@ -128,7 +128,7 @@ fn missing(project: &Project, files: &crate::Sources, rule: &Rule, name: &str) -
     {
         return None;
     }
-    let url = if rule.code == DOCUMENTATION.code {
+    let url = if name == "Documentation" {
         let mut links = documentation(project, files.get("README.md")?);
         match links.len() {
             0 => return None,
@@ -151,9 +151,7 @@ fn missing(project: &Project, files: &crate::Sources, rule: &Rule, name: &str) -
     } else {
         (urls.span()?, None)
     };
-    Some(Finding {
-        code: rule.code,
-        severity: Default::default(),
+    Some(Violation {
         primary: Span::new(PATH, source, range),
         related: None,
         message: format!("Package metadata is missing the `{name}` URL"),

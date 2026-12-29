@@ -19,7 +19,7 @@ use super::{Check, Fix, Rule};
 use crate::{
     Sources,
     config::Settings,
-    diagnostic::{Finding, Span},
+    diagnostic::{Span, Violation},
     discovery::discover,
     relative,
 };
@@ -180,45 +180,38 @@ impl<'a> Snapshot<'a> {
         })
     }
 
-    fn finding(&self, rule: &Rule, token: &str, message: String) -> Finding {
+    fn finding(&self, token: &str, message: String) -> Violation {
         let range = self
             .source
             .substr_range(token)
             .map_or(0..1, |r| r.start..r.end);
-        Finding {
-            code: rule.code,
+        Violation {
             primary: Span::new(self.path, self.source, range),
             related: None,
             message,
             help: "Check the upstream snapshot and rerun the project's adoption procedure".into(),
-            severity: Default::default(),
             replacement: None,
         }
     }
 }
 
-fn version(snapshot: &Snapshot) -> Vec<Finding> {
+fn version(snapshot: &Snapshot) -> Vec<Violation> {
     let actual = snapshot.manifest.embedded_version;
     let directory = snapshot.path.rsplit('/').nth(1).unwrap();
     if actual == directory {
         return vec![];
     }
     vec![snapshot.finding(
-        &VERSION,
         actual,
         format!("Embedded version {actual} differs from directory {directory}"),
     )]
 }
 
-fn members(snapshot: &Snapshot) -> Vec<Finding> {
+fn members(snapshot: &Snapshot) -> Vec<Violation> {
     let mut findings = Vec::new();
     for (name, hash, input) in snapshot.recorded(&MEMBERS) {
         if input.is_none() {
-            findings.push(snapshot.finding(
-                &MEMBERS,
-                hash,
-                format!("Missing snapshot file {name}"),
-            ));
+            findings.push(snapshot.finding(hash, format!("Missing snapshot file {name}")));
         }
     }
     let key = snapshot
@@ -237,11 +230,7 @@ fn members(snapshot: &Snapshot) -> Vec<Finding> {
                 .settings
                 .allows(&MEMBERS, &format!("{}{name}", snapshot.root))
         {
-            findings.push(snapshot.finding(
-                &MEMBERS,
-                key,
-                format!("Snapshot lacks a record for {name}"),
-            ));
+            findings.push(snapshot.finding(key, format!("Snapshot lacks a record for {name}")));
         }
     }
     findings
@@ -256,7 +245,7 @@ fn digest(source: &str) -> String {
     hex
 }
 
-fn hashes(snapshot: &Snapshot) -> Vec<Finding> {
+fn hashes(snapshot: &Snapshot) -> Vec<Violation> {
     let mut findings = Vec::new();
     for (name, expected, input) in snapshot.recorded(&HASHES) {
         let Some(source) = input else { continue };
@@ -268,7 +257,6 @@ fn hashes(snapshot: &Snapshot) -> Vec<Finding> {
             continue;
         }
         findings.push(snapshot.finding(
-            &HASHES,
             expected,
             format!("SHA-256 differs from the recorded digest for {name}"),
         ));

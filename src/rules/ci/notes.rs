@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{
-    Analysis, Check, Finding, Fix, Rule, Span, Workflow, insert_before, location, yaml_range,
+    Analysis, Check, Fix, Rule, Span, Violation, Workflow, insert_before, location, yaml_range,
 };
 use anyhow::Result;
 
@@ -40,7 +40,7 @@ pub const GUIDE: Rule = rule!(
     },
 );
 
-fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
+fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let guide = rule.code == GUIDE.code;
     let (file, option) = if guide {
@@ -103,9 +103,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis, rule: &Rule) -> Result<Ve
                 format!("Add `{file}` or set `{option}: false` for this job"),
             )
         };
-        findings.push(Finding {
-            code: rule.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary,
             related: None,
             message,
