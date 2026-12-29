@@ -297,6 +297,28 @@ fn explicit_files_respect_the_same_build_and_vendor_boundaries_as_directories() 
 }
 
 #[test]
+fn shared_inputs_can_be_required_or_optional() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let inputs =
+        |codes: &str| check_json(root, &["--show-plan", "--select", codes], 0)["inputs"].clone();
+    fs::write(root.join("noxfile.py"), "").unwrap();
+    assert_eq!(inputs("BIND101,BIND104"), serde_json::json!([]));
+    assert_eq!(inputs("NOX101,NOX103"), serde_json::json!(["noxfile.py"]));
+
+    fs::write(
+        root.join("pyproject.toml"),
+        "[tool.mqt-checks.per-file-ignores]\n'noxfile.py'=['BIND101']",
+    )
+    .unwrap();
+    assert_eq!(inputs("BIND101"), serde_json::json!([]));
+    assert_eq!(
+        inputs("BIND101,BIND104"),
+        serde_json::json!(["noxfile.py", "pyproject.toml"])
+    );
+}
+
+#[test]
 fn all_selects_the_catalog_and_respects_exceptions() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

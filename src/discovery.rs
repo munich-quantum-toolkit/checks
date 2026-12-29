@@ -22,7 +22,7 @@ use crate::{
 };
 use anyhow::Result;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
 };
 
@@ -75,6 +75,30 @@ fn rst_source(path: &str) -> bool {
     ];
     (path.starts_with("docs/") || path.starts_with("doc/"))
         && !path.split('/').any(|part| SKIP.contains(&part))
+}
+
+// A plan probes each candidate once, including missing higher-priority configs.
+#[derive(Default)]
+pub(super) struct Configs(BTreeMap<&'static str, bool>);
+
+impl Configs {
+    pub(super) fn present(&mut self, path: &'static str) -> Result<bool> {
+        if let Some(&known) = self.0.get(path) {
+            return Ok(known);
+        }
+        let exists = Path::new(path).try_exists()?;
+        self.0.insert(path, exists);
+        Ok(exists)
+    }
+
+    pub(super) fn first(&mut self, paths: &[&'static str]) -> Result<Option<&'static str>> {
+        for &path in paths {
+            if self.present(path)? {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
+    }
 }
 
 #[derive(Default)]
