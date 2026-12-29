@@ -16,7 +16,10 @@
 // limitations under the License.
 
 use super::{Check, Finding, Fix, Project, Rule, Source};
-use crate::rules::package::{canonical, valid_name};
+use crate::rules::{
+    package::{PATH, canonical, valid_name},
+    selectors,
+};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -35,6 +38,25 @@ pub const MISSING: Rule = rule!(
         applies: |_| true,
         metadata: "pyproject.toml",
         run: |path, source, inputs| Ok(missing(path, source, inputs.project()?)),
+    },
+);
+
+pub const SELECTOR: Rule = rule!(
+    "DOC109",
+    "documented-dependency-selector",
+    Fix::Migration,
+    Check::ProjectDocs {
+        applies: |_| true,
+        metadata: PATH,
+        run: |path, source, inputs| {
+            if !selectors::candidate(source) {
+                return Ok(vec![]);
+            }
+            let project = inputs.project()?;
+            Ok(super::commands(source)
+                .flat_map(|line| selectors::shell(&SELECTOR, path, source, line, project))
+                .collect())
+        },
     },
 );
 

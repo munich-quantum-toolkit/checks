@@ -64,6 +64,7 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
             &SELECTOR,
             "noxfile.py",
             source,
+            "uv sync",
             &args,
             project,
         ));

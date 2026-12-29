@@ -73,7 +73,8 @@ the MQT C++ workflows against `CMakePresets.json`. [CI111](rules/CI111.md) and
 releases. [CI113](rules/CI113.md) checks the builder paths used for
 documentation publication. [CI114](rules/CI114.md) checks the builder's Nox
 session. [CI115](rules/CI115.md) removes explicit C++ inputs that match the MQT
-Workflows defaults.
+Workflows defaults. [CI116](rules/CI116.md) checks group and extra names in
+workflow commands against the root Python project.
 
 ### CMAKE · Native dependencies
 
@@ -125,7 +126,8 @@ configure repo-review. [DOC102](rules/DOC102.md) checks arXiv citations.
 badge shows the status of the linked project. [DOC107](rules/DOC107.md) checks
 relative links and images in a root `README.md` used as the package description.
 [DOC108](rules/DOC108.md) flags each reStructuredText page in `docs/` and
-`doc/`.
+`doc/`. [DOC109](rules/DOC109.md) checks group and extra names in documented uv
+and pip commands.
 
 ### LINT · Python lint policy
 

@@ -48,6 +48,9 @@ pub(super) const ACTION: &str = "re-actors/alls-green@";
 #[derive(Deserialize)]
 pub(super) struct Step {
     pub(super) uses: Option<Spanned<String>>,
+    pub(super) run: Option<Spanned<String>>,
+    #[serde(rename = "working-directory")]
+    pub(super) working_directory: Option<Value>,
     #[serde(default)]
     with: Options,
 }

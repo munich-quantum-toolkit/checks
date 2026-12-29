@@ -19,6 +19,78 @@ use super::{check, check_json, parse_json};
 use std::fs;
 
 #[test]
+fn workflow_selectors_use_root_shell_commands_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let path = ".github/workflows/test.yml";
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let source = r#"jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: uv sync --extra=build
+      - run: |
+          uv venv
+          uv pip install --python .venv/bin/python --group BUILD dist/*.whl
+          uv run --group test python -m demo --group child
+      - run: >-
+          uv run --locked --python 3.13 --no-dev --group TEST
+          python -m pytest
+      - run: "uv export --only-group=tset"
+      - run: uv sync --group elsewhere
+        working-directory: subdir
+      - run: |
+          cd other
+          uv run --group other pytest
+      - run: echo "uv sync --group text"
+  other:
+    defaults:
+      run:
+        working-directory: other
+    steps:
+      - run: uv sync --group other
+"#
+    .replace('\n', "\r\n");
+    fs::write(root.join(path), &source).unwrap();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nname='demo'\n[dependency-groups]\nbuild=[]\ntest=[]\n",
+    )
+    .unwrap();
+    let args = [
+        "--select",
+        "CI116",
+        "--strict",
+        "--fix",
+        "--allow-migration",
+        "CI116",
+    ];
+    let result = check_json(root, &[&args[..3], &["pyproject.toml"]].concat(), 1);
+    let lines: Vec<_> = result["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["primary"]["line"].as_u64().unwrap())
+        .collect();
+    assert_eq!(lines, [5, 8, 11, 13]);
+    let remaining = check_json(root, &[&args[..], &[path]].concat(), 1);
+    assert_eq!(remaining["diagnostics"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        fs::read_to_string(root.join(path)).unwrap(),
+        source
+            .replace("--extra=build", "--group=build")
+            .replace("--group BUILD", "--group build")
+            .replace("--group TEST", "--group test")
+    );
+    fs::write(
+        root.join(path),
+        format!("defaults:\n  run:\n    working-directory: other\n{source}"),
+    )
+    .unwrap();
+    check_json(root, &args, 0);
+}
+
+#[test]
 fn ci101_requires_a_runnable_ty_hook() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
