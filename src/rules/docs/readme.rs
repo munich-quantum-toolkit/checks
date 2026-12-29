@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{
-    Check, Event, Finding, Fix, Project, Regex, Rule, Source, Tag, events, inline_destination,
+    Check, Event, Fix, Project, Regex, Rule, Source, Tag, Violation, events, inline_destination,
     package,
 };
 use html5gum::{DefaultEmitter, Token, Tokenizer};
@@ -57,7 +57,7 @@ pub(super) fn target(repo: &str, url: &str, image: bool) -> Option<String> {
     }
 }
 
-fn check(path: &str, source: &str, project: &Project) -> Vec<Finding> {
+fn check(path: &str, source: &str, project: &Project) -> Vec<Violation> {
     let Some(readme) = project.get(&["project", "readme"]) else {
         return vec![];
     };
@@ -83,9 +83,7 @@ fn check(path: &str, source: &str, project: &Project) -> Vec<Finding> {
         let replacement = repo
             .filter(|_| &source[span.clone()] == url)
             .and_then(|repo| target(repo, url, image));
-        findings.push(Finding {
-            code: RULE.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: file.span(span),
             related: None,
             message: format!("Relative link `{url}` resolves against PyPI"),

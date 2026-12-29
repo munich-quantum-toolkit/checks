@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{
-    Check, Finding, Fix, NoxFile, Project, Rule, Span, keyword, literal, nodes, sync::test_calls,
+    Check, Fix, NoxFile, Project, Rule, Span, Violation, keyword, literal, nodes, sync::test_calls,
 };
 use crate::rules::{
     numeric_version,
@@ -118,7 +118,7 @@ pub(super) fn resolve<'a>(
     result
 }
 
-fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
+fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
     let Some((floor, requirement)) = project.python_minimum() else {
         return vec![];
     };
@@ -160,9 +160,7 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
                 range.end = next.start_byte();
                 replacement = Some(String::new());
             }
-            findings.push(Finding {
-                code: VERSION.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary: Span::new("noxfile.py", source, range),
                 related: Some(Span::new(PATH, project.doc.raw(), requirement.clone())),
                 message: format!(

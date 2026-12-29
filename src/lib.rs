@@ -23,7 +23,7 @@ pub mod rules;
 
 use anyhow::{Context, Result, ensure};
 use config::Settings;
-use diagnostic::{Finding, Report};
+use diagnostic::{Finding, Report, Violation};
 use discovery::Tree;
 use rules::{
     Analysis, Check, CppFile, DEPENDENCIES, Dependencies, INSTALL, Release, Rule, SETUP, Sdk,
@@ -438,7 +438,7 @@ impl Plan {
                     Check::Nox(check) => check(nox()?, inputs.project()?, &mut report.skipped),
                     Check::Script(check) => check(nox()?)?,
                 };
-                report.diagnostics.extend(self.checked(path, rule, found)?);
+                self.record(&mut report.diagnostics, path, rule, found)?;
             }
         }
         report.diagnostics.extend(self.check_cpp(&mut native)?);
@@ -448,23 +448,44 @@ impl Plan {
         Ok(report)
     }
 
-    fn checked(&self, path: &str, rule: &Rule, mut found: Vec<Finding>) -> Result<Vec<Finding>> {
-        for finding in &mut found {
+    fn record(
+        &self,
+        out: &mut Vec<Finding>,
+        path: &str,
+        rule: &Rule,
+        found: Vec<Violation>,
+    ) -> Result<()> {
+        if found.is_empty() {
+            return Ok(());
+        }
+        let severity = self
+            .settings
+            .severity
+            .get(rule.code)
+            .copied()
+            .unwrap_or_default();
+        for violation in found {
             ensure!(
-                finding.code == rule.code && finding.primary.path == path,
+                violation.primary.path == path,
                 "Invalid finding from {}",
                 rule.code
             );
             ensure!(
-                finding.replacement.is_none() || rule.fix != rules::Fix::None,
+                violation.replacement.is_none() || rule.fix != rules::Fix::None,
                 "Undeclared edit from {}",
                 rule.code
             );
-            if let Some(severity) = self.settings.severity.get(rule.code) {
-                finding.severity = *severity;
-            }
+            out.push(Finding {
+                code: rule.code,
+                severity,
+                message: violation.message,
+                primary: violation.primary,
+                related: violation.related,
+                help: violation.help,
+                replacement: violation.replacement,
+            });
         }
-        Ok(found)
+        Ok(())
     }
 
     fn check_cpp(&self, jobs: &mut [NativeJob<'_>]) -> Result<Vec<Finding>> {
@@ -488,7 +509,7 @@ impl Plan {
                         CppFile::parse(path, source, active.iter().map(|(rule, _)| *rule))?
                 {
                     for &(rule, run) in &active {
-                        out.extend(self.checked(path, rule, run(&file))?);
+                        self.record(&mut out, path, rule, run(&file))?;
                     }
                 }
                 active.clear();

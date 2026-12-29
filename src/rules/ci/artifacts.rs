@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, insert_before, yaml_range};
+use super::{Analysis, Check, Fix, Rule, Span, Violation, Workflow, insert_before, yaml_range};
 use crate::rules::unquote;
 use anyhow::Result;
 
@@ -30,7 +30,7 @@ pub const RULE: Rule = rule!(
     },
 );
 
-fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
+fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
     for step in wf.jobs.values().flat_map(|job| &job.steps) {
@@ -63,14 +63,12 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
                 wf.has_anchors,
             )
         };
-        findings.push(Finding {
-            code: RULE.code,
+        findings.push(Violation {
             primary: Span::new(path, source, range),
             message: "An artifact upload can succeed without producing any files".into(),
             help: "Set `if-no-files-found: error` on the upload step".into(),
             replacement,
             related: None,
-            severity: Default::default(),
         });
     }
     Ok(findings)

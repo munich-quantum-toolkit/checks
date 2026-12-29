@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, location, yaml_range};
+use super::{Analysis, Check, Fix, Rule, Span, Violation, Workflow, location, yaml_range};
 use anyhow::Result;
 use std::{collections::BTreeSet, ops::Range};
 
@@ -70,7 +70,7 @@ fn check(
     inputs: &Analysis,
     skipped: &mut Vec<String>,
     rule: &Rule,
-) -> Result<Vec<Finding>> {
+) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
     for (job, call) in &workflow.jobs {
@@ -106,9 +106,7 @@ fn check(
                     let message = format!(
                         "Job `{job}` needs a JSON array of Nox session names for `{field}`"
                     );
-                    findings.push(Finding {
-                        code: FORMAT.code,
-                        severity: Default::default(),
+                    findings.push(Violation {
                         primary: Span::new(path, source, range.clone()),
                         related: None,
                         message,
@@ -141,9 +139,7 @@ fn check(
                 );
                 let bytes =
                     super::quoted_range(source, &range, &name).unwrap_or_else(|| range.clone());
-                findings.push(Finding {
-                    code: MISSING.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: Span::new(path, source, bytes),
                     related: None,
                     message,

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Span, Value};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Span, Value, Violation};
 use crate::rules::{ci::yaml_range, package::PATH};
 use anyhow::Result;
 use globset::Glob;
@@ -75,7 +75,7 @@ fn validates(hook: &Hook, defaults: &[String]) -> bool {
         && includes(hook.files.as_ref(), hook.exclude.as_ref())
 }
 
-fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
     if !inputs.files.contains_key(PATH) {
         return Ok(vec![]);
     }
@@ -108,9 +108,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
             };
         }
     }
-    Ok(vec![Finding {
-        code: RULE.code,
-        severity: Default::default(),
+    Ok(vec![Violation {
         primary: Span::new(path, source, range.unwrap_or_default()),
         related: None,
         message: "Expected the shared `validate-pyproject` hook to check `pyproject.toml`".into(),

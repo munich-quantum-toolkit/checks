@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Check, Finding, Fix, Project, Rule, Source};
+use super::{Check, Fix, Project, Rule, Source, Violation};
 use crate::rules::{
     package::{PATH, canonical, valid_name},
     selectors,
@@ -54,7 +54,7 @@ pub const SELECTOR: Rule = rule!(
             }
             let project = inputs.project()?;
             Ok(super::commands(source)
-                .flat_map(|line| selectors::shell(&SELECTOR, path, source, line, project))
+                .flat_map(|line| selectors::shell(path, source, line, project))
                 .collect())
         },
     },
@@ -111,7 +111,7 @@ fn examples(source: &str) -> Vec<Requirement<'_>> {
     found
 }
 
-fn quotes(path: &str, source: &str) -> Vec<Finding> {
+fn quotes(path: &str, source: &str) -> Vec<Violation> {
     if matches!(path, "CHANGELOG.md" | "UPGRADING.md") {
         return vec![];
     }
@@ -119,9 +119,7 @@ fn quotes(path: &str, source: &str) -> Vec<Finding> {
     examples(source)
         .into_iter()
         .filter(|r| !r.quoted)
-        .map(|r| Finding {
-            code: QUOTES.code,
-            severity: Default::default(),
+        .map(|r| Violation {
             primary: file.span(source.substr_range(r.raw).unwrap().into()),
             related: None,
             message: "Shells can expand brackets in an unquoted dependency".into(),
@@ -131,7 +129,7 @@ fn quotes(path: &str, source: &str) -> Vec<Finding> {
         .collect()
 }
 
-fn missing(path: &str, source: &str, project: &Project) -> Vec<Finding> {
+fn missing(path: &str, source: &str, project: &Project) -> Vec<Violation> {
     let mut findings = Vec::new();
     let requirements = examples(source);
     if requirements.is_empty() {
@@ -148,9 +146,7 @@ fn missing(path: &str, source: &str, project: &Project) -> Vec<Finding> {
         }
         for extra in req.extras.split(',') {
             if !known.contains_key(&canonical(extra)) {
-                findings.push(Finding {
-                    code: MISSING.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: file.span(source.substr_range(extra).unwrap().into()),
                     related: None,
                     message: format!("`{name}` does not declare the `{extra}` extra"),

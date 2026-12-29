@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Rule, Span};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation};
 use crate::rules::{ci::yaml_range, package::PATH, selectors, unquote};
 use anyhow::Result;
 
@@ -51,7 +51,7 @@ pub const FILENAMES: Rule = rule!(
     },
 );
 
-fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
+fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
     let Some(path) = inputs.hook_config() else {
         return Ok(vec![]);
     };
@@ -86,9 +86,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
                 } else {
                     yaml_range(flag, source)?
                 };
-                findings.push(Finding {
-                    code: rule.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: Span::new(path, source, bytes.clone()),
                     related: None,
                     message: "The ty hook passes filenames to `uv check`, which accepts no paths"
@@ -117,7 +115,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
                 .collect::<Option<Vec<_>>>();
             if let Some(args) = args {
                 let mut found =
-                    selectors::check(rule, path, source, "uv check", &args, inputs.project()?);
+                    selectors::check(path, source, "uv check", &args, inputs.project()?);
                 if hooks.has_anchors {
                     for finding in &mut found {
                         finding.replacement = None;

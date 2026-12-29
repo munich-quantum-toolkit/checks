@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, Rule, Span, Workflow, yaml_range};
+use super::{Analysis, Check, Fix, Rule, Span, Violation, Workflow, yaml_range};
 use anyhow::Result;
 use serde_json::Value;
 
@@ -53,7 +53,7 @@ fn inherited(workflow: &str, key: &str, value: &Value) -> bool {
     }
 }
 
-fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
+fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let mut findings = Vec::new();
     for (job, call) in &wf.jobs {
@@ -75,9 +75,7 @@ fn check(wf: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
             let span = yaml_range(input, source)?;
             let line = crate::rules::setting_line(source, &span, key).filter(|_| !wf.has_anchors);
             let replacement = line.is_some().then(String::new);
-            findings.push(Finding {
-                code: REDUNDANT.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary: Span::new(path, source, line.unwrap_or(span)),
                 related: None,
                 message: format!(

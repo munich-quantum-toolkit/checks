@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Hooks, Rule, Span, field_range};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Hooks, Rule, Span, Violation, field_range};
 use crate::rules::{lint::newline, unquote};
 use anyhow::Result;
 use std::ops::Range;
@@ -74,7 +74,7 @@ fn active(hook: &Hook, hooks: &Hooks) -> bool {
         && hook.pass_filenames.as_ref().is_none_or(|v| v.value)
 }
 
-fn whitespace(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn whitespace(inputs: &Analysis) -> Result<Vec<Violation>> {
     let Some(path) = inputs.hook_config() else {
         return Ok(vec![]);
     };
@@ -106,9 +106,7 @@ fn whitespace(inputs: &Analysis) -> Result<Vec<Finding>> {
             };
             (range.end..range.end, edit)
         };
-        findings.push(Finding {
-            code: WHITESPACE.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(path, source, range),
             related: None,
             message: format!("The `{name}` hook leaves whitespace fixes unstaged"),
@@ -119,7 +117,7 @@ fn whitespace(inputs: &Analysis) -> Result<Vec<Finding>> {
     Ok(findings)
 }
 
-fn conflict(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn conflict(inputs: &Analysis) -> Result<Vec<Violation>> {
     let Some(path) = inputs.hook_config() else {
         return Ok(vec![]);
     };
@@ -165,9 +163,7 @@ fn conflict(inputs: &Analysis) -> Result<Vec<Finding>> {
         setting(path, source, &range, item, "args", args)
             .map(|extra| format!("{}{extra}", &source[range.clone()]))
     };
-    Ok(vec![Finding {
-        code: CONFLICT.code,
-        severity: Default::default(),
+    Ok(vec![Violation {
         primary: Span::new(path, source, range),
         related: None,
         message: "Ordinary commits can skip the merge conflict check".into(),

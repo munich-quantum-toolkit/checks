@@ -25,7 +25,7 @@ pub(super) mod ty;
 use super::{Analysis, Check, Fix, Rule, bind::STUBS};
 use crate::{
     HOOK_CONFIGS,
-    diagnostic::{Finding, Span},
+    diagnostic::{Span, Violation},
 };
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -229,7 +229,7 @@ pub const FILTERED: Rule = rule!(
     },
 );
 
-fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
+fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Violation>> {
     let Some(file) = inputs.nox()? else {
         return Ok(vec![]);
     };
@@ -261,9 +261,7 @@ fn check(inputs: &Analysis, rule: &Rule) -> Result<Vec<Finding>> {
         };
         let path = inputs.hook_config().unwrap_or(".pre-commit-config.yaml");
         let related = hook.and_then(|h| super::ci::location(path, &inputs.files[path], h).ok());
-        findings.push(Finding {
-            code: rule.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(
                 "noxfile.py",
                 file.source,

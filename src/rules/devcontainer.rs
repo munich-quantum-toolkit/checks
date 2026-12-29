@@ -20,7 +20,7 @@ use super::{
     package::{UV_CONFIGS, UV_MINIMUM},
     version_triplet,
 };
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use anyhow::Result;
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
@@ -58,7 +58,7 @@ pub(super) fn instruction<'a>(source: &'a str, pattern: &Regex) -> Option<Captur
     (!previous.is_some_and(|s| s.ends_with('\\'))).then_some(captures)
 }
 
-fn uv(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn uv(inputs: &Analysis) -> Result<Vec<Violation>> {
     static COPY: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"(?m-u)^[ \t]*(?i:COPY)[ \t]+--from=ghcr\.io/astral-sh/uv:([0-9.]+)",
@@ -101,9 +101,7 @@ fn uv(inputs: &Analysis) -> Result<Vec<Finding>> {
         return Ok(vec![]);
     }
     let minimum = format!("{major}.{minor}.{patch}");
-    Ok(vec![Finding {
-        code: UV.code,
-        severity: Default::default(),
+    Ok(vec![Violation {
         primary: Span::new(DOCKERFILE, source, pin.range()),
         related,
         message: format!(

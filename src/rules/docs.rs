@@ -21,7 +21,7 @@ pub(super) mod readme;
 pub(super) mod urls;
 
 use super::{Check, Fix, Project, Rule, package};
-use crate::diagnostic::{Finding, Source, Span};
+use crate::diagnostic::{Source, Span, Violation};
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::{ops::Range, sync::LazyLock};
@@ -59,7 +59,7 @@ pub const WAIVER: Rule = rule!(
     "rst-review-waiver",
     Fix::Migration,
     Check::MarkdownProject(|project| {
-        project.missing_waiver(&WAIVER, "PC170", "Documentation uses MyST Markdown")
+        project.missing_waiver("PC170", "Documentation uses MyST Markdown")
     }),
 );
 
@@ -67,9 +67,7 @@ pub const RST: Rule = rule!(
     "DOC108",
     "restructuredtext-page",
     Fix::None,
-    Check::Rst(|path, source| vec![Finding {
-        code: RST.code,
-        severity: Default::default(),
+    Check::Rst(|path, source| vec![Violation {
         primary: Source::new(path, source).span(0..0),
         related: None,
         message: "Documentation page uses reStructuredText".into(),
@@ -85,7 +83,7 @@ pub const RULE: Rule = rule!(
     Check::Markdown(check),
 );
 
-fn check(path: &str, source: &str) -> Vec<Finding> {
+fn check(path: &str, source: &str) -> Vec<Violation> {
     static URL: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
             r"^https://arxiv\.org/(?:html|pdf)/((?:[0-9]{4}\.[0-9]{4,5}|[a-z-]+/[0-9]{7})(?:v[0-9]+)?)(?:\.pdf)?$"
@@ -119,9 +117,7 @@ fn check(path: &str, source: &str) -> Vec<Finding> {
         {
             continue;
         }
-        findings.push(Finding {
-            code: RULE.code,
-            severity: Default::default(),
+        findings.push(Violation {
             help: "Review the destination and preserve intentional download links".into(),
             primary: file.span(dest),
             related: None,
@@ -160,7 +156,7 @@ fn badge_project(url: &str, package: Option<&str>) -> Option<String> {
     Some(host.to_owned())
 }
 
-fn badges(path: &str, source: &str, project: &Project) -> Vec<Finding> {
+fn badges(path: &str, source: &str, project: &Project) -> Vec<Violation> {
     const PREFIX: &str = "https://img.shields.io/readthedocs/";
     if !source.contains(PREFIX) {
         return Vec::new();
@@ -196,9 +192,7 @@ fn badges(path: &str, source: &str, project: &Project) -> Vec<Finding> {
                     let start = dest.start + PREFIX.len();
                     start..start + badge.len()
                 });
-                findings.push(Finding {
-                    code: BADGE.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: file.span(edit.clone().unwrap_or(span)),
                     related: None,
                     message: format!(

@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, Names, PATH, Result, Rule, Source};
+use super::{Analysis, Check, Fix, Names, PATH, Result, Rule, Source, Violation};
 use serde_json::{Value, value::RawValue};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,7 +41,7 @@ pub const RETRY: Rule = rule!(
     },
 );
 
-fn retries(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn retries(inputs: &Analysis) -> Result<Vec<Violation>> {
     let presets = inputs.presets()?;
     if presets.includes_files() {
         return Ok(vec![]);
@@ -74,9 +74,7 @@ fn retries(inputs: &Analysis) -> Result<Vec<Finding>> {
             } else {
                 None
             };
-            Ok(Finding {
-                code: RETRY.code,
-                severity: Default::default(),
+            Ok(Violation {
                 primary: file.span(
                     source
                         .substr_range(token.unwrap_or(repeat.get()))
@@ -153,7 +151,7 @@ impl Names {
     }
 }
 
-fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
     let presets = inputs.presets()?;
     if presets.includes_files() {
         return Ok(vec![]);
@@ -178,9 +176,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
         .into_iter()
         .map(|(i, names)| {
             let (token, text) = edit(raw[i])?;
-            Ok(Finding {
-                code: NONEMPTY.code,
-                severity: Default::default(),
+            Ok(Violation {
                 primary: file.span(source.substr_range(token).unwrap().into()),
                 related: None,
                 message: format!(

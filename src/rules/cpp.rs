@@ -16,12 +16,12 @@
 // limitations under the License.
 
 use super::{Check, Fix, Rule, includes};
-use crate::diagnostic::{Finding, Source};
+use crate::diagnostic::{Source, Violation};
 use anyhow::{Context, Result};
 use regex::Regex;
 use std::{ops::Range, path::Path, sync::LazyLock};
 
-const fn suppression(run: fn(&CppFile) -> Vec<Finding>) -> Check {
+const fn suppression(run: fn(&CppFile) -> Vec<Violation>) -> Check {
     Check::Cpp {
         applies: |_, source| candidates(source).next().is_some(),
         run,
@@ -52,7 +52,6 @@ pub const BLANKET: Rule = rule!(
     Fix::Safe,
     suppression(|file| {
         file.findings(
-            BLANKET.code,
             &file.comments.blanket,
             "This suppression silences every clang-tidy check",
             "Name the specific checks or remove the suppression",
@@ -70,7 +69,6 @@ pub const SPACING: Rule = rule!(
     Fix::Safe,
     suppression(|file| {
         file.findings(
-            SPACING.code,
             &file.comments.spacing,
             "Whitespace makes clang-tidy ignore this check list",
             "Attach the list directly to the suppression",
@@ -85,7 +83,6 @@ pub const DOC_COMMENT: Rule = rule!(
     Fix::Safe,
     suppression(|file| {
         file.findings(
-            DOC_COMMENT.code,
             &file.comments.doc,
             "A clang-tidy suppression uses a documentation comment",
             "Use an ordinary line comment for the suppression",
@@ -188,9 +185,8 @@ fn command_ranges(file: &CppFile, pattern: &Regex) -> Vec<Range<usize>> {
     ranges
 }
 
-fn commands(file: &CppFile) -> Vec<Finding> {
+fn commands(file: &CppFile) -> Vec<Violation> {
     file.findings(
-        COMMAND.code,
         &command_ranges(file, &COMMANDS),
         "This Doxygen command uses a different spelling",
         "Use the @ prefix, @return for results and @throws for exceptions",
@@ -221,7 +217,7 @@ fn single_sentence(text: &str) -> bool {
         .any(|s| s.starts_with(char::is_whitespace))
 }
 
-fn implicit_briefs(file: &CppFile) -> Vec<Finding> {
+fn implicit_briefs(file: &CppFile) -> Vec<Violation> {
     static PATTERN: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"^[ \t]*(///) (@brief )[A-Za-z0-9]").unwrap());
     let source = file.source.text;
@@ -236,7 +232,6 @@ fn implicit_briefs(file: &CppFile) -> Vec<Finding> {
             && lines.next().and_then(doc_line).is_none()
     });
     file.findings(
-        BRIEF.code,
         &ranges,
         "An isolated /// line is already a Doxygen summary",
         "Remove the redundant @brief command",
@@ -262,7 +257,7 @@ fn blocks(source: &str) -> impl Iterator<Item = usize> + '_ {
         .filter_map(|(i, _)| source[i + 2..].starts_with(['*', '!']).then_some(i))
 }
 
-fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
+fn doc_block(file: &CppFile, start: usize) -> Option<Violation> {
     let source = file.source.text;
     let node = file
         .tree
@@ -325,9 +320,7 @@ fn doc_block(file: &CppFile, start: usize) -> Option<Finding> {
         let newline = if before.ends_with('\r') { "\r\n" } else { "\n" };
         *lines = format!("{newline}{indent}{lines}");
     }
-    Some(Finding {
-        code: BLOCK.code,
-        severity: Default::default(),
+    Some(Violation {
         primary: file.source.span(span),
         related: None,
         message: "Documentation uses a block comment".into(),
@@ -551,17 +544,14 @@ impl<'a> CppFile<'a> {
 
     fn findings(
         &self,
-        code: &'static str,
         ranges: &[Range<usize>],
         message: &str,
         help: &str,
         replacement: fn(&str) -> Option<String>,
-    ) -> Vec<Finding> {
+    ) -> Vec<Violation> {
         ranges
             .iter()
-            .map(|bytes| Finding {
-                code,
-                severity: Default::default(),
+            .map(|bytes| Violation {
                 primary: self.source.span(bytes.clone()),
                 related: None,
                 message: message.into(),

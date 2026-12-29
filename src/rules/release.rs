@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Rule, version_triplet};
-use crate::diagnostic::{Finding, Source};
+use crate::diagnostic::{Source, Violation};
 use pulldown_cmark::{BrokenLink, CowStr, Event, LinkType, OffsetIter, Options, Parser, Tag};
 use regex::Regex;
 use std::collections::BTreeSet;
@@ -88,7 +88,7 @@ static PR: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-fn targets(file: &Release) -> Vec<Finding> {
+fn targets(file: &Release) -> Vec<Violation> {
     let mut findings = Vec::new();
     for (_, def) in file.parser.reference_definitions().iter() {
         let Some(parts) = PR.captures(&file.source.text[def.span.clone()]) else {
@@ -99,9 +99,7 @@ fn targets(file: &Release) -> Vec<Finding> {
         }
         let number = parts.name("number").unwrap();
         let start = def.span.start + number.start();
-        findings.push(Finding {
-            code: TARGET.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: file.source.span(start..start + number.len()),
             related: None,
             message: format!(
@@ -130,7 +128,7 @@ pub const CONTRIBUTORS: Rule = rule!(
     Check::Release(contributors),
 );
 
-fn pull_requests(file: &Release) -> Vec<Finding> {
+fn pull_requests(file: &Release) -> Vec<Violation> {
     static HEADER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
             r"(?im)^<!--[ \t]*(?:PR|pull request) links(?: \(sorted by PR number in descending order\))?[ \t]*-->(?:[ \t]*\r?\n)+",
@@ -140,7 +138,6 @@ fn pull_requests(file: &Release) -> Vec<Finding> {
     sorted_section(
         file,
         (HEADER.find_iter(file.source.text).map(|m| m.end()), &["[#"]),
-        &PULL_REQUESTS,
         "Order PR link definitions by descending PR number",
         |line| {
             let parts = PR.captures(line)?;
@@ -159,7 +156,7 @@ fn pull_requests(file: &Release) -> Vec<Finding> {
     )
 }
 
-fn contributors(file: &Release) -> Vec<Finding> {
+fn contributors(file: &Release) -> Vec<Violation> {
     static HEADER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)^<!--\s*contributors?(?: links)?(?: \(sorted alphabetically\))?\s*-->$")
             .unwrap()
@@ -203,9 +200,7 @@ fn contributors(file: &Release) -> Vec<Finding> {
                 format!("{gap}{TITLE}{newline}{newline}"),
             )
         };
-        findings.push(Finding {
-            code: CONTRIBUTORS.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: file.source.span(range),
             related: None,
             message: "Mark contributor links as sorted alphabetically".into(),
@@ -216,7 +211,6 @@ fn contributors(file: &Release) -> Vec<Finding> {
     findings.extend(sorted_section(
         file,
         (starts, &["[**@", "[@"]),
-        &CONTRIBUTORS,
         "Order contributor link definitions alphabetically by GitHub login",
         |line| {
             // REL105 may be changing labels within this block in the same pass.
@@ -232,10 +226,9 @@ fn contributors(file: &Release) -> Vec<Finding> {
 fn sorted_section<'a, K: Ord>(
     file: &Release<'a>,
     (starts, prefixes): (impl IntoIterator<Item = usize>, &[&str]),
-    rule: &Rule,
     message: &str,
     key: impl Fn(&'a str) -> Option<(&'a str, K)>,
-) -> Vec<Finding> {
+) -> Vec<Violation> {
     let mut findings = Vec::new();
     let source = file.source.text;
     let defs = file.parser.reference_definitions();
@@ -290,9 +283,7 @@ fn sorted_section<'a, K: Ord>(
             .map(|(_, row)| *row)
             .collect::<Vec<_>>()
             .join(newline);
-        findings.push(Finding {
-            code: rule.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: file.source.span(start..start + replacement.len()),
             related: None,
             message: message.into(),
@@ -328,7 +319,7 @@ pub const EMPHASIS: Rule = rule!(
     Check::Release(emphasis),
 );
 
-fn emphasis(file: &Release) -> Vec<Finding> {
+fn emphasis(file: &Release) -> Vec<Violation> {
     let source = file.source.text;
     let defs = file.parser.reference_definitions();
     // Renaming a plain definition must leave no other use of its old label.
@@ -375,9 +366,7 @@ fn emphasis(file: &Release) -> Vec<Finding> {
         let related = target
             .filter(|def| def.span.start != span.start)
             .map(|def| file.source.span(def.span.clone()));
-        findings.push(Finding {
-            code: EMPHASIS.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: file.source.span(span),
             related,
             message: format!("Use bold emphasis for contributor `@{login}`"),
@@ -404,9 +393,7 @@ pub const PR_PATH: Rule = rule!(
                 }
                 let segment = parts.name(if missing { "project" } else { "path" })?;
                 let start = def.span.start + segment.start();
-                Some(Finding {
-                    code: PR_PATH.code,
-                    severity: Default::default(),
+                Some(Violation {
                     primary: file.source.span(start..start + segment.len()),
                     related: None,
                     message: if missing {
@@ -447,9 +434,7 @@ pub const SINGLE_TAG: Rule = rule!(
                 }
                 let path = parts.name("path")?;
                 let start = def.span.start + path.start();
-                Some(Finding {
-                    code: SINGLE_TAG.code,
-                    severity: Default::default(),
+                Some(Violation {
                     primary: file.source.span(start..start + path.len()),
                     related: None,
                     message: format!("Release [{label}] links to a comparison with a single tag"),

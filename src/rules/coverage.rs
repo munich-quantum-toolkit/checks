@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Project, Rule, package::PATH};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use std::ops::Range;
 use toml_edit::{Item, TableLike};
 
@@ -34,7 +34,7 @@ pub const EXCLUSIONS: Rule = rule!(
     Check::Project(exclusions),
 );
 
-fn exclusions(project: &Project) -> Vec<Finding> {
+fn exclusions(project: &Project) -> Vec<Violation> {
     let Some(report) = project.get(&["tool", "coverage", "report"]) else {
         return vec![];
     };
@@ -52,9 +52,7 @@ fn exclusions(project: &Project) -> Vec<Finding> {
                 _ => return None,
             };
             let (primary, replacement) = project.array_line_edit(item, defaults);
-            Some(Finding {
-                code: EXCLUSIONS.code,
-                severity: Default::default(),
+            Some(Violation {
                 primary,
                 related: None,
                 message: format!("Coverage exclusion `{pattern}` {risk}"),
@@ -66,7 +64,7 @@ fn exclusions(project: &Project) -> Vec<Finding> {
         .collect()
 }
 
-fn misplaced(project: &Project) -> Vec<Finding> {
+fn misplaced(project: &Project) -> Vec<Violation> {
     let source = project.doc.raw();
     let Some(coverage) = project.get(&["tool", "coverage"]) else {
         return vec![];
@@ -74,9 +72,7 @@ fn misplaced(project: &Project) -> Vec<Finding> {
     let Some(table) = coverage.as_table_like() else {
         return vec![];
     };
-    let finding = |names: &str, range, replacement| Finding {
-        code: OPTIONS.code,
-        severity: Default::default(),
+    let finding = |names: &str, range, replacement| Violation {
         primary: Span::new(PATH, source, range),
         related: None,
         message: format!("Coverage.py ignores {names} under [tool.coverage]"),

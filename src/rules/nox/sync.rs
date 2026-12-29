@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{
-    Check, Finding, Fix, NoxFile, Project, Rule, keyword, literal, requested, sequence_arguments,
+    Check, Fix, NoxFile, Project, Rule, Violation, keyword, literal, requested, sequence_arguments,
 };
 use crate::{
     diagnostic::Span,
@@ -43,7 +43,7 @@ fn arguments<'a>(value: tree_sitter::Node, source: &'a str) -> Option<Vec<&'a st
         .collect()
 }
 
-fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
+fn check(file: &NoxFile, project: &Project) -> Vec<Violation> {
     let source = file.source;
     if !source.contains("install_args") {
         return vec![];
@@ -61,7 +61,6 @@ fn check(file: &NoxFile, project: &Project) -> Vec<Finding> {
             args.push("--no-dev");
         }
         findings.extend(super::super::selectors::check(
-            &SELECTOR,
             "noxfile.py",
             source,
             "uv sync",
@@ -126,7 +125,7 @@ fn extras_without_plugin(project: &Project) -> bool {
         .any(|(_, value)| value.as_array().is_none_or(has_plugin))
 }
 
-fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
+fn coverage(project: &Project, file: &NoxFile) -> Vec<Violation> {
     if project
         .get(&["project", "dependencies"])
         .and_then(|v| v.as_array())
@@ -184,9 +183,7 @@ fn coverage(project: &Project, file: &NoxFile) -> Vec<Finding> {
         }
         let (at, replacement) = edit.unzip();
         let range = at.unwrap_or_else(|| group.span().unwrap());
-        findings.push(Finding {
-            code: PYTEST_COV.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(PATH, project.doc.raw(), range),
             related: Some(Span::new("noxfile.py", source, function.byte_range())),
             message: format!(

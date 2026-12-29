@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, Rule, Span, Spanned, Workflow, location, yaml_range};
+use super::{Analysis, Check, Fix, Rule, Span, Spanned, Violation, Workflow, location, yaml_range};
 use anyhow::Result;
 use serde_json::Value;
 
@@ -67,7 +67,7 @@ fn publish(
     path: &str,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
-) -> Result<Vec<Finding>> {
+) -> Result<Vec<Violation>> {
     let mut findings = Vec::new();
     if !triggered(&wf.on, "workflow_run") {
         return Ok(findings);
@@ -95,9 +95,7 @@ fn publish(
         };
         for text in values {
             let mut issue = |message, range| {
-                findings.push(Finding {
-                    code: PUBLISH.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: Span::new(path, source, range),
                     related: None,
                     message,

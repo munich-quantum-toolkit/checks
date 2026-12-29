@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Rule, Span};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Rule, Span, Violation};
 use crate::rules::{ci::yaml_range, lint, tools::PREK, unquote, version_triplet};
 use anyhow::Result;
 
@@ -32,7 +32,7 @@ pub const RULE: Rule = rule!(
 
 const KEY: &str = "minimum_prek_version";
 
-fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn check(inputs: &Analysis) -> Result<Vec<Violation>> {
     let Some(path) = inputs.hook_config() else {
         return Ok(vec![]);
     };
@@ -87,9 +87,7 @@ fn check(inputs: &Analysis) -> Result<Vec<Finding>> {
         .then(|| format!("{KEY}: \"{PREK}\"{nl}{nl}"));
         (start..start, edit)
     };
-    Ok(vec![Finding {
-        code: RULE.code,
-        severity: Default::default(),
+    Ok(vec![Violation {
         primary: Span::new(path, source, range),
         related: None,
         message: format!("The hook configuration must require prek {PREK} or newer"),

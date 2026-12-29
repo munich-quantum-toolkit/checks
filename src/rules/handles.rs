@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule, nodes};
-use crate::diagnostic::Finding;
+use crate::diagnostic::Violation;
 use regex::Regex;
 use std::{
     collections::{HashMap, HashSet},
@@ -116,7 +116,7 @@ pub const PRESENT: Rule = rule!(
     },
 );
 
-fn present<'a>(file: &CppFile<'a>, name: Node, scopes: &mut Scopes<'a>) -> Option<Finding> {
+fn present<'a>(file: &CppFile<'a>, name: Node, scopes: &mut Scopes<'a>) -> Option<Violation> {
     let source = file.source.text;
     let old = &source[name.byte_range()];
     let new = match old {
@@ -144,9 +144,7 @@ fn present<'a>(file: &CppFile<'a>, name: Node, scopes: &mut Scopes<'a>) -> Optio
         "" if imported(file, name, old, scopes) && imported(file, name, new, scopes) => (),
         _ => return None,
     }
-    Some(Finding {
-        code: PRESENT.code,
-        severity: Default::default(),
+    Some(Violation {
         message: format!("`{old}` forwards to `{new}`"),
         help: format!("Use `{new}` for values that can be absent"),
         primary: file.source.span(name.byte_range()),
@@ -334,7 +332,7 @@ fn qualifier_finding<'a>(
     file: &CppFile<'a>,
     qualifier: Node,
     scopes: &mut Scopes<'a>,
-) -> Option<Finding> {
+) -> Option<Violation> {
     let decl = qualifier.parent()?;
     if !matches!(
         decl.kind(),
@@ -367,9 +365,7 @@ fn qualifier_finding<'a>(
                 .len();
         replacement = Some(String::new());
     }
-    Some(Finding {
-        code: CONST.code,
-        severity: Default::default(),
+    Some(Violation {
         primary: file.source.span(span),
         related: None,
         message: format!("Explicit `mlir::{ty}` handle is const-qualified"),
@@ -383,7 +379,7 @@ fn module_finding<'a>(
     name: Node,
     indirect: bool,
     scopes: &mut Scopes<'a>,
-) -> Option<Finding> {
+) -> Option<Violation> {
     let mut declarator = name;
     let mut parent = name.parent()?;
     while matches!(
@@ -407,9 +403,7 @@ fn module_finding<'a>(
     } else {
         (name.byte_range(), None)
     };
-    Some(Finding {
-        code: MODULE.code,
-        severity: Default::default(),
+    Some(Violation {
         primary: file.source.span(span),
         related: None,
         message: format!(

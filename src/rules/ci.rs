@@ -27,7 +27,7 @@ pub(super) mod sessions;
 use super::{Analysis, Check, Fix, Rule, package::PATH, selectors};
 use crate::{
     HOOK_CONFIGS,
-    diagnostic::{Finding, Span},
+    diagnostic::{Span, Violation},
 };
 use anyhow::{Context, Result};
 use regex::Regex;
@@ -283,7 +283,7 @@ pub const SELECTOR: Rule = rule!(
     },
 );
 
-fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Finding>> {
+fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let redirected = |defaults: &Option<Value>| {
         defaults
@@ -310,8 +310,7 @@ fn shell(workflow: &Workflow, path: &str, inputs: &Analysis) -> Result<Vec<Findi
                 continue;
             };
             let decoded = run.value.trim();
-            let mut visit =
-                |line| findings.extend(selectors::shell(&SELECTOR, path, source, line, project));
+            let mut visit = |line| findings.extend(selectors::shell(path, source, line, project));
             // YAML folds some newlines into spaces. Keep byte positions in the original scalar.
             if !decoded.contains('\n')
                 && script
@@ -352,7 +351,7 @@ fn check_ty(
     path: &str,
     inputs: &Analysis,
     skipped: &mut Vec<String>,
-) -> Result<Vec<Finding>> {
+) -> Result<Vec<Violation>> {
     let files = inputs.files;
     let source = &files[path];
     let calls = workflow.lint_jobs(path, &TY_HOOK, skipped);
@@ -377,9 +376,7 @@ fn check_ty(
     };
     let mut findings = Vec::new();
     for (job, uses) in calls {
-        findings.push(Finding {
-            code: TY_HOOK.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: location(path, source, uses)?,
             related: selection
                 .first
@@ -472,7 +469,7 @@ fn check_version(
     path: &str,
     inputs: &Analysis,
     _: &mut Vec<String>,
-) -> Result<Vec<Finding>> {
+) -> Result<Vec<Violation>> {
     let source = &inputs.files[path];
     let minimum = super::version_triplet(&MINIMUM[1..]).unwrap();
     let mut findings = Vec::new();
@@ -516,9 +513,7 @@ fn check_version(
             let updated = raw.replace(&format!("@{revision}"), &format!("@{PIN}"));
             format!("{updated} # {MINIMUM}")
         });
-        findings.push(Finding {
-            code: VERSION.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new(path, source, range),
             related: None,
             message: format!(
@@ -539,7 +534,7 @@ fn check_session(
     inputs: &Analysis,
     skipped: &mut Vec<String>,
     rule: &Rule,
-) -> Result<Vec<Finding>> {
+) -> Result<Vec<Violation>> {
     let (name, helper, calls) = if rule.code == STUBS.code {
         (
             "stubs",
@@ -573,9 +568,7 @@ fn check_session(
     }
     let mut findings = Vec::new();
     for (job, uses) in calls {
-        findings.push(Finding {
-            code: rule.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: location(path, &inputs.files[path], uses)?,
             related: related
                 .map(|(source, function)| Span::new("noxfile.py", source, function.byte_range())),

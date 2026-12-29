@@ -19,7 +19,7 @@ use super::{
     Check, Fix, Project, Rule,
     package::{PATH, valid_name},
 };
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use toml_edit::{Item, TableLike, Value};
 
 pub const WHEEL_PROJECT: Rule = rule!(
@@ -41,9 +41,7 @@ pub const WHEEL_PROJECT: Rule = rule!(
             // A TOML literal keeps shell quotes visible to the other group checks.
             let replacement = (!command.contains('\''))
                 .then(|| format!("'{prefix}--project \"{{package}}\" --{flags}'"));
-            findings.push(Finding {
-                code: WHEEL_PROJECT.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary: Span::new(PATH, project.doc.raw(), span),
                 related: project.group_table(),
                 message: "`before-build` resolves uv groups from the working directory".into(),
@@ -63,7 +61,7 @@ pub const TEST_GROUPS: Rule = rule!(
     Check::Project(test_groups),
 );
 
-fn test_groups(project: &Project) -> Vec<Finding> {
+fn test_groups(project: &Project) -> Vec<Violation> {
     let source = project.doc.raw();
     let mut findings = Vec::new();
     let mut manual = false;
@@ -100,10 +98,8 @@ fn test_groups(project: &Project) -> Vec<Finding> {
         manual |= only_binary
             || source[span.clone()].contains('#')
             || groups.iter().any(|name| project.group(name).is_none());
-        findings.push(Finding {
-            code: TEST_GROUPS.code,
+        findings.push(Violation {
             primary: Span::new(PATH, source, key.start..span.end),
-            severity: Default::default(),
             related: project.group_table(),
             message: "`before-test` installs dependency groups through the shell".into(),
             help: "Use `test-groups` and review any platform-specific installer options".into(),

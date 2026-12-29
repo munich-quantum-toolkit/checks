@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Project, Rule, nodes, package};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -260,7 +260,7 @@ impl<'a> Dependencies<'a> {
         Ok(file)
     }
 
-    fn core_discovery(&self, project: &Project) -> Option<Finding> {
+    fn core_discovery(&self, project: &Project) -> Option<Violation> {
         let pin = self.pins.iter().find(|p| p.finds_core)?;
         let build = project.core_requirement(&["build-system", "requires"])?;
         let minimum = &pin.minimum;
@@ -286,9 +286,7 @@ impl<'a> Dependencies<'a> {
             && revision.parts[1] > minor
             && build.spec.strip_prefix("~=") == Some(revision.text))
         .then(|| revision.text.to_owned());
-        Some(Finding {
-            code: CORE.code,
-            severity: Default::default(),
+        Some(Violation {
             primary: Span::new(PATH, self.source, minimum.range.clone()),
             related: Some(Span::new(package::PATH, project.doc.raw(), build.range)),
             message: format!(
@@ -300,7 +298,7 @@ impl<'a> Dependencies<'a> {
         })
     }
 
-    fn check(&self, rule: &Rule) -> Vec<Finding> {
+    fn check(&self, rule: &Rule) -> Vec<Violation> {
         let mut findings = Vec::new();
         for Pin {
             name,
@@ -313,9 +311,7 @@ impl<'a> Dependencies<'a> {
             let span = |v: &Version| Span::new(PATH, self.source, v.range.clone());
             if revision.parts < minimum.parts {
                 if rule.code == MINIMUM.code {
-                    findings.push(Finding {
-                        code: rule.code,
-                        severity: Default::default(),
+                    findings.push(Violation {
                         primary: span(revision),
                         related: Some(span(minimum)),
                         message: format!(
@@ -330,9 +326,7 @@ impl<'a> Dependencies<'a> {
                 && let Some(version) = version
                 && version.parts != revision.parts
             {
-                findings.push(Finding {
-                    code: rule.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     primary: span(version),
                     related: Some(span(revision)),
                     message: format!(

@@ -18,7 +18,7 @@
 use super::{Analysis, CMAKE_ROOT, Check, Fix, Project, Rule, package::PATH};
 use crate::{
     HOOK_CONFIGS,
-    diagnostic::{Finding, Span},
+    diagnostic::{Span, Violation},
 };
 use anyhow::{Context, Result};
 use std::ops::Range;
@@ -78,7 +78,7 @@ pub const TYPOS: Rule = rule!(
 );
 
 impl Project<'_> {
-    pub(super) fn missing_waiver(&self, rule: &Rule, code: &str, reason: &str) -> Vec<Finding> {
+    pub(super) fn missing_waiver(&self, code: &str, reason: &str) -> Vec<Violation> {
         let Some(root) = self.get(&["tool", "repo-review"]) else {
             return vec![];
         };
@@ -95,9 +95,7 @@ impl Project<'_> {
             _ => (root, format!("ignore.{setting}")),
         };
         let (range, replacement) = super::lint::insert_key(source, table, ignore, code, &line);
-        vec![Finding {
-            code: rule.code,
-            severity: Default::default(),
+        vec![Violation {
             primary: Span::new(PATH, source, range),
             related: None,
             message: format!("Missing repo-review waiver for `{code}`"),
@@ -130,23 +128,17 @@ fn has_renovate(inputs: &Analysis) -> Result<bool> {
     Ok(false)
 }
 
-fn renovate(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn renovate(inputs: &Analysis) -> Result<Vec<Violation>> {
     let project = inputs.project()?;
     if has_renovate(inputs)? {
-        return Ok(project.missing_waiver(
-            &RENOVATE,
-            "GH200",
-            "We use Renovate instead of Dependabot",
-        ));
+        return Ok(project.missing_waiver("GH200", "We use Renovate instead of Dependabot"));
     }
     let (path, source) = PROJECT_FILES
         .iter()
         .find_map(|&p| inputs.files.get_key_value(p))
         .unwrap();
     let range = project.waiver("GH200").map_or(0..0, |(range, _)| range);
-    Ok(vec![Finding {
-        code: RENOVATE.code,
-        severity: Default::default(),
+    Ok(vec![Violation {
         message: "Missing local Renovate configuration".into(),
         primary: Span::new(path, source, range),
         related: None,
@@ -155,7 +147,7 @@ fn renovate(inputs: &Analysis) -> Result<Vec<Finding>> {
     }])
 }
 
-fn typos(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn typos(inputs: &Analysis) -> Result<Vec<Violation>> {
     let project = inputs.project()?;
     let Some((range, reason)) = project.waiver("PC160") else {
         return Ok(vec![]);
@@ -167,9 +159,7 @@ fn typos(inputs: &Analysis) -> Result<Vec<Finding>> {
     {
         return Ok(vec![]);
     }
-    Ok(vec![Finding {
-        code: TYPOS.code,
-        severity: Default::default(),
+    Ok(vec![Violation {
         message: "PC160 mentions typos but no local `typos` hook was found".into(),
         primary: Span::new(PATH, project.doc.raw(), range),
         related: None,

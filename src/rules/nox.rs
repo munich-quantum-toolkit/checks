@@ -21,7 +21,7 @@ mod sync;
 pub use sync::{PYTEST_COV, SELECTOR};
 
 use super::{Check, Fix, Project, Rule, nodes};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use anyhow::{Result, ensure};
 use std::{
     cell::OnceCell,
@@ -91,7 +91,7 @@ fn sequence_arguments<'a>(file: &'a NoxFile) -> Vec<(&'a str, &'a str, Node<'a>)
     arguments
 }
 
-fn sequences(file: &NoxFile) -> Vec<Finding> {
+fn sequences(file: &NoxFile) -> Vec<Violation> {
     let source = file.source;
     let mut findings = Vec::new();
     for (_, name, value) in sequence_arguments(file) {
@@ -103,9 +103,7 @@ fn sequences(file: &NoxFile) -> Vec<Finding> {
             .filter(|s| !s.is_empty() && !s.contains(char::is_whitespace))
             .filter(|s| name != "groups" || super::package::valid_name(s))
             .map(|_| format!("[{raw}]"));
-        findings.push(Finding {
-            code: SEQUENCE.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: Span::new("noxfile.py", source, value.byte_range()),
             message: format!("MQT Nox expands `{name}` one character at a time"),
             help: "Pass a list with one item per argument".into(),
@@ -259,7 +257,7 @@ fn check(
     project: &Project,
     skipped: &mut Vec<String>,
     rule: &Rule,
-) -> Vec<Finding> {
+) -> Vec<Violation> {
     let source = file.source;
     let mut findings = Vec::new();
     if rule.code == SPELLING.code && !source.contains("groups") {
@@ -280,14 +278,12 @@ fn check(
             if rule.code == SPELLING.code {
                 // Implicit groups point at a helper or a boolean, never a group literal.
                 if &source[range.clone()] == name && super::package::valid_name(name) {
-                    findings.extend(project.spelling(rule, &project.groups, name, || {
+                    findings.extend(project.spelling(&project.groups, name, || {
                         Span::new("noxfile.py", source, range)
                     }));
                 }
             } else if !project.has_group(name) {
-                findings.push(Finding {
-                    code: RULE.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     help: "Correct the request or declare the group in pyproject.toml".into(),
                     primary: Span::new("noxfile.py", source, range),
                     related: project.group_table(),

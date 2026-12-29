@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, Fix, Project, Rule, package::PATH};
-use crate::diagnostic::{Finding, Span};
+use crate::diagnostic::{Span, Violation};
 use toml_edit::Item;
 
 pub const NATIVE: Rule = rule!(
@@ -47,7 +47,7 @@ fn scikit_build<'a>(project: &'a Project) -> Option<&'a Item> {
         .filter(|v| v.as_str() == Some("scikit_build_core.build"))
 }
 
-fn check(project: &Project) -> Vec<Finding> {
+fn check(project: &Project) -> Vec<Violation> {
     let Some(backend) = scikit_build(project) else {
         return vec![];
     };
@@ -88,9 +88,7 @@ fn check(project: &Project) -> Vec<Finding> {
     let range = at
         .or_else(|| setting.and_then(Item::span))
         .unwrap_or_else(|| backend.span().unwrap());
-    vec![Finding {
-        code: NATIVE.code,
-        severity: Default::default(),
+    vec![Violation {
         primary: Span::new(PATH, source, range),
         related: None,
         message: format!("Native build cache keys omit {}", missing.join(", ")),
@@ -99,7 +97,7 @@ fn check(project: &Project) -> Vec<Finding> {
     }]
 }
 
-fn directory(project: &Project) -> Option<Finding> {
+fn directory(project: &Project) -> Option<Violation> {
     const TAG: &str = "{wheel_tag}";
     const MODE: &str = "{build_type}";
     scikit_build(project)?;
@@ -128,9 +126,7 @@ fn directory(project: &Project) -> Option<Finding> {
         parts.splice(at..at, missing.iter().copied());
         raw.replace(dir, &parts.join("/"))
     });
-    Some(Finding {
-        code: DIRECTORY.code,
-        severity: Default::default(),
+    Some(Violation {
         primary: Span::new(PATH, source, range),
         related: None,
         message: format!(

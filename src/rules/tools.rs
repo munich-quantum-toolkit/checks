@@ -20,7 +20,7 @@ use super::{
     package::{PATH, canonical, distribution, meets_minimum, release_line, specifier},
     unquote,
 };
-use crate::diagnostic::{Finding, Source};
+use crate::diagnostic::{Source, Violation};
 use std::ops::Range;
 
 pub const DEPENDENCIES: Rule = rule!(
@@ -66,7 +66,7 @@ fn floor(name: &str) -> Option<&'static str> {
     })
 }
 
-fn check(project: &Project) -> Vec<Finding> {
+fn check(project: &Project) -> Vec<Violation> {
     let file = Source::new(PATH, project.doc.raw());
     project
         .get(&["dependency-groups"])
@@ -81,13 +81,13 @@ fn check(project: &Project) -> Vec<Finding> {
             let name = canonical(package);
             let minimum = floor(&name)?;
             let spec = text[package.len()..].trim_start();
-            outdated(&DEPENDENCIES, &file, entry.span()?, &name, spec, minimum)
+            outdated(&file, entry.span()?, &name, spec, minimum)
         })
         .chain(pytest(project, &file))
         .collect()
 }
 
-fn pytest(project: &Project, file: &Source) -> Option<Finding> {
+fn pytest(project: &Project, file: &Source) -> Option<Violation> {
     let section = project.get(&["tool", "pytest"])?;
     let legacy = section.get("ini_options");
     let (range, replacement) = if let Some(value) = legacy.unwrap_or(section).get("minversion") {
@@ -109,9 +109,7 @@ fn pytest(project: &Project, file: &Source) -> Option<Finding> {
             &format!("minversion = \"{PYTEST}\""),
         )?
     };
-    Some(Finding {
-        code: DEPENDENCIES.code,
-        severity: Default::default(),
+    Some(Violation {
         message: format!("Direct pytest runs do not require pytest {PYTEST} or newer"),
         primary: file.span(range),
         related: None,
@@ -121,13 +119,12 @@ fn pytest(project: &Project, file: &Source) -> Option<Finding> {
 }
 
 pub(super) fn outdated(
-    rule: &Rule,
     file: &Source,
     range: Range<usize>,
     name: &str,
     spec: &str,
     minimum: &str,
-) -> Option<Finding> {
+) -> Option<Violation> {
     let bounds = spec.split(';').next()?.trim();
     let bounds = if bounds.starts_with('[') {
         bounds.split_once(']')?.1.trim()
@@ -166,9 +163,7 @@ pub(super) fn outdated(
         Some((end - bounds.len()..end, next))
     };
     let (at, replacement) = edit().unzip();
-    Some(Finding {
-        code: rule.code,
-        severity: Default::default(),
+    Some(Violation {
         message: format!("Require {name} {minimum} or newer"),
         primary: file.span(at.unwrap_or(range)),
         related: None,

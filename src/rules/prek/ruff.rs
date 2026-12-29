@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use super::{Analysis, Check, Finding, Fix, HOOK_CONFIGS, Hook, Rule, Span, field_range};
+use super::{Analysis, Check, Fix, HOOK_CONFIGS, Hook, Rule, Span, Violation, field_range};
 use crate::rules::{lint::RUFF_CONFIGS, setting_line, version_triplet};
 use anyhow::Result;
 use std::ops::Range;
@@ -69,7 +69,7 @@ fn priority(hook: &Hook) -> Option<u64> {
     hook.priority.as_ref()?.value.as_u64()
 }
 
-fn order(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn order(inputs: &Analysis) -> Result<Vec<Violation>> {
     let Some(path) = inputs.hook_config() else {
         return Ok(vec![]);
     };
@@ -132,9 +132,7 @@ fn order(inputs: &Analysis) -> Result<Vec<Finding>> {
             ("ruff-check", &first, &last),
             ("ruff-format", &last, &first),
         ] {
-            findings.push(Finding {
-                code: ORDER.code,
-                severity: Default::default(),
+            findings.push(Violation {
                 primary: Span::new(path, source, primary.clone()),
                 related: Some(Span::new(path, source, other.clone())),
                 message: format!(
@@ -169,7 +167,7 @@ fn known_defaults(rev: &str) -> bool {
     matches!((minor, patch), (16, 5..=10) | (17, 0..=8)) && rev == format!("v0.{minor}.{patch}")
 }
 
-fn defaults(inputs: &Analysis) -> Result<Vec<Finding>> {
+fn defaults(inputs: &Analysis) -> Result<Vec<Violation>> {
     let Some(path) = inputs.hook_config() else {
         return Ok(vec![]);
     };
@@ -201,9 +199,7 @@ fn defaults(inputs: &Analysis) -> Result<Vec<Finding>> {
             let item = repos.and_then(|r| r.get(i)?.get("hooks")?.get(j));
             let mut report = |key: &str, span: Range<usize>| {
                 let line = setting_line(source, &span, key).filter(|_| !hooks.has_anchors);
-                findings.push(Finding {
-                    code: DEFAULTS.code,
-                    severity: Default::default(),
+                findings.push(Violation {
                     message: format!("`{id}` already uses this `{key}` setting"),
                     replacement: line.as_ref().map(|_| String::new()),
                     primary: Span::new(path, source, line.unwrap_or(span)),

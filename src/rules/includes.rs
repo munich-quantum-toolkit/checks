@@ -16,7 +16,7 @@
 // limitations under the License.
 
 use super::{Check, CppFile, Fix, Rule, cpp::splice, nodes};
-use crate::diagnostic::Finding;
+use crate::diagnostic::Violation;
 use tree_sitter::Node;
 
 pub const PARENT: Rule = rule!(
@@ -145,7 +145,7 @@ fn directive_text<'a>(node: Node<'_>, source: &'a str) -> Option<&'a str> {
     .then(|| &source[node.start_byte()..node.end_byte() + tail.len()])
 }
 
-fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
+fn check(file: &CppFile, rule: &Rule) -> Vec<Violation> {
     let mut findings = Vec::new();
     for (directive, path) in directives(file) {
         let token = &file.source.text[path.byte_range()];
@@ -184,9 +184,7 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
             } else {
                 continue;
             };
-        findings.push(Finding {
-            code: rule.code,
-            severity: Default::default(),
+        findings.push(Violation {
             primary: file.source.span(path.byte_range()),
             related: None,
             message: message.into(),
@@ -197,7 +195,7 @@ fn check(file: &CppFile, rule: &Rule) -> Vec<Finding> {
     findings
 }
 
-fn order(file: &CppFile) -> Vec<Finding> {
+fn order(file: &CppFile) -> Vec<Violation> {
     let source = file.source.text;
     let mut headers = directives(file).filter(|(_, path)| {
         matches!(
@@ -249,9 +247,7 @@ fn order(file: &CppFile) -> Vec<Finding> {
             None,
         )
     };
-    vec![Finding {
-        code: ORDER.code,
-        severity: Default::default(),
+    vec![Violation {
         primary: file.source.span(primary),
         related,
         message: "Qiskit function table precedes its API declarations".into(),
