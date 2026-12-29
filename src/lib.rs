@@ -332,6 +332,7 @@ impl Plan {
             inputs,
             diagnostics: vec![],
             skipped: vec![],
+            skip_keys: BTreeMap::new(),
             changed: vec![],
         }
     }
@@ -434,7 +435,10 @@ impl Plan {
                     Check::StubPatterns(check) => check(nox()?, path, source),
                     Check::StubLayout(check) => check(nox()?, inputs.project()?, &self.filenames),
                     Check::NoxProject(check) => check(inputs.project()?, nox()?)?,
-                    Check::Nox(check) => check(nox()?, &inputs, &mut report.skipped)?,
+                    Check::Nox(check) => check(nox()?, &inputs, &mut |reason, key| {
+                        report.skip_keys.insert(report.skipped.len(), key);
+                        report.skipped.push(reason);
+                    })?,
                     Check::Script(check) => check(nox()?)?,
                 };
                 self.record(&mut report.diagnostics, path, rule, found)?;

@@ -309,6 +309,8 @@ impl<'a> Analysis<'a> {
     }
 }
 
+type NoxCheck = fn(&NoxFile, &Analysis, &mut dyn FnMut(String, String)) -> Result<Vec<Violation>>;
+
 type WorkflowCheck = fn(&Workflow, &Source, &Analysis, &mut Vec<String>) -> Result<Vec<Violation>>;
 
 pub enum Check {
@@ -358,7 +360,7 @@ pub enum Check {
     StubPatterns(fn(&NoxFile, &str, &str) -> Vec<Violation>),
     StubLayout(fn(&NoxFile, &Project, &BTreeSet<String>) -> Vec<Violation>),
     NoxProject(fn(&Project, &NoxFile) -> Result<Vec<Violation>>),
-    Nox(fn(&NoxFile, &Analysis, &mut Vec<String>) -> Result<Vec<Violation>>),
+    Nox(NoxCheck),
     Script(fn(&NoxFile) -> Result<Vec<Violation>>),
 }
 

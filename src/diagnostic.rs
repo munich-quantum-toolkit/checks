@@ -143,7 +143,19 @@ pub struct Report {
     pub inputs: Vec<String>,
     pub diagnostics: Vec<Finding>,
     pub skipped: Vec<String>,
+    // Rechecks compare a located skip by its input, even when earlier edits move it.
+    #[serde(skip)]
+    pub(crate) skip_keys: std::collections::BTreeMap<usize, String>,
     pub changed: Vec<String>,
+}
+
+impl Report {
+    pub(crate) fn skipped_inputs(&self) -> impl Iterator<Item = &str> {
+        self.skipped
+            .iter()
+            .enumerate()
+            .map(|(i, reason)| self.skip_keys.get(&i).unwrap_or(reason).as_str())
+    }
 }
 
 #[test]

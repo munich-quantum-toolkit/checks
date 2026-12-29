@@ -52,6 +52,54 @@ fn nox101_related_spans_without_executing_or_rewriting_python() {
 }
 
 #[test]
+fn moving_an_unchanged_dynamic_call_preserves_the_skip() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let script = root.join("noxfile.py");
+    fs::write(
+        root.join("pyproject.toml"),
+        "[dependency-groups]\nbuild=[]\n",
+    )
+    .unwrap();
+    let source = concat!(
+        "mqt.nox.stubs(s, modules=['m'], stubgen_args=[\n    '-O', 'generated',\n])\n",
+        "mqt.nox.tests(s, groups=names, pytest_args='x')\n",
+    );
+    fs::write(&script, source).unwrap();
+    let rules = "BIND106,NOX101,NOX106";
+    let args = [
+        "--select",
+        rules,
+        "--fix",
+        "--allow-migration",
+        "BIND106,NOX106",
+    ];
+    let strict = check_json(root, &[&args[..], &["--strict"]].concat(), 2);
+    assert_eq!(
+        strict["skipped"],
+        serde_json::json!(["NOX101 dynamic call at noxfile.py:4"])
+    );
+    check(root, &["--select", rules, "--diff"], 1);
+    assert_eq!(fs::read_to_string(&script).unwrap(), source);
+    let after = check_json(root, &args, 0);
+    assert_eq!(
+        after["skipped"],
+        serde_json::json!(["NOX101 dynamic call at noxfile.py:2"])
+    );
+    assert_eq!(
+        fs::read_to_string(&script).unwrap(),
+        concat!(
+            "mqt.nox.stubs(s, modules=['m'], output_dir=\"generated\")\n",
+            "mqt.nox.tests(s, groups=names, pytest_args=['x'])\n",
+        )
+    );
+    let nested = "mqt.nox.tests(s, groups=mqt.nox.utils.install(s, install_args='--frozen'))";
+    fs::write(&script, nested).unwrap();
+    super::check_error(root, &args, "edits changed the skipped inputs");
+    assert_eq!(fs::read_to_string(script).unwrap(), nested);
+}
+
+#[test]
 fn nox102_checks_script_metadata_and_top_level_imports_only() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
