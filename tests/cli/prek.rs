@@ -29,7 +29,8 @@ fn stubs_check_the_active_prek_config_and_consider_all_aliases() {
         "mqt.nox.stubs(s, modules=['demo'])\n",
     )
     .unwrap();
-    let hooks = r#"repos=[{repo="local",hooks=[
+    let hooks = r#"minimum_prek_version="0.6.0"
+repos=[{repo="local",hooks=[
         {id="headers",alias="license-tools",types=["file","text"]},
         {id="ruff-check",types_or=["python"]},
         {id="stubs",alias="ruff-check",types_or=["pyi"]},
@@ -370,4 +371,52 @@ fn rumdl_needs_a_markdown_hook_and_shortcut_checks() {
     );
     fs::remove_file(config).unwrap();
     check(root, &args, 0);
+}
+
+#[test]
+fn enforce_the_prek_minimum_in_the_active_configuration() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let args = [
+        "--select",
+        "PREK109",
+        "--fix",
+        "--allow-migration",
+        "PREK109",
+    ];
+    let yaml = root.join(".pre-commit-config.yaml");
+    let repos = "repos:\r\n  - repo: builtin\r\n    hooks: [{id: check-yaml}]\r\n";
+    fs::write(&yaml, format!("# π\r\n{repos}")).unwrap();
+    check(root, &args[..3], 1);
+    check(root, &args, 0);
+    assert_eq!(
+        fs::read_to_string(&yaml).unwrap(),
+        format!("# π\r\nminimum_prek_version: \"0.6.0\"\r\n\r\n{repos}")
+    );
+    for version in ["0.6.0", "0.7.0", "1.0.0-rc.1"] {
+        fs::write(&yaml, format!("minimum_prek_version: {version}\r\n{repos}")).unwrap();
+        check(root, &args[..2], 0);
+    }
+    fs::write(
+        &yaml,
+        format!("minimum_prek_version: &old '0.5.0'\r\n{repos}"),
+    )
+    .unwrap();
+    check(root, &args, 1);
+    for (name, header) in [("prek.toml", ""), ("pyproject.toml", "[tool.prek]\n")] {
+        let path = root.join(name);
+        let repos = "repos = [{repo='builtin', hooks=[{id='check-yaml'}]}]\n";
+        if name == "pyproject.toml" {
+            fs::remove_file(&yaml).unwrap();
+        }
+        for previous in ["", "minimum_prek_version = '0.5.0'\n"] {
+            fs::write(&path, format!("{header}{previous}{repos}")).unwrap();
+            check(root, &args, 0);
+            assert_eq!(
+                fs::read_to_string(&path).unwrap(),
+                format!("{header}minimum_prek_version = \"0.6.0\"\n{repos}")
+            );
+        }
+        fs::remove_file(path).unwrap();
+    }
 }

@@ -30,6 +30,7 @@ pub const DEPENDENCIES: Rule = rule!(
     Check::Project(check),
 );
 
+pub(super) const PREK: &str = "0.6.0";
 pub(super) const PYTEST_COV: &str = "7.1";
 
 // Limit the policy to development tools. SDKs need to cover supported runtime versions.
@@ -43,7 +44,7 @@ fn floor(name: &str) -> Option<&'static str> {
         "myst-parser" => "5.2",
         "nox" => "2026.10.20",
         "pre-commit" => "4.7",
-        "prek" => "0.6",
+        "prek" => PREK.strip_suffix(".0").unwrap_or(PREK),
         "pytest" => "9.2",
         "pytest-console-scripts" => "1.4.1",
         "pytest-cov" => PYTEST_COV,

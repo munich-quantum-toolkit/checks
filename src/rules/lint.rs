@@ -123,7 +123,7 @@ fn ruff(path: &str, project: &Project) -> Option<Finding> {
     })
 }
 
-fn newline(source: &str) -> &str {
+pub(super) fn newline(source: &str) -> &str {
     if source.contains("\r\n") {
         "\r\n"
     } else {

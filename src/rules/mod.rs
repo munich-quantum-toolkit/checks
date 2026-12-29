@@ -160,6 +160,7 @@ pub const RULES: &[Rule] = &[
     prek::ty::FILENAMES,
     prek::rumdl::RULE,
     prek::project::RULE,
+    prek::minimum::RULE,
     qdmi::ANCHOR,
     qdmi::LAYOUT,
     qdmi::OVERLAP,

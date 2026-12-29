@@ -15,6 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+pub(super) mod minimum;
 pub(super) mod order;
 pub(super) mod project;
 pub(super) mod rumdl;
@@ -32,6 +33,7 @@ use serde_json::Value;
 #[derive(Default, Deserialize)]
 pub(super) struct Hooks {
     repos: Vec<Repo>,
+    minimum_prek_version: Option<serde_saphyr::Spanned<Value>>,
     #[serde(default)]
     default_stages: Vec<String>,
     files: Option<Value>,

@@ -64,7 +64,7 @@ def check_runner(runner: str, hook: str, directory: Path) -> None:
             return file
 
         run("git", "init", "-q")
-        local = "repos:\n  - repo: local\n    hooks:\n" + indent(hook, "      ")
+        local = 'minimum_prek_version: "0.6.0"\nrepos:\n  - repo: local\n    hooks:\n' + indent(hook, "      ")
         config = stage(
             ".pre-commit-config.yaml",
             local + "        args: [--fix, --allow-migration, CMAKE104]\n"
